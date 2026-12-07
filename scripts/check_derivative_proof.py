@@ -22,7 +22,7 @@ def main():
     mathlib = (PROJECT / ".lake/packages/mathlib").resolve()
     modules = []
     for line in deps.splitlines():
-        source = Path(line).resolve()
+        source = (PROJECT / line).resolve()
         if source.is_relative_to(mathlib):
             modules.append(".".join(source.relative_to(mathlib).with_suffix("").parts))
     if modules:

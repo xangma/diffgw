@@ -48,6 +48,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y elan
           elan toolchain install "$(cat formal/lean-toolchain)"
+      - name: Cache pinned mathlib imports
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mathlib
+          key: diffgw-mathlib-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/lean-toolchain', 'formal/verification/lake-manifest.json') }}
       - name: Verify the mathematical reference and public quickstart
         run: python -m scripts.run_math_reference_ci --with-lean
 

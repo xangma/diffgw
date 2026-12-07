@@ -58,12 +58,17 @@ To also compare the exported definitions with the packaged copy, use the standal
 python -S scripts/check_waveform_authority.py
 ```
 
-To check the frequency derivative of the restricted TaylorF2 amplitude, run
-the following command from a checkout or unpacked source distribution.
-It compiles `WaveformDerivativeProof.taylorAmplitude_frequency` and checks
-its axioms. On positive inputs the derivative is $-7A/(6f)$. The optional
-Lake project pins mathlib and requests precompiled dependencies for the
-proof's imports. The combined `--with-lean` command includes this check.
+For the restricted TaylorF2 amplitude (`tf2.ns35.amplitude.v1`), Lean proves
+that the exported tangent equals $-7A(f)/(6f)$ at every $f>0$, with positive
+symmetric mass ratio, total mass and luminosity distance held fixed. A second
+theorem connects that tangent to the typed waveform evaluator. The exporter
+also reconstructs each expression from the instructions the Python tests use
+and checks it against the Lean output.
+
+Run the command below from a checkout or unpacked source distribution to
+compile both theorems and audit their axioms. The optional Lake project pins
+mathlib and fetches precompiled dependencies for the proof's imports.
+The combined `--with-lean` command includes this check.
 [Proof source](https://github.com/xangma/diffgw/blob/main/formal/verification/WaveformDerivativeProof.lean) · [mathlib cache documentation](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Cache/README.md)
 
 ```sh
@@ -138,7 +143,7 @@ python -m scripts.lean_taylor_carriers --native all
 | `tf2.ns35.phi7.v1` | [`TaylorCarrierAuthority.phi7`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L44) | [1](#lean-taylorf2-theorems) |
 | `tf2.ns35.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.circularPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L60) | [8](#lean-taylorf2-theorems) |
 | `tf2.ns35.paper_phase.v1` | [`PhysicalTaylorAuthority.circularPaperPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L66) | [1](#lean-taylorf2-theorems) |
-| `tf2.ns35.amplitude.v1` | [`TaylorCarrierAuthority.amplitude`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L18) | — |
+| `tf2.ns35.amplitude.v1` | [`TaylorCarrierAuthority.amplitude`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L18) | [1](#lean-taylorf2-theorems) |
 | `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L175) | — |
 | `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L173) | — |
 | `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L174) | — |
@@ -147,11 +152,12 @@ python -m scripts.lean_taylor_carriers --native all
 
 ### Exact theorems
 
-[TaylorF2.lean](https://github.com/xangma/diffgw/blob/main/formal/TaylorF2.lean) · [TaylorF2Family.lean](https://github.com/xangma/diffgw/blob/main/formal/TaylorF2Family.lean)
+[TaylorF2.lean](https://github.com/xangma/diffgw/blob/main/formal/TaylorF2.lean) · [WaveformDerivativeProof.lean](https://github.com/xangma/diffgw/blob/main/formal/verification/WaveformDerivativeProof.lean) · [TaylorF2Family.lean](https://github.com/xangma/diffgw/blob/main/formal/TaylorF2Family.lean)
 
 | Theorem and components | Proved relation | Domain and assumptions |
 | --- | --- | --- |
 | [`TaylorF2.reference_phi2`](https://github.com/xangma/diffgw/blob/main/scripts/check_taylorf2_lean.py)<br>`tf2.ns35.phi2.v1` | 1PN phase coefficient from orbital energy and flux | all symmetric mass ratios in a characteristic-zero field |
+| [`WaveformDerivativeProof.taylorAmplitude_frequency`](https://github.com/xangma/diffgw/blob/main/formal/verification/WaveformDerivativeProof.lean)<br>`tf2.ns35.amplitude.v1` | The exported frequency derivative of the restricted amplitude A is −7A/(6f). | positive frequency with fixed positive symmetric mass ratio, total mass and distance |
 | [`TaylorF2Family.nonspinningBalance0`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ns35.intrinsic_phase.v1`, `tf2.ns35.phi0.v1` | Energy-flux balance of the actual intrinsic phase at relative v^0, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18). | Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients. |
 | [`TaylorF2Family.nonspinningBalance1`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ns35.intrinsic_phase.v1` | Energy-flux balance of the actual intrinsic phase at relative v^1, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18). | Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients. |
 | [`TaylorF2Family.nonspinningBalance2`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ns35.intrinsic_phase.v1`, `tf2.ns35.phi2.v1` | Energy-flux balance of the actual intrinsic phase at relative v^2, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18). | Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients. |

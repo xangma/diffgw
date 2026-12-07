@@ -9,7 +9,7 @@
 | Scope | Nonspinning 3.5PN inspiral with restricted quadrupole amplitude and positive frequencies. |
 | Domain and modes | `frequency`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 11 |
+| Scoped verification claims | 12 |
 | Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-taylorf2) |
 
 | Option | Default | Native choices | Reference-only choices |

@@ -361,6 +361,16 @@ TAYLORF2 = _waveform(
             theorem="TaylorF2.reference_phi2", specification_path="formal/TaylorF2.lean",
         ),
         VerificationClaim(
+            component_ids=("tf2.ns35.amplitude.v1",),
+            scope="The exported frequency derivative of the restricted amplitude A is −7A/(6f).",
+            variant="canonical_reference", backends=("scalar_reference",), options=(),
+            domain="positive frequency with fixed positive symmetric mass ratio, total mass and distance",
+            precision="exact", device="cpu", category="formal_proof", status="proved",
+            evidence_path="formal/verification/WaveformDerivativeProof.lean",
+            theorem="WaveformDerivativeProof.taylorAmplitude_frequency",
+            specification_path="formal/verification/WaveformDerivativeProof.lean",
+        ),
+        VerificationClaim(
             component_ids=("tf2.ns35.intrinsic_phase.v1",), scope="nonspinning phase curvature through 3.5PN",
             variant="canonical_reference", backends=("scalar_reference",), options=(),
             domain="positive PN velocity and symmetric mass ratio", precision="exact", device="cpu",
