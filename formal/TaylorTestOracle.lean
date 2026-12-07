@@ -34,15 +34,12 @@ private partial def encode (e : Expr) : MetaM Json := do
   if let some e' ← reduceProj? e then return ← encode e'
   throwError "Cannot export Taylor oracle term {e} (head {name})"
 
-private def differential (e : Json) : Except String Json := do
-  return Json.arr #[e, ← ExpressionDerivative.directional e]
-
 elab "#equation" key:str t:term : command => liftTermElabM do
   let e ← instantiateMVars (← elabTerm t none)
   lambdaTelescope e fun _ body => do
     let result ← encode body
     logInfo m!"TF2 {key.getString} {result.compress}"
-    let result ← ofExcept (differential result)
+    let result ← ofExcept (ExpressionDerivative.packed result)
     logInfo m!"TF2G {key.getString} {result.compress}"
 
 #equation "SO3" fun (delta chi1 chi2 : Rat) => ExistingAuthority.SO3 delta chi1 chi2
@@ -164,5 +161,5 @@ def testExpressions : List (String × Scalar) :=
   let parts : List (String × Json) :=
     (testExpressions ++ physical).map fun (p : String × Scalar) => (p.1,p.2.json)
   for (name,expr) in parts ++ carriers.toList do
-    let jet ← IO.ofExcept (differential expr)
+    let jet ← IO.ofExcept (ExpressionDerivative.packed expr)
     IO.println ("TF2G " ++ name ++ " " ++ jet.compress)
