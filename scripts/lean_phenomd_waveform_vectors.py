@@ -6,8 +6,10 @@ uses Khan Table V and Husa's printed coefficients. Only this driver binds the
 separately archived inherited decimal rows.
 """
 from functools import lru_cache
+import cmath
+import math
 
-from scripts.phenom_test_vectors import check, read
+from scripts.phenom_test_vectors import check, compare_values, read
 
 CASES = ((30.,30.,0.,0.), (45.,15.,.45,-.25), (150.,1.,.999,.999),
          (1000.,1.,1.,1.), (2000.,1.,-1.,-1.), (1000.,1.,.9998,.9998),
@@ -64,6 +66,7 @@ def checkCase (idx : Nat) (s : Source Float) (heldGrid : List Float) : IO Unit :
       let o := observer source u false
       let tangent := intrinsicDerivative kerrData (liftSource source seed) (liftObs o 0 0 0 0 0)
       emit (key++"stencil."++tag) (o.frequency :: tangent.toList.flatMap strain)
+      emit (key++"frame.stencil."++tag) ((intrinsicWaveform kerrData source o).toList.map (·.phase))
   for (param,seed) in seeds s do
     emit (key++"drem."++param) (remSlopes (remnantQNM kerrData (liftSource s seed)))
   let near := [peak-0.0002,peak+0.0002,rem.rd/2-0.0002,rem.rd/2+0.0002]
@@ -71,6 +74,13 @@ def checkCase (idx : Nat) (s : Source Float) (heldGrid : List Float) : IO Unit :
       ("high",[0.010,0.025,0.199,0.201] ++ joins.flatMap (fun u => [u-0.00001,u+0.00001]))] do
     emit (key++tag++".grid") grid
     for anchor in [false,true] do
+      -- Gradients share the carrier rotation. These grids have no stored primal.
+      if tag == "near" then
+        emit (key++"frame.near."++toString anchor)
+          (grid.map fun u => (waveform s (observer s u anchor) rem.rd rem.damp).phase)
+      if tag == "smooth" && idx == 1 then
+        emit (key++"frame.held."++toString anchor)
+          (grid.map fun u => (waveform s (observer s u anchor) 0.09 0.014).phase)
       for (u,j) in grid.zipIdx do
         let o := observer s u anchor
         let label := key++tag++"."++toString anchor++"."++toString j
@@ -101,8 +111,59 @@ def _produce():
     return {k:list(v) for k,v in authority._compile_expectations(_program()).values.items()}
 
 
+def _phase_location(parts):
+    """Locate the primal phase that rotates this strain or physical tangent."""
+    case, grid, *rest = parts
+    if grid == "stencil":
+        return f"{case}.frame.stencil.{rest[0]}", 0
+    if grid not in {"held", "high", "smooth", "near"} or len(rest) < 2:
+        return None
+    anchored, index, *parameter = rest
+    if grid == "near" or parameter[:1] == ["held"]:
+        frame = "near" if grid == "near" else "held"
+        return f"{case}.frame.{frame}.{anchored}", int(index)
+    return ".".join(parts[:4]), 4
+
+
+def compare_waveforms(stored, generated, name):
+    """Compare quadratures at the same carrier phase on different binary64 libms."""
+    if stored.keys() != generated.keys():
+        raise ValueError(f"stale {name} keys")
+
+    # Reference anchoring subtracts two large phases. Even a small anchored
+    # phase inherits the rounding scale of the unwrapped coalescence phase.
+    scales = {}
+    for label, row in stored.items():
+        parts = label.split(".")
+        if len(parts) == 4 and parts[1] in {"held", "smooth", "high"} and parts[2] == "false":
+            case = parts[0]
+            scales[case] = max(scales.get(case, 0.), abs(row[4]))
+    for label, expected in stored.items():
+        actual = generated[label]
+        parts = label.split(".")
+        location = _phase_location(parts)
+        if location is not None:
+            source, index = location
+            offset = 1 if parts[1] == "stencil" else 0
+            if len(expected) != offset + 5 or len(actual) != offset + 5:
+                raise ValueError(f"stale {name}.{label} shape")
+            delta = generated[source][index] - stored[source][index]
+            # Darwin/arm64 and Linux/x86_64 differ by up to three ULPs of the
+            # unwrapped scale for q=2000. Bound the allowed common rotation
+            # independently of the strict comparison of each real component.
+            if not abs(delta) <= max(5e-12, 4 * math.ulp(scales[parts[0]])):
+                raise ValueError(f"stale {name}.{label} carrier phase difference: {delta!r} rad")
+            if delta:
+                rot = cmath.rect(1., delta)  # h = A exp(-i psi), including its derivatives.
+                actual = actual.copy()
+                for i in (offset, offset + 2):
+                    z = complex(*actual[i:i+2]) * rot
+                    actual[i:i+2] = [z.real, z.imag]
+        compare_values(expected, actual, f"{name}.{label}")
+
+
 def check_vectors(*, write=False):
-    check("phenomd_waveforms", _produce, write)
+    check("phenomd_waveforms", _produce, write, compare=compare_waveforms)
 
 
 @lru_cache(maxsize=1)

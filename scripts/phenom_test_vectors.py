@@ -13,17 +13,17 @@ def read(name):
     return json.loads((DIRECTORY / (name + ".json")).read_text())
 
 
-def _compare(left, right, key):
+def compare_values(left, right, key):
     if isinstance(right, dict):
         if left.keys() != right.keys():
             raise ValueError(f"stale {key} keys")
         for k in right:
-            _compare(left[k], right[k], f"{key}.{k}")
+            compare_values(left[k], right[k], f"{key}.{k}")
     elif isinstance(right, list):
         if len(left) != len(right):
             raise ValueError(f"stale {key} shape")
         for i, (a, b) in enumerate(zip(left, right)):
-            _compare(a, b, f"{key}[{i}]")
+            compare_values(a, b, f"{key}[{i}]")
     elif isinstance(right, float):
         # Binary64 libm can vary across host libcs. All fixture tolerances
         # are substantially tighter than the physical comparison gates.
@@ -33,7 +33,7 @@ def _compare(left, right, key):
         raise ValueError(f"stale {key}: {left!r} != {right!r}")
 
 
-def check(name, produce, write=False):
+def check(name, produce, write=False, *, compare=compare_values):
     data = produce()
     if write:
         # One line per case keeps changed inputs/outputs visible in a diff.
@@ -41,4 +41,4 @@ def check(name, produce, write=False):
                  for k in sorted(data)]
         (DIRECTORY / (name + ".json")).write_text("{\n" + ",\n".join("  " + line for line in lines) + "\n}\n")
     else:
-        _compare(read(name), data, name)
+        compare(read(name), data, name)
