@@ -7,6 +7,10 @@ The component IDs and versions below mirror the reference modules exactly.
 
 from __future__ import annotations
 
+from dataclasses import replace
+from importlib.resources import files
+import json
+
 from .schema import (
     ComponentDefinition, ConventionDefinition, OptionDefinition,
     ParameterDefinition, SourceDefinition, SourceRef, UnitDefinition,
@@ -16,6 +20,39 @@ from .schema import (
 
 def _source(source_id: str, location: str) -> tuple[SourceRef, ...]:
     return (SourceRef(source_id, location),)
+
+
+_LEAN_INDEX = files(__package__).joinpath("lean_evidence.json")
+_LEAN_EVIDENCE = json.loads(_LEAN_INDEX.read_text(encoding="utf-8")) if _LEAN_INDEX.is_file() else {}
+
+_AUTHORITY_PATH = files(__package__).joinpath("lean_authority.json")
+# Allow the standalone exporter to bootstrap a checkout before its first export.
+_LEAN_BINDINGS = json.loads(_AUTHORITY_PATH.read_text(encoding="utf-8"))["components"] if _AUTHORITY_PATH.is_file() else {}
+
+
+def _waveform(**fields) -> WaveformDefinition:
+    """Bind the Lean specifications and proof evidence without runtime scientific dependencies."""
+    model = WaveformDefinition(**fields)
+    components = {c.id: c for c in model.components}
+    claims = []
+    for proof in _LEAN_EVIDENCE.get(model.id, ()):
+        ids = tuple(proof["components"])
+        # A checkout can rename a component before regenerating its index.
+        # Publish claims only for current components. CI checks exact freshness.
+        if not ids or not set(ids).issubset(components):
+            continue
+        variants = dict.fromkeys(components[c].variant for c in ids)
+        claims.append(VerificationClaim(
+            component_ids=ids, scope=proof["scope"], variant=", ".join(variants),
+            backends=("scalar_reference",), options=(), domain=proof["domain"], precision="exact",
+            device="cpu", category="formal_proof", status="proved",
+            evidence_path=proof["evidence_path"], theorem=proof["theorem"],
+            specification_path=proof.get("specification_path"),
+        ))
+    bound = tuple(replace(c, lean_definition=_LEAN_BINDINGS[c.id]["declaration"],
+                          lean_source_path=_LEAN_BINDINGS[c.id]["source"])
+                  if c.id in _LEAN_BINDINGS else c for c in model.components)
+    return replace(model, components=bound, claims=(*model.claims, *claims))
 
 
 _TF2_VERSION = "taylorf2-nonspinning-3.5pn/v1"
@@ -290,7 +327,7 @@ _COMMON_CONVENTIONS = (
     ConventionDefinition("polarizations", "h_plus=(1+cos(iota)^2) A exp(-i*Psi)/2; h_cross=-i cos(iota) A exp(-i*Psi)."),
 )
 
-TAYLORF2 = WaveformDefinition(
+TAYLORF2 = _waveform(
     id="TaylorF2", name="TaylorF2 nonspinning reference", aliases=(),
     domain="frequency", modes=((2, 2),),
     scope="Nonspinning 3.5PN inspiral with restricted quadrupole amplitude and positive frequencies.",
@@ -315,6 +352,21 @@ TAYLORF2 = WaveformDefinition(
     evidence=("symbolic_source_transcription", "sampled_torch_jax_comparison"),
     caveats=("This catalog entry covers the nonspinning scalar reference only; native TaylorF2 also has spin options.",
              "The analytic positive-frequency domain is broader than the physically reliable slow-inspiral regime."),
+    claims=(
+        VerificationClaim(
+            component_ids=("tf2.ns35.phi2.v1",), scope="1PN phase coefficient from orbital energy and flux",
+            variant="canonical_reference", backends=("scalar_reference",), options=(),
+            domain="all symmetric mass ratios in a characteristic-zero field", precision="exact", device="cpu",
+            category="formal_proof", status="proved", evidence_path="scripts/check_taylorf2_lean.py",
+            theorem="TaylorF2.reference_phi2", specification_path="formal/TaylorF2.lean",
+        ),
+        VerificationClaim(
+            component_ids=("tf2.ns35.intrinsic_phase.v1",), scope="nonspinning phase curvature through 3.5PN",
+            variant="canonical_reference", backends=("scalar_reference",), options=(),
+            domain="positive PN velocity and symmetric mass ratio", precision="exact", device="cpu",
+            category="symbolic_identity", status="verified", evidence_path="tests/test_taylorf2_balance_math_reference.py",
+        ),
+    ),
 )
 
 _TF2_ECC_VERSION = "taylorf2-eccentric-nonspinning-e2-3pn/v1"
@@ -332,7 +384,7 @@ _TF2_ECC_COMPONENTS = tuple(
     ) for name in ("paper_phase", "reference_phase", "polarizations")
 )
 
-TAYLORF2_ECCENTRIC = WaveformDefinition(
+TAYLORF2_ECCENTRIC = _waveform(
     id="TaylorF2_Eccentric", name="TaylorF2_Eccentric nonspinning low-e slice",
     aliases=(), domain="frequency", modes=((2, 2),),
     scope="Nonspinning comparable-mass (q <= 2), 0 < e0 <= 0.1, positive-frequency inspiral: restricted quadrupole amplitude and 3PN order-e0² eccentric phase at explicit f0_ecc and f_ref, with amplitude correction off.",
@@ -419,7 +471,7 @@ _TF2_HM_COMPONENTS = (
     )),
 )
 
-TAYLORF2_HM = WaveformDefinition(
+TAYLORF2_HM = _waveform(
     id="TaylorF2_HM", name="TaylorF2_HM leading eight-mode carrier",
     aliases=(), domain="frequency", modes=_TF2_HM_MODES,
     scope="Eight leading nonspinning SPA mode amplitudes with inherited aligned-spin TaylorF2 phase and negative-m polarization projection.",
@@ -453,7 +505,7 @@ TAYLORF2_HM = WaveformDefinition(
     ),
 )
 
-IMRPHENOMD = WaveformDefinition(
+IMRPHENOMD = _waveform(
     id="IMRPhenomD", name="IMRPhenomD aligned-spin dominant harmonic", aliases=(),
     domain="frequency", modes=((2, 2),),
     scope="Aligned-spin (2,2) IMR composition with declared fit rows and QNM data.",
@@ -548,7 +600,7 @@ _HM_SPA_COMPONENTS = tuple(
     )
 )
 
-IMRPHENOMHM = WaveformDefinition(
+IMRPHENOMHM = _waveform(
     id="IMRPhenomHM", name="IMRPhenomHM published-calibration D-carrier composition", aliases=(),
     domain="frequency", modes=((2, 2), (2, 1), (3, 3), (3, 2), (4, 4), (4, 3)),
     scope="Bounded independent mathematical composition for published D calibration and named source PN variants; inherited defaults remain separate.",
@@ -705,7 +757,7 @@ _XAS_CARRIER_PARAMETERS = (
     "b0_val", "b1_val", "b2_val", "b3_val", "b4_val",
 )
 
-IMRPHENOMXAS = WaveformDefinition(
+IMRPHENOMXAS = _waveform(
     id="IMRPhenomXAS", name="IMRPhenomXAS aligned-spin dominant harmonic",
     aliases=("PhenomXAS", "XAS"), domain="frequency", modes=((2, 2),),
     scope="Aligned-spin (2,2) carrier composition with supplied fit and QNM outputs.",
@@ -769,7 +821,7 @@ _KERR_DIRECT_COMPONENTS = tuple(
     )
 )
 
-KERR_RINGDOWN_220_DIRECT = WaveformDefinition(
+KERR_RINGDOWN_220_DIRECT = _waveform(
     id="KerrRingdown220Direct", name="KerrRingdown direct-class physical-energy 220",
     aliases=(), domain="time_frequency", modes=((2, 2),),
     scope="Direct Torch/JAX KerrRingdown class only: one physical-energy spheroidal (2,2,0) mode with independent QNM; selected FP64 inputs.",
@@ -865,7 +917,7 @@ _CW_DIRECT_COMPONENTS = tuple(
     caveats=("Published vertex rounds to 0.1 m; arm direction error is estimated at 1.93 microrad. Full native digits remain unverified.",),
 ),)
 
-CONTINUOUS_WAVE_H1_DIRECT = WaveformDefinition(
+CONTINUOUS_WAVE_H1_DIRECT = _waveform(
     id="ContinuousWaveH1Direct", name="ContinuousWave monochromatic H1 direct class",
     aliases=(), domain="time", modes=((2, 2),),
     scope="Direct Torch/JAX ContinuousWave class: selected float64 CPU monochromatic principal-axis 2f strain at H1, GPS epoch in 2015–2016.",
@@ -877,7 +929,7 @@ CONTINUOUS_WAVE_H1_DIRECT = WaveformDefinition(
         SourceDefinition("anderson2001", "Anderson et al., corrected H1 arm directions", "https://arxiv.org/pdf/gr-qc/0008066v1", "gr-qc/0008066v1"),
         SourceDefinition("aoki1982", "Aoki et al., IAU 1982 GMST definition", "https://ui.adsabs.harvard.edu/abs/1982A%26A...105..359A/abstract", "1982 A&A 105 359"),
         SourceDefinition("iers_c49", "IERS Bulletin C49, 2015-07 leap second", "https://datacenter.iers.org/data/html/bulletinc-049.html", "C49"),
-        SourceDefinition("ligo_t980044_10", "LIGO as-built site coordinate survey", "https://dcc.ligo.org/public/0002/T980044/000/T980044-10.pdf", "LIGO-T980044-10"),
+        SourceDefinition("ligo_t980044_10", "LIGO as-built site coordinate survey", "https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf", "LIGO-T980044-10"),
         SourceDefinition("iers_eopc04_2015", "IERS EOP 14 C04 2015, IAU1980", "https://datacenter.iers.org/data/html/eopc04_14.15.html", "MJD 57279"),
         SourceDefinition("project_cw", "Declared circular orbit and UTC clock", "docs/math/continuous-wave-direct-class.md", _CW_DIRECT_VERSION, kind="project_convention"),
     ),
@@ -962,7 +1014,7 @@ _MEMORY_22_COMPONENTS = (
     ),
 )
 
-MEMORY_22_DIRECT = WaveformDefinition(
+MEMORY_22_DIRECT = _waveform(
     id="MemoryWaveform22Direct", name="MemoryWaveform direct-class dominant-pair memory",
     aliases=(), domain="time", modes=((2, 0), (4, 0)),
     scope="Only Torch/JAX MemoryWaveform.evaluate_22 with supplied physical-strain h22, symmetric mirror, and relative memory offset on selected CPU float64 grids.",
@@ -1043,7 +1095,7 @@ _TF2_ALIGNED_SPIN_COMPONENTS = tuple(
 )
 TF2_ALIGNED_SPIN_COMPONENTS = _TF2_ALIGNED_SPIN_COMPONENTS
 
-TAYLORF2_ALIGNED_SPIN = WaveformDefinition(
+TAYLORF2_ALIGNED_SPIN = _waveform(
     id="taylorf2-aligned-bh-spin-3.5pn/v1",
     name="TaylorF2 aligned black-hole spin 3.5PN",
     aliases=("TaylorF2AlignedSpin",),
@@ -1116,7 +1168,13 @@ _TF2_TIDAL_COMPONENTS = tuple(
 )
 TF2_TIDAL_COMPONENTS = _TF2_TIDAL_COMPONENTS
 
-TAYLORF2_TIDAL = WaveformDefinition(
+_TF2_TIDAL_ORDER = OptionDefinition(
+    "tidal_order", tuple(str(order) for order in range(-1, 14)), "12",
+    "With both deformabilities supplied, 10 and 11 include the 5PN term, 12 adds the 6PN term, "
+    "and negative values or 13 and above also include the 6.5PN tail. Orders 0 through 9 disable tides.",
+)
+
+TAYLORF2_TIDAL = _waveform(
     id="taylorf2-adiabatic-quadrupolar-tides-6.5pn/v1",
     name="TaylorF2 adiabatic quadrupolar tides 6.5PN",
     aliases=("TaylorF2Tidal",),
@@ -1152,6 +1210,7 @@ TAYLORF2_TIDAL = WaveformDefinition(
     options=(
         OptionDefinition("spin_order", ("-1", "0", "1", "2", "3", "4", "5", "6", "7", "8"), "7",
                          "Inherited aligned-spin option map."),
+        _TF2_TIDAL_ORDER,
         OptionDefinition("phasing_convention", ("coalescence", "reference_frequency"), "coalescence",
                          "Phase convention matching baseline TaylorF2."),
         OptionDefinition("phenom_d_calibration", ("false", "true"), "false",
@@ -1191,7 +1250,7 @@ _TF2_SPIN_QUAD_COMPONENTS = tuple(
 )
 TF2_SPIN_QUAD_COMPONENTS = _TF2_SPIN_QUAD_COMPONENTS
 
-TAYLORF2_SPIN_QUADRUPOLE = WaveformDefinition(
+TAYLORF2_SPIN_QUADRUPOLE = _waveform(
     id="taylorf2-spin-induced-quadrupole-3.5pn/v1",
     name="TaylorF2 spin-induced quadrupole 3.5PN",
     aliases=("TaylorF2SpinQuadrupole",),
@@ -1231,6 +1290,7 @@ TAYLORF2_SPIN_QUADRUPOLE = WaveformDefinition(
     options=(
         OptionDefinition("spin_order", ("-1", "0", "1", "2", "3", "4", "5", "6", "7", "8"), "7",
                          "Inherited aligned-spin and quadrupole option map."),
+        _TF2_TIDAL_ORDER,
         OptionDefinition("phasing_convention", ("coalescence", "reference_frequency"), "coalescence",
                          "Phase convention matching baseline TaylorF2."),
         OptionDefinition("phenom_d_calibration", ("false", "true"), "false",
@@ -1281,7 +1341,7 @@ _PPE_COMPONENTS = (
 )
 PPE_COMPONENTS = _PPE_COMPONENTS
 
-PARAMETERIZED_POST_EINSTEIN_INSPIRAL = WaveformDefinition(
+PARAMETERIZED_POST_EINSTEIN_INSPIRAL = _waveform(
     id="ppe-supported-equations/v2",
     name="ParameterizedPostEinstein inspiral amplitude, phase and dispersion",
     aliases=("ParameterizedPostEinstein",),
@@ -1367,7 +1427,7 @@ _EMRI_COMPONENTS = (
 )
 EMRI_COMPONENTS = _EMRI_COMPONENTS
 
-NEWTONIAN_ECCENTRIC_EMRI = WaveformDefinition(
+NEWTONIAN_ECCENTRIC_EMRI = _waveform(
     id="emri.newtonian_eccentric_quadrupole.v1",
     name="NewtonianEccentricEMRI weak-field eccentric EMRI",
     aliases=("NewtonianEccentricEMRI",),

@@ -102,20 +102,24 @@ def mode_phase(l: int, m: int, *, reference_frequency: bool = False,
     """Carrier phase from TaylorF2 evaluated at the orbital harmonic 2f/m."""
     if (l, m) not in MODES:
         raise ValueError(f"unsupported mode {(l, m)}")
-    q = sp.Rational(2, m)
-    intrinsic = spin.phase_expr((sp.pi*M_SEC*q*F)**sp.Rational(1, 3), terms=terms)
+    terms = tuple(terms)
+    def intrinsic(f):
+        scaled = base.formula("harmonic_frequency", f=f, m=m)
+        return spin.phase_expr(base.formula("velocity", mass=M_SEC, f=scaled), terms=terms)
+
+    frequency = base.formula("harmonic_frequency", f=F, m=m)
+    values = dict(intrinsic=intrinsic(F), f=frequency, tc=TC, phic=PHIC)
     if reference_frequency:
-        intrinsic -= spin.phase_expr((sp.pi*M_SEC*q*F_REF)**sp.Rational(1, 3), terms=terms)
-    offset = 3*sp.pi/4 if reference_frequency else -sp.pi/4
-    quadrupole_phase = intrinsic + 2*sp.pi*q*F*TC - 2*PHIC + offset
-    return sp.Rational(m, 2)*quadrupole_phase + 3*sp.pi/4*(1-sp.Rational(m, 2))
+        values["atReference"] = intrinsic(F_REF)
+    name = "reference_phase" if reference_frequency else "coalescence_phase"
+    return base.formula("mode_phase", m=m, phase22=base.formula(name, **values))
 
 
 def cutoff_frequency_expr(l: int, m: int) -> sp.Expr:
     """Mode's Schwarzschild ISCO hard-cutoff frequency in Hz."""
     if (l, m) not in MODES:
         raise ValueError(f"unsupported mode {(l, m)}")
-    return sp.Rational(m, 2) / (6**sp.Rational(3, 2) * sp.pi * M_SEC)
+    return base.formula("mode_cutoff", m=m, mass=M_SEC)
 
 
 def mode_expr(l: int, m: int, *, reference_frequency: bool = False,
@@ -123,13 +127,14 @@ def mode_expr(l: int, m: int, *, reference_frequency: bool = False,
     """Unwindowed complex mode and its two polarization contributions."""
     if (l, m) not in MODES:
         raise ValueError(f"unsupported mode {(l, m)}")
-    amplitude = (sp.sqrt(16*sp.pi/5) * base.amplitude_expr().subs(base.ETA, ETA)
-                 * amplitude_ratio(l, m, v=(sp.pi*M_SEC*F)**sp.Rational(1, 3)))
+    v = base.formula("velocity", mass=M_SEC, f=F)
+    amplitude = base.formula("mode_amplitude", amplitude22=base.amplitude_expr().subs(base.ETA, ETA),
+                             ratio=amplitude_ratio(l, m, v=v))
     phase = mode_phase(l, m, reference_frequency=reference_frequency, terms=terms)
-    h_mode = amplitude * sp.exp(-sp.I*phase)
-    d_plus, d_cross = projection(l, m)
-    return {"amplitude": amplitude, "phase": phase, "h_mode": h_mode,
-            "h_plus": d_plus*h_mode, "h_cross": d_cross*h_mode}
+    plus, cross = projection(l, m)
+    args = dict(amplitude=amplitude, phase=phase, plusWeight=plus, crossWeight=cross)
+    return {"amplitude": amplitude, "phase": phase, "h_mode": base.formula("carrier", **args),
+            "h_plus": base.formula("mode_plus", **args), "h_cross": base.formula("mode_cross", **args)}
 
 
 def waveform_expr(*, modes=MODES, reference_frequency: bool = False,

@@ -9,11 +9,13 @@
 | Scope | Spin-induced quadrupole moment phase corrections through 3.5PN added to aligned-spin and tidal TaylorF2. |
 | Domain and modes | `frequency`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 0 |
+| Scoped verification claims | 4 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-taylorf2-spin-induced-quadrupole-3-5pn-v1) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |
 | `spin_order` | `7` | `-1`, `0`, `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8` | None |
+| `tidal_order` | `12` | `-1`, `0`, `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`, `10`, `11`, `12`, `13` | None |
 | `phasing_convention` | `coalescence` | `coalescence`, `reference_frequency` | None |
 | `phenom_d_calibration` | `false` | `false`, `true` | None |
 
@@ -59,7 +61,7 @@ waveform generator also passes changing quadrupoles through its cached JIT path.
 The independent reference retains the inherited Newtonian amplitude,
 \(e^{-i\Psi}\) carrier, and both phase conventions. In the coalescence gauge it
 adds \(\Delta\Psi(f)\); in the reference-frequency gauge it adds
-\(\Delta\Psi(f)-\Delta\Psi(f_{\rm ref})\). Symbolic derivatives hold the other
+\(\Delta\Psi(f)-\Delta\Psi(f_{\rm ref})\). The Lean partial derivatives hold the other
 inputs fixed, with no EOS relation. Inputs to the scalar reference are exact
 decimal strings with mass/distance in seconds and frequencies in Hz; frontend
 tests convert solar masses/Mpc separately.
@@ -110,7 +112,7 @@ These are paper-equation audits, separate from Torch/JAX agreement.
 ## Implementation mapping
 
 The [traceability map](https://github.com/xangma/diffgw/blob/main/src/diffgw_reference/spin_quadrupole_traceability.py)
-links every new component ID to its pinned paper equations, canonical SymPy
+links every new component ID to its pinned paper equations, scalar reference
 function, Torch/JAX function and coefficient slot, and maintained checks.
 
 ## Evidence and limitations

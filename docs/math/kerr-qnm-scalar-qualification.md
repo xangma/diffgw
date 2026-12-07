@@ -31,8 +31,20 @@ from the generated asset solver's inverted fraction and asymptotic tail.
 
 The angular `A` is an mpmath eigenvalue of the Galerkin operator
 `diag(l(l+1)-2)-4(a omega)X-(a omega)²X²`, whose matrix elements are integrated
-from independent SymPy Wigner-d harmonics. Its spherical branch starts at
-`A(0)=4`. No LAL implementation or numerical constants enter the reference.
+from the Lean-exported spin-weighted spherical harmonics. Its spherical branch
+starts at `A(0)=4`. [Cook and Zalutskiy, Eqs. (48)–(57)](https://arxiv.org/pdf/1410.7698#page=7)
+
+At a simple angular eigenvalue, the Galerkin matrix is holomorphic in
+$c=a\omega$. The complex slope $A_c$ therefore equals the derivative along
+$\operatorname{Re}c$, even though the eigenvector uses a real normalization
+and a positive real anchor. The linearized eigenproblem supplies $A_c$.
+Lean differentiates $c$ in the independent $a$ and $\omega$ directions and
+propagates $dA=A_c(\omega\,da+a\,d\omega)$ through the five radial
+coefficients and every backward recurrence step. The zero tail has zero
+derivative. For a simple QNM root of the resulting residual $R(a,\omega)$,
+the exported implicit slope is $d\omega/da=-R_a/R_\omega$.
+`KerrDerivatives.rootSlope_closes` proves that this value satisfies the
+linearized equation $R_a+R_\omega(d\omega/da)=0$ whenever $R_\omega\ne0$.
 
 ## Implementation mapping
 
@@ -49,10 +61,18 @@ error `1e-8`, angular-eigenvalue error `1e-10`, and spin-derivative error
 `2e-5` for each frequency component. Scalar truncation gates are `2e-12`
 between radial depths 200 and 400 and `2e-11` between angular bases ending
 at `ell=8` and `ell=10`. Checks use spins `0`, `0.35`, `0.417`, `0.7`, and
-`0.733` for values, including two off-grid points; derivatives use `0.35`
-and `0.7`, with the scalar centered difference at
-`h=1e-4`. The derivative tolerance includes centered-difference truncation.
-These thresholds and cases were chosen before native-output comparisons.
+`0.733` for values, including two off-grid points. Torch and JAX spin
+gradients at `0.35` and `0.7` are compared with the implicit slope. The
+original `h=1e-4` centered-root values remain independent numerical holdouts.
+A second `h=1e-6` check perturbs the unmodified residual along the predicted
+root tangent and checks both partials, using an imaginary frequency
+perturbation for $R_\omega$. It also compares with two freshly solved roots.
+
+At zero spin, both Torch QNM entry points use the same implicit result for
+frequency and positive damping $-\operatorname{Im}\omega$. Independent
+eigenvalue samples at `±1e-7` check the signed continuation at the original
+absolute tolerance of `5e-8`. The ordinary backend test carries the rounded
+complex slope and recomputes it when mpmath is available.
 
 The radial zero-tail convergence is tested only in this moderate-spin domain.
 It should not be extrapolated to near-extremal spins or higher overtones, where
@@ -61,10 +81,10 @@ continuation checks.
 
 ## Reproduce the checks
 
-The experiment can be repeated with the existing len environment:
+From the repository root, run the CPU FP64 checks with the reference and
+backend dependencies installed.
 
 ```sh
-cd /home/xangma/repos/diffgw-worktrees/kerr-angular-qualification
 JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu PYTHONPATH=src \
-  /home/xangma/.cache/diffgw-xp-pycbc-venv/bin/python -m pytest -q tests/test_kerr_qnm_math_reference.py
+  python -m pytest -q tests/test_kerr_qnm_math_reference.py tests/test_phenomd_qnm_regression.py
 ```

@@ -14,6 +14,7 @@ def test_source_spectral_angular_and_carrier_against_independent_scalar(capsys):
         (backend, spin) for backend in ("torch", "jax") for spin in (0.35, 0.7)
     }
     for row in result["rows"]:
+        assert row["qnm_absolute_error"] <= 1e-8, row
         assert row["angular_ell10_vs_ell12_absolute_error"] < 1e-11, row
         assert row["angular_plus_absolute_error"] < 3e-10, row
         assert row["angular_mirror_absolute_error"] < 3e-10, row

@@ -14,6 +14,7 @@ import numpy as np
 jax.config.update("jax_enable_x64", True)
 
 from diffgw_reference import emri_newtonian_quadrupole as ref
+from tests import lean_emri
 from torchwave.approximants.emri_kludge import NewtonianEccentricEMRI as TorchEMRI
 from jaxwave.approximants.emri_kludge import NewtonianEccentricEMRI as JaxEMRI
 
@@ -38,8 +39,10 @@ def test_scalar_reference_torch_jax_values(ecc, inc, gamma, reference_device):
     kw = dict(total_mass=1e6, secondary_mass=10.0, p0=16.0, e0=ecc,
               inclination=inc, periapsis=gamma, phase0=0.2, distance=1000.0)
     expected = np.array([[float(x) for x in pair] for pair in
-                         ref.polarizations(times, inclination=inc, periapsis=gamma,
+                         lean_emri.polarizations(times, inclination=inc, periapsis=gamma,
                                            e0=ecc, phase0=0.2)])
+    symbolic = ref.polarizations(times, inclination=inc, periapsis=gamma, e0=ecc, phase0=0.2)
+    np.testing.assert_allclose(np.asarray(symbolic, dtype=float), expected, rtol=3e-12, atol=2e-34)
     thp, thx = TorchEMRI().polarizations(torch.tensor(times, dtype=torch.float64), **kw)
     jhp, jhx = JaxEMRI().polarizations(jnp.array(times), **kw)
     for actual in ((thp.detach().numpy(), thx.detach().numpy()),
@@ -53,22 +56,7 @@ def test_independent_parameter_gradients(parameter, reference_device):
     assert reference_device == "cpu"
     times = [0.0, 61.0, 122.0, 183.0]
     defaults = dict(p0=16.0, e0=0.2, inclination=0.7, periapsis=0.3)
-    position = dict(p0=2, e0=3, inclination=4, periapsis=5)[parameter]
-
-    def scalar(value):
-        args = [1e6, 10.0, defaults["p0"], defaults["e0"],
-                defaults["inclination"], defaults["periapsis"]]
-        args[position] = value
-        return ref.polarizations(times, mass_solar=args[0], secondary_solar=args[1],
-                                 p0=args[2], e0=args[3], inclination=args[4],
-                                 periapsis=args[5])[-1][0]
-
-    # Fixed high-precision five-point stencil avoids mp.diff shrinking its step
-    # beyond the evaluator's fixed 70-digit working precision.
-    with mp.workdps(60):
-        center, h = mp.mpf(str(defaults[parameter])), mp.mpf("1e-4")
-        expected = float((scalar(center-2*h)-8*scalar(center-h)
-                          +8*scalar(center+h)-scalar(center+2*h))/(12*h))
+    expected = float(lean_emri.polarizations(times, wrt=parameter, **defaults)[-1][0])
     x = torch.tensor(defaults[parameter], dtype=torch.float64, requires_grad=True)
     tkw = {**defaults, parameter: x}
     actual_t = torch.autograd.grad(
@@ -92,7 +80,7 @@ def test_batch_jit_and_refinement(reference_device):
     jb = jax.jit(lambda p, e: j_model.polarizations(jnp.array(times), p0=p, e0=e))(
         jnp.array(p_values), jnp.array(e_values))
     for idx in range(2):
-        expected = ref.polarizations(times, p0=p_values[idx], e0=e_values[idx],
+        expected = lean_emri.polarizations(times, p0=p_values[idx], e0=e_values[idx],
                                      n_harmonics=6)
         for native in (tb, jb):
             np.testing.assert_allclose(np.stack([np.asarray(native[0][idx]),
@@ -110,7 +98,7 @@ def test_batch_jit_and_refinement(reference_device):
 def test_harmonic_series_at_domain_edge(reference_device):
     assert reference_device == "cpu"
     times = [0.0, 10.0, 20.0]
-    expected = np.asarray(ref.polarizations(times, p0=12.1, e0=0.6,
+    expected = np.asarray(lean_emri.polarizations(times, p0=12.1, e0=0.6,
                                              n_harmonics=8), dtype=float)
     for actual in (TorchEMRI(8).polarizations(torch.tensor(times, dtype=torch.float64),
                                                    p0=12.1, e0=0.6),

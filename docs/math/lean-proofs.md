@@ -1,0 +1,712 @@
+# Lean waveform definitions and verification
+
+Every component in the versioned waveform catalog has a stable ID and a named Lean declaration. The tables below link each ID to the source line that defines its formula, interpolation rule or mathematical condition. The waveform specification gives its units, options and implementation entry points. [Waveform library](../waveforms/index.md)
+
+The default CPU tests compare Torch, JAX and scalar implementations with checked-in expressions and numerical cases exported by Lean. For TaylorF2, Lean applies the chain rule through the physical coordinates, phase convention and polarization. Python evaluates the exported derivative at the test point using mpmath. The same expressions regenerate the 65-significant-digit derivative fixtures. For ppE, the tests compare the deformed-to-unmodified waveform ratio and its complex parameter derivatives with the Lean multiplier and its partials. [Differentiation rules](https://github.com/xangma/diffgw/blob/main/formal/ExpressionDerivative.lean) · [Taylor evaluator](https://github.com/xangma/diffgw/blob/main/src/diffgw_reference/taylor_gradients.py)
+
+**Exact theorems** establish the stated relation for every input satisfying its assumptions. For TaylorF2, Lean defines the phase coefficients from the published stationary-phase solution. The proof checks the scalar evaluation against a second derivation from orbital energy and radiated flux. A shared phase error can therefore fail the check even if SymPy, Torch and JAX agree. The *Exact relations* column counts the theorems that name each ID. A dash means the catalog lists no exact theorem for that ID. Each theorem has its own scope and domain. [Buonanno et al., Eqs. (3.1–3.3), (3.14–3.18)](https://arxiv.org/pdf/0907.0700v1)
+
+**Sampled comparisons** evaluate a definition or its residual at specified inputs and check values or derivatives to a numerical tolerance. For XAS these include the PN coefficients and complex strain derivatives across the three frequency regions. The published HM model builds the six London modes from binary masses and spins, printed fits and supplied Kerr data. Separate Fourier-convention checks take zero-reference mode values and their derivatives as inputs and test both projected polarizations. Numerical accuracy applies to the recorded cases. The model pages link separate comparisons against external waveforms and numerical relativity. [HM model and source inputs](imrphenomhm-waveform.md) · [XAS and HM conformance checks](https://github.com/xangma/diffgw/blob/main/scripts/lean_xas_hm_authority.py) · [Validation evidence](../validation.md)
+
+## Sources of the independent equations
+
+The source revision matters when equation numbers or parameter conventions differ. For instance, the IMRPhenomD phase joins appear in Eq. (35) of the pinned PDF and Eq. (37) of the HTML edition. The theorem checker also records its assumptions about constants, roots and special functions. It audits each proof for axiom use and allows Lean's standard `propext`, `Classical.choice` and `Quot.sound`. [Khan et al., PDF p. 14](https://arxiv.org/pdf/1508.07253v2) · [HTML Sec. VIII](https://arxiv.org/html/1508.07253v2#S8) · [Lean proof validation](https://lean-lang.org/doc/reference/latest/ValidatingProofs/)
+
+| Family | Independent input |
+| --- | --- |
+| TaylorF2 and eccentric TaylorF2 | Orbital energy and flux fix the circular phase curvature. The published phase fixes its integration constant. The low-eccentricity orbital clock checks the eccentric phase. [Buonanno et al.](https://arxiv.org/pdf/0907.0700v1) · [Moore et al.](https://arxiv.org/pdf/1605.00304v2) |
+| TaylorF2 aligned spin, tides and spin-induced quadrupoles | Separate spin coordinates, effective tidal deformabilities and finite-quadrupole phases provide alternate expressions for the same binary. The theorem entries identify the equations and the PN orders. [Pratten et al.](https://arxiv.org/pdf/2001.11412v1) · [Wade et al.](https://arxiv.org/pdf/1402.5156v1) · [Damour et al.](https://arxiv.org/pdf/1203.4352v1) · [Nagar et al.](https://arxiv.org/pdf/1812.07923v1) · [Dietrich et al.](https://arxiv.org/pdf/1905.06011v2) |
+| TaylorF2 higher modes | Stationary-phase frequencies and signed leading coefficients fix all eight amplitude ratios. A finite Wigner sum and the positive-frequency mode convention independently fix their plus and cross projections. [Mishra et al., Eqs. (11–12)](https://arxiv.org/pdf/1601.05588v1) · [Arun et al., Eqs. (4.2–4.3)](https://arxiv.org/pdf/0810.5336v1) · [García-Quirós et al., Eqs. (2), (4–9)](https://arxiv.org/pdf/2001.10914v1) |
+| IMRPhenomD | The printed remnant fits, Table V coefficients, branch functions, matching frequencies and collocation conditions define the paper model. [Husa et al., Sec. III](https://arxiv.org/pdf/1508.07250v2) · [Khan et al., Eqs. (14), (16), (21–26), (31), (35) and Table V](https://arxiv.org/pdf/1508.07253v2) |
+| IMRPhenomHM | London’s frequency maps and the Fourier mode-pair expansion determine the projected strain. The orbital origin and the SPA/SXS phase factor are named project conventions. [London et al., Eqs. (1–9)](https://arxiv.org/pdf/1708.00404v4) · [García-Quirós et al., Eqs. (2), (4–9), (14)](https://arxiv.org/pdf/2001.10914v2) · [Blanchet et al., Eqs. (9.3–9.4)](https://arxiv.org/pdf/0802.1249v3) · [Boyle et al., Appendix C](https://arxiv.org/pdf/1904.04831v2) |
+| IMRPhenomXAS | The amplitude and phase series, transition frequencies and collocation conditions come from the pinned paper. The paper's intermediate amplitude has numerator $K f^{-7/6}$ in dimensionless frequency. The carrier quartic uses a constant $K$. The Lean declarations specify both forms and both signs of the intermediate-phase Lorentzian. [Pratten et al., Secs. V–VII and Appendix A](https://arxiv.org/pdf/2001.11412v1) |
+| Kerr ringdown and continuous waves | The integrated mode energy and the causal damped oscillator constrain the ringdown amplitude and Fourier poles. For the triaxial source, the rotation-to-GW frequency conversion, first-order delay and two polarizations constrain the strain. The Hanford survey supplies the vertex and arm directions at its printed precision. [Ruiz et al., Eq. (2.8)](https://arxiv.org/pdf/0707.4654v3) · [Flanagan & Hughes, Eq. (3.22)](https://arxiv.org/abs/gr-qc/9701039) · [Jaranowski et al., Eqs. (14), (19–24)](https://arxiv.org/pdf/gr-qc/9804014v1) · [LIGO T980044-10, Table 4](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf#page=10) |
+| Dominant-pair gravitational-wave memory | Projecting the published angular pattern onto unit-normalized spin-weighted harmonics determines the plus strain and its quadrupole coefficient. [Favata, Eq. (21)](https://arxiv.org/pdf/1003.3486v1) · [Talbot et al., Eqs. (1–9)](https://arxiv.org/pdf/1807.00990v2) |
+| Newtonian eccentric EMRI | The semimajor-axis and eccentricity fluxes determine the semilatus-rectum evolution. The eccentric harmonic moments and observer rotation determine both polarizations. [Peters, Eqs. (5.6–5.7)](https://doi.org/10.1103/PhysRev.136.B1224) · [Barack & Cutler, Eqs. (6–10)](https://arxiv.org/pdf/gr-qc/0310125) |
+| Parameterized inspiral and massive-graviton dispersion | The ppE ansatz fixes the chirp-mass combination. The published luminosity and dispersion integrals independently constrain the absolute normalization of both distance formulas and the Fourier phase. The solar mass and megaparsec decimals are project conventions. [Yunes & Pretorius, Eq. (1)](https://arxiv.org/pdf/0909.3328v2) · [Mirshekari et al., Eqs. (15–16), (28–30)](https://arxiv.org/pdf/1110.2720v2) · [project constants at 973399a5](https://github.com/xangma/diffgw/blob/973399a5/src/diffgw_core/constants.py) · [CODATA 2018](https://physics.nist.gov/cuu/pdf/wall_2018.pdf) |
+
+### Calibration, interpolation and eigenfrequencies
+
+IMRPhenomD's published fit coefficients have the decimal precision of Table V. Comparisons that use the frontends' additional coefficient digits take those digits as inputs. The natural cubic uses supplied spin knots and rounded cyclic QNM ordinates. At high spin the project uses signed, degree-five Kerr splines with supplied knots and coefficients. Checking the spline, angular-to-cyclic conversion and remnant-mass scaling establishes how the waveform uses those data. The Schwarzschild frequency gives an independent anchor at zero spin. [IMRPhenomD remnant and QNM evidence](imrphenomd-remnant-qnm.md) · [Berti, Cardoso & Will](https://arxiv.org/abs/gr-qc/0512160)
+
+The direct Kerr 220 component specifies a radial continued fraction coupled to the angular eigenproblem. At a simple mode root, the Lean derivatives of both equations give the change in complex mode frequency with spin. Independently solved neighboring roots check that slope at the sampled spins. The continued-fraction depth and angular basis size control the truncation. XAS comparisons take calibration outputs and QNM inputs as supplied. Smooth intrinsic derivatives also require their directional derivatives or neighboring fit samples. [Cook & Zalutskiy, radial Eqs. (23–43)](https://arxiv.org/abs/1410.7698) · [Kerr 220 checks](kerr-qnm-scalar-qualification.md) · [XAS evidence](imrphenomxas.md#evidence-and-limitations)
+
+## Reproduce the checks
+
+From the repository root, run the default CPU checks with the Python test dependencies installed. A Lean installation is optional. [CPU qualification environment](index.md#reproduce-the-cpu-qualification)
+
+```sh
+python -m scripts.run_math_reference_ci
+```
+
+To rebuild the expected data and check the proofs, install the pinned Lean toolchain and run the combined check. [Optional Lean setup](../installation.md#optional-lean-verification)
+
+```sh
+elan toolchain install "$(cat formal/lean-toolchain)"
+python -m scripts.run_math_reference_ci --with-lean
+```
+
+To type-check the standalone Lean library directly, run Lake in the directory containing the toolchain pin.
+
+```sh
+(cd formal && lake build)
+```
+
+To also compare the exported definitions with the packaged copy, use the standalone checker. It rebuilds the library in a temporary directory and uses only Python's standard library to check the export.
+
+```sh
+python -S scripts/check_waveform_authority.py
+```
+
+With the `reference` extra installed, the first command checks the exact theorems and their index. The second prints the Lean input for the TaylorF2 proof group, including its axiom checks.
+
+```sh
+python -m scripts.check_waveform_lean
+python -m scripts.check_waveform_lean --show-source taylorf2
+```
+
+To compare the checked-in expectations with fresh Lean output, run the fixture checker from a source checkout. The nine generators run with Lean and the Python standard library. After an intentional equation or test-case change, pass `--write` and review the diff. The physical calibration data are inputs to this operation.
+
+```sh
+PYTHONPATH=src python -S -m scripts.check_lean_test_vectors
+```
+
+To check only the Taylor carrier examples and derivative tables against freshly compiled Lean equations, run the Taylor exporter. It checks both phase conventions and the physical-coordinate conversions.
+
+```sh
+python -m scripts.lean_taylor_carriers --check-vectors
+```
+
+With the Python `reference` extra installed, you can evaluate the exported Taylor derivatives directly. This example returns the complex plus-polarization derivative with respect to the first component mass in solar masses, at fixed second mass, distance and frequency.
+
+```python
+from diffgw_reference.taylor_gradients import waveform
+
+values, jac = waveform(
+    {"mass1": 30, "mass2": 20, "distance": 100, "f": 45, "iota": "0.7"},
+    axes=("mass1",),
+    dps=80,
+)
+dh_plus_dm1 = jac["h_plus"]["mass1"]
+```
+
+The XAS tests use empirical fit values evaluated at the test binaries. To verify those inputs independently, pass a local copy of the pinned fit file to the calibration checker. It verifies the file’s SHA-256 before evaluating it. [Pratten et al. fit file and provenance](imrphenomxas.md)
+
+```sh
+python -m scripts.phenomxas_author_samples /path/to/IMRPhenomXAS_Parameter_Space_Fits_Public_Release_Candidate.m
+```
+
+To check one family in the CPU qualification environment, choose its command.
+
+```sh
+python -m scripts.lean_phenomd_authority --native all
+python -m scripts.lean_xas_hm_authority
+python -m scripts.lean_phenomhm_carrier --native all
+python -m scripts.lean_taylor_carriers --native all
+```
+
+<!-- BEGIN GENERATED LEAN THEOREMS -->
+
+<a id="lean-taylorf2"></a>
+
+## TaylorF2 nonspinning reference
+
+[Model specification](taylorf2.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `tf2.ns35.phi0.v1` | [`TaylorCarrierAuthority.phi0`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L33) | [1](#lean-taylorf2-theorems) |
+| `tf2.ns35.phi2.v1` | [`TaylorCarrierAuthority.phi2`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L34) | [2](#lean-taylorf2-theorems) |
+| `tf2.ns35.phi3.v1` | [`TaylorCarrierAuthority.phi3`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L35) | [1](#lean-taylorf2-theorems) |
+| `tf2.ns35.phi4.v1` | [`TaylorCarrierAuthority.phi4`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L36) | [1](#lean-taylorf2-theorems) |
+| `tf2.ns35.phi5.v1` | [`TaylorCarrierAuthority.phi5`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L37) | [1](#lean-taylorf2-theorems) |
+| `tf2.ns35.phi5_log.v1` | [`TaylorCarrierAuthority.phi5Log`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L38) | [2](#lean-taylorf2-theorems) |
+| `tf2.ns35.phi6.v1` | [`TaylorCarrierAuthority.phi6`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L39) | [1](#lean-taylorf2-theorems) |
+| `tf2.ns35.phi6_log.v1` | [`TaylorCarrierAuthority.phi6Log`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L43) | [1](#lean-taylorf2-theorems) |
+| `tf2.ns35.phi7.v1` | [`TaylorCarrierAuthority.phi7`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L44) | [1](#lean-taylorf2-theorems) |
+| `tf2.ns35.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.circularPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L60) | [8](#lean-taylorf2-theorems) |
+| `tf2.ns35.paper_phase.v1` | [`PhysicalTaylorAuthority.circularPaperPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L66) | [1](#lean-taylorf2-theorems) |
+| `tf2.ns35.amplitude.v1` | [`TaylorCarrierAuthority.amplitude`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L18) | — |
+| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L175) | — |
+| `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L173) | — |
+| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L174) | — |
+
+<a id="lean-taylorf2-theorems"></a>
+
+### Exact theorems
+
+[TaylorF2.lean](https://github.com/xangma/diffgw/blob/main/formal/TaylorF2.lean) · [TaylorF2Family.lean](https://github.com/xangma/diffgw/blob/main/formal/TaylorF2Family.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`TaylorF2.reference_phi2`](https://github.com/xangma/diffgw/blob/main/scripts/check_taylorf2_lean.py)<br>`tf2.ns35.phi2.v1` | 1PN phase coefficient from orbital energy and flux | all symmetric mass ratios in a characteristic-zero field |
+| [`TaylorF2Family.nonspinningBalance0`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ns35.intrinsic_phase.v1`, `tf2.ns35.phi0.v1` | Energy-flux balance of the actual intrinsic phase at relative v^0, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18). | Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients. |
+| [`TaylorF2Family.nonspinningBalance1`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ns35.intrinsic_phase.v1` | Energy-flux balance of the actual intrinsic phase at relative v^1, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18). | Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients. |
+| [`TaylorF2Family.nonspinningBalance2`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ns35.intrinsic_phase.v1`, `tf2.ns35.phi2.v1` | Energy-flux balance of the actual intrinsic phase at relative v^2, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18). | Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients. |
+| [`TaylorF2Family.nonspinningBalance3`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ns35.intrinsic_phase.v1`, `tf2.ns35.phi3.v1` | Energy-flux balance of the actual intrinsic phase at relative v^3, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18). | Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients. |
+| [`TaylorF2Family.nonspinningBalance4`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ns35.intrinsic_phase.v1`, `tf2.ns35.phi4.v1` | Energy-flux balance of the actual intrinsic phase at relative v^4, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18). | Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients. |
+| [`TaylorF2Family.nonspinningBalance5`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ns35.intrinsic_phase.v1`, `tf2.ns35.phi5_log.v1` | Energy-flux balance of the actual intrinsic phase at relative v^5, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18). | Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients. |
+| [`TaylorF2Family.nonspinningBalance6`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ns35.intrinsic_phase.v1`, `tf2.ns35.phi6.v1`, `tf2.ns35.phi6_log.v1` | Energy-flux balance of the actual intrinsic phase at relative v^6, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18). | Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients. |
+| [`TaylorF2Family.nonspinningBalance7`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ns35.intrinsic_phase.v1`, `tf2.ns35.phi7.v1` | Energy-flux balance of the actual intrinsic phase at relative v^7, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18). | Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients. |
+| [`TaylorF2Family.nonspinningPhaseGauge`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ns35.phi5.v1`, `tf2.ns35.phi5_log.v1`, `tf2.ns35.paper_phase.v1` | Logarithm coefficient and complete paper-to-carrier gauge shift, Buonanno Eq. (3.18) at v_lso=1/sqrt(6). | Positive v and eta with log(v_lso)=-(ln 2+ln 3)/2. |
+
+<a id="lean-taylorf2-eccentric"></a>
+
+## TaylorF2_Eccentric nonspinning low-e slice
+
+[Model specification](taylorf2-eccentric.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `tf2.ns35.phi0.v1` | [`TaylorCarrierAuthority.phi0`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L33) | — |
+| `tf2.ns35.phi2.v1` | [`TaylorCarrierAuthority.phi2`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L34) | — |
+| `tf2.ns35.phi3.v1` | [`TaylorCarrierAuthority.phi3`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L35) | — |
+| `tf2.ns35.phi4.v1` | [`TaylorCarrierAuthority.phi4`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L36) | — |
+| `tf2.ns35.phi5.v1` | [`TaylorCarrierAuthority.phi5`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L37) | — |
+| `tf2.ns35.phi5_log.v1` | [`TaylorCarrierAuthority.phi5Log`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L38) | — |
+| `tf2.ns35.phi6.v1` | [`TaylorCarrierAuthority.phi6`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L39) | — |
+| `tf2.ns35.phi6_log.v1` | [`TaylorCarrierAuthority.phi6Log`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L43) | — |
+| `tf2.ns35.phi7.v1` | [`TaylorCarrierAuthority.phi7`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L44) | — |
+| `tf2.ns35.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.circularPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L60) | — |
+| `tf2.ns35.amplitude.v1` | [`TaylorCarrierAuthority.amplitude`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L18) | — |
+| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L175) | — |
+| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L174) | — |
+| `tf2.ecc.paper_phase.v1` | [`EccentricAuthority.phase`](https://github.com/xangma/diffgw/blob/main/formal/EccentricAuthority.lean#L44) | [5](#lean-taylorf2-eccentric-theorems) |
+| `tf2.ecc.reference_phase.v1` | [`PhysicalTaylorAuthority.eccentricReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L129) | — |
+| `tf2.ecc.polarizations.v1` | [`PhysicalTaylorAuthority.eccentricStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L133) | — |
+
+<a id="lean-taylorf2-eccentric-theorems"></a>
+
+### Exact theorems
+
+[TaylorF2Family.lean](https://github.com/xangma/diffgw/blob/main/formal/TaylorF2Family.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`TaylorF2Family.eccentricClock1PN`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ecc.paper_phase.v1` | The derivative of the O(e0²) Fourier phase through relative 1PN gives the independently integrated time to coalescence (Moore et al. 1605.00304v2, Eqs. 4.19a–b, 6.26). | s=v^(1/3)>0, u=v0^(1/3)>0, 0<eta<=1/4, fixed reference eccentricity and frequency. The common Newtonian time and s^-19 factors are removed. The catalog scope has q<=2 and 0<e0<=0.1. |
+| [`TaylorF2Family.eccentricClockOrder3`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ecc.paper_phase.v1` | Complete relative 3/2 PN increment of the O(e0²) second-harmonic phase from the independently integrated TaylorT2 clock (Moore et al. 1605.00304v2, Eqs. 6.5b, 6.7a–b, 6.26). | Positive s=v^(1/3), u=v0^(1/3), 0<eta<=1/4 and fixed e0,v0. ls and lu denote their natural logarithms. The common Newtonian time and s^-19 factors are removed. The catalog scope has q<=2 and 0<e0<=0.1. |
+| [`TaylorF2Family.eccentricClockOrder4`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ecc.paper_phase.v1` | Complete relative 4/2 PN increment of the O(e0²) second-harmonic phase from the independently integrated TaylorT2 clock (Moore et al. 1605.00304v2, Eqs. 6.5b, 6.7a–b, 6.26). | Positive s=v^(1/3), u=v0^(1/3), 0<eta<=1/4 and fixed e0,v0. ls and lu denote their natural logarithms. The common Newtonian time and s^-19 factors are removed. The catalog scope has q<=2 and 0<e0<=0.1. |
+| [`TaylorF2Family.eccentricClockOrder5`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ecc.paper_phase.v1` | Complete relative 5/2 PN increment of the O(e0²) second-harmonic phase from the independently integrated TaylorT2 clock (Moore et al. 1605.00304v2, Eqs. 6.5b, 6.7a–b, 6.26). | Positive s=v^(1/3), u=v0^(1/3), 0<eta<=1/4 and fixed e0,v0. ls and lu denote their natural logarithms. The common Newtonian time and s^-19 factors are removed. The catalog scope has q<=2 and 0<e0<=0.1. |
+| [`TaylorF2Family.eccentricClockOrder6`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.ecc.paper_phase.v1` | Complete relative 6/2 PN increment of the O(e0²) second-harmonic phase from the independently integrated TaylorT2 clock (Moore et al. 1605.00304v2, Eqs. 6.5b, 6.7a–b, 6.26). | Positive s=v^(1/3), u=v0^(1/3), 0<eta<=1/4 and fixed e0,v0. ls and lu denote their natural logarithms. The common Newtonian time and s^-19 factors are removed. The catalog scope has q<=2 and 0<e0<=0.1. |
+
+<a id="lean-taylorf2-hm"></a>
+
+## TaylorF2_HM leading eight-mode carrier
+
+[Model specification](taylorf2-hm.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `tf2.hm.ratio_22.v1` | [`ExistingAuthority.ratio22`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L44) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.ratio_21.v1` | [`ExistingAuthority.ratio21`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L42) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.ratio_31.v1` | [`ExistingAuthority.ratio31`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L46) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.ratio_32.v1` | [`ExistingAuthority.ratio32`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L48) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.ratio_33.v1` | [`ExistingAuthority.ratio33`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L50) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.ratio_42.v1` | [`ExistingAuthority.ratio42`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L52) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.ratio_43.v1` | [`ExistingAuthority.ratio43`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L54) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.ratio_44.v1` | [`ExistingAuthority.ratio44`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L56) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.projection_22.v1` | [`ExistingAuthority.projection22`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L45) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.projection_21.v1` | [`ExistingAuthority.projection21`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L43) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.projection_31.v1` | [`ExistingAuthority.projection31`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L47) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.projection_32.v1` | [`ExistingAuthority.projection32`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L49) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.projection_33.v1` | [`ExistingAuthority.projection33`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L51) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.projection_42.v1` | [`ExistingAuthority.projection42`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L53) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.projection_43.v1` | [`ExistingAuthority.projection43`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L55) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.projection_44.v1` | [`ExistingAuthority.projection44`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L57) | [1](#lean-taylorf2-hm-theorems) |
+| `tf2.hm.mode_phase.v1` | [`PhysicalTaylorAuthority.harmonicPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L139) | — |
+| `tf2.hm.polarizations.v1` | [`PhysicalTaylorAuthority.higherModes`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L147) | — |
+| `tf2.hm.cutoff_frequency.v1` | [`TaylorCarrierAuthority.modeCutoff`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L99) | — |
+
+<a id="lean-taylorf2-hm-theorems"></a>
+
+### Exact theorems
+
+[TaylorF2Family.lean](https://github.com/xangma/diffgw/blob/main/formal/TaylorF2Family.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`TaylorF2Family.leadingMode21`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.ratio_21.v1`, `tf2.hm.ratio_22.v1` | Signed leading carrier ratio for (2,1) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction. | v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention. |
+| [`TaylorF2Family.leadingMode31`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.ratio_31.v1` | Signed leading carrier ratio for (3,1) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction. | v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention. |
+| [`TaylorF2Family.leadingMode32`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.ratio_32.v1` | Signed leading carrier ratio for (3,2) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction. | v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention. |
+| [`TaylorF2Family.leadingMode33`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.ratio_33.v1` | Signed leading carrier ratio for (3,3) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction. | v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention. |
+| [`TaylorF2Family.leadingMode42`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.ratio_42.v1` | Signed leading carrier ratio for (4,2) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction. | v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention. |
+| [`TaylorF2Family.leadingMode43`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.ratio_43.v1` | Signed leading carrier ratio for (4,3) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction. | v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention. |
+| [`TaylorF2Family.leadingMode44`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.ratio_44.v1` | Signed leading carrier ratio for (4,4) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction. | v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention. |
+| [`TaylorF2Family.projection22`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.projection_22.v1` | Both signed (2,±2) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3. | c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor. |
+| [`TaylorF2Family.projection21`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.projection_21.v1` | Both signed (2,±1) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3. | c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor. |
+| [`TaylorF2Family.projection31`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.projection_31.v1` | Both signed (3,±1) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3. | c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor. |
+| [`TaylorF2Family.projection32`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.projection_32.v1` | Both signed (3,±2) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3. | c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor. |
+| [`TaylorF2Family.projection33`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.projection_33.v1` | Both signed (3,±3) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3. | c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor. |
+| [`TaylorF2Family.projection42`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.projection_42.v1` | Both signed (4,±2) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3. | c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor. |
+| [`TaylorF2Family.projection43`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.projection_43.v1` | Both signed (4,±3) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3. | c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor. |
+| [`TaylorF2Family.projection44`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.hm.projection_44.v1` | Both signed (4,±4) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3. | c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor. |
+
+<a id="lean-imrphenomd"></a>
+
+## IMRPhenomD aligned-spin dominant harmonic
+
+[Model specification](imrphenomd-intrinsic.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `phenomd.amp.fit.rho1.v1` | [`PhenomDAuthority.rho1Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L134) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.amp.fit.rho2.v1` | [`PhenomDAuthority.rho2Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L135) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.amp.fit.rho3.v1` | [`PhenomDAuthority.rho3Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L136) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.amp.fit.v2.v1` | [`PhenomDAuthority.v2Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L137) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.amp.fit.gamma1.v1` | [`PhenomDAuthority.gamma1Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L138) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.amp.fit.gamma2.v1` | [`PhenomDAuthority.gamma2Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L139) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.amp.fit.gamma3.v1` | [`PhenomDAuthority.gamma3Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L140) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.amp.spin_coordinates.v1` | [`PhenomDAuthority.coordinates`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L164) | — |
+| `phenomd.amp.pn.v1` | [`PhenomDAuthority.amplitudePN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L177) | — |
+| `phenomd.amp.inspiral.v1` | [`PhenomDAuthority.amplitudeInspiral`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L200) | — |
+| `phenomd.amp.merger_ringdown.v1` | [`PhenomDAuthority.amplitudeMR`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L206) | — |
+| `phenomd.amp.peak.v1` | [`PhenomDAuthority.amplitudePeak`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L214) | — |
+| `phenomd.amp.intermediate.v1` | [`PhenomFamilies.PhenomDQuartic`](https://github.com/xangma/diffgw/blob/main/formal/PhenomFamilies.lean#L13) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.fit.sigma1.v1` | [`PhenomDAuthority.sigma1Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L141) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.fit.sigma2.v1` | [`PhenomDAuthority.sigma2Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L142) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.fit.sigma3.v1` | [`PhenomDAuthority.sigma3Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L143) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.fit.sigma4.v1` | [`PhenomDAuthority.sigma4Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L144) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.fit.beta1.v1` | [`PhenomDAuthority.beta1Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L145) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.fit.beta2.v1` | [`PhenomDAuthority.beta2Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L146) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.fit.beta3.v1` | [`PhenomDAuthority.beta3Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L147) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.fit.alpha1.v1` | [`PhenomDAuthority.alpha1Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L148) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.fit.alpha2.v1` | [`PhenomDAuthority.alpha2Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L149) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.fit.alpha3.v1` | [`PhenomDAuthority.alpha3Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L150) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.fit.alpha4.v1` | [`PhenomDAuthority.alpha4Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L151) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.fit.alpha5.v1` | [`PhenomDAuthority.alpha5Fit`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L152) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.pn.v1` | [`PhenomDAuthority.phasePN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L264) | — |
+| `phenomd.phase.inspiral.v1` | [`PhenomDAuthority.phaseInspiral`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L274) | — |
+| `phenomd.phase.intermediate.v1` | [`PhenomDAuthority.phaseIntermediate`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L280) | — |
+| `phenomd.phase.merger_ringdown.v1` | [`PhenomDAuthority.phaseMR`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L284) | — |
+| `phenomd.phase.joins.v1` | [`PhenomFamilies.PhenomDPhaseJoins`](https://github.com/xangma/diffgw/blob/main/formal/PhenomFamilies.lean#L23) | [1](#lean-imrphenomd-theorems) |
+| `phenomd.phase.frontend_gauge.v1` | [`PhenomDAuthority.peakGauge`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L304) | — |
+| `phenomd.remnant.coordinates.v1` | [`PhenomDAuthority.remnantCoordinates`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L422) | — |
+| `phenomd.remnant.spin.v1` | [`PhenomDAuthority.finalSpin`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L309) | — |
+| `phenomd.remnant.energy.v1` | [`PhenomDAuthority.radiated`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L316) | — |
+| `phenomd.remnant.mass.v1` | [`PhenomDAuthority.finalMass`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L321) | — |
+| `phenomd.qnm.total_mass_scaling.v1` | [`PhenomDAuthority.qnmTotalMass`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L324) | — |
+| `phenomd.qnm.natural_cubic_compatibility.v1` | [`PhenomDAuthority.naturalCubic`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L336) | — |
+| `phenomd.waveform.physical_scale.v1` | [`PhenomDAuthority.physicalScale`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L457) | — |
+| `phenomd.waveform.phase_adapter.v1` | [`PhenomDAuthority.phaseAdapter`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L464) | — |
+| `phenomd.waveform.polarizations.v1` | [`PhenomDAuthority.polarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L472) | — |
+| `phenomd.waveform.default_cutoff.v1` | [`PhenomDAuthority.withinCutoff`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L479) | — |
+| `phenomd.waveform.polarization_derivatives.v1` | [`PhenomDAuthority.polarizationDerivative`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L500) | — |
+| `phenomd.intrinsic.remnant_qnm.v1` | [`PhenomDAuthority.remnantQNM`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L432) | — |
+| `phenomd.intrinsic.polarizations.v1` | [`PhenomDAuthority.intrinsicWaveform`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L503) | — |
+| `phenomd.intrinsic.derivatives.v1` | [`PhenomDAuthority.intrinsicDerivative`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L511) | — |
+
+<a id="lean-imrphenomd-theorems"></a>
+
+### Exact theorems
+
+[PhenomFamilies.lean](https://github.com/xangma/diffgw/blob/main/formal/PhenomFamilies.lean) · [PhenomDAuthority.lean](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`PhenomFamilies.reference_D_amplitude_quartic`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenom_families.py)<br>`phenomd.amp.intermediate.v1` | Scaled intermediate-amplitude quartic from intermediate_expr satisfies all three values and both endpoint slopes of Khan et al. Eqs. (21)–(26). | Distinct joins with arbitrary supplied amplitudes and slopes, including the fitted midpoint. |
+| [`PhenomFamilies.reference_D_intrinsic_phase_joins`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenom_families.py)<br>`phenomd.phase.joins.v1` | Both joins from phase_pieces match the intrinsic phase and its Mf derivative at 0.018 and f_RD/2. The intermediate and merger-ringdown expressions use the 1/eta normalization of Khan et al. PDF Eqs. (14), (16), (35). | Nonzero symmetric mass ratio, ordered joins, supplied ringdown frequency and differentiable branch shapes. Fits enter through those shapes. The frontend applies its phase/time gauge downstream. |
+| [`PhenomDAuthority.reference_rho1`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.amp.fit.rho1.v1` | The live rho1 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_rho2`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.amp.fit.rho2.v1` | The live rho2 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_rho3`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.amp.fit.rho3.v1` | The live rho3 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_v2`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.amp.fit.v2.v1` | The live v2 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_gamma1`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.amp.fit.gamma1.v1` | The live gamma1 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_gamma2`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.amp.fit.gamma2.v1` | The live gamma2 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_gamma3`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.amp.fit.gamma3.v1` | The live gamma3 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_sigma1`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.phase.fit.sigma1.v1` | The live sigma1 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_sigma2`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.phase.fit.sigma2.v1` | The live sigma2 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_sigma3`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.phase.fit.sigma3.v1` | The live sigma3 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_sigma4`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.phase.fit.sigma4.v1` | The live sigma4 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_beta1`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.phase.fit.beta1.v1` | The live beta1 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_beta2`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.phase.fit.beta2.v1` | The live beta2 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_beta3`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.phase.fit.beta3.v1` | The live beta3 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_alpha1`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.phase.fit.alpha1.v1` | The live alpha1 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_alpha2`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.phase.fit.alpha2.v1` | The live alpha2 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_alpha3`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.phase.fit.alpha3.v1` | The live alpha3 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_alpha4`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.phase.fit.alpha4.v1` | The live alpha4 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+| [`PhenomDAuthority.reference_alpha5`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_authority.py)<br>`phenomd.phase.fit.alpha5.v1` | The live alpha5 polynomial equals Khan Table V and Eq. (31). | All rational symmetric mass ratios and unscaled reduced spins. |
+
+<a id="lean-imrphenomhm"></a>
+
+## IMRPhenomHM published-calibration D-carrier composition
+
+[Model specification](imrphenomhm-waveform.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `hm.waveform.independent_published.v1` | [`PhenomHMCarrier.legacyPolarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L262) | [1](#lean-imrphenomhm-theorems) |
+| `hm.waveform.independent_published_derivatives.v1` | [`PhenomHMCarrier.legacyDerivatives`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L264) | — |
+| `hm.waveform.orbital_reference.polarizations.v1` | [`PhenomHMCarrier.orbitalPolarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L266) | — |
+| `hm.waveform.orbital_reference.derivatives.v1` | [`PhenomHMCarrier.orbitalDerivatives`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L268) | — |
+| `hm.waveform.orbital_reference.covariance.v1` | [`PhenomHMCarrier.orbitalCovariance`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L278) | — |
+| `hm.waveform.spa_sxs.polarizations.v1` | [`PhenomHMCarrier.spaPolarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L270) | — |
+| `hm.waveform.spa_sxs.derivatives.v1` | [`PhenomHMCarrier.spaDerivatives`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L272) | — |
+
+<a id="lean-imrphenomhm-theorems"></a>
+
+### Exact theorems
+
+[PhenomFamilies.lean](https://github.com/xangma/diffgw/blob/main/formal/PhenomFamilies.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`PhenomFamilies.reference_HM_frequency_maps`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenom_families.py)<br>`hm.waveform.independent_published.v1` | The SPA map, intermediate interpolation and two ringdown prescriptions satisfy London Eqs. (5) and (8). Both the symbolic and mpmath references evaluate this branch arithmetic. | Positive m, supplied positive QNM frequencies and f0 below mode ringdown. QNM inputs, mpmath roundoff, mode amplitudes and projection are outside the theorem. |
+
+<a id="lean-imrphenomxas"></a>
+
+## IMRPhenomXAS aligned-spin dominant harmonic
+
+[Model specification](imrphenomxas.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `phenomxas.amp.intermediate.quartic.v1` | [`SourceCompositions.xasQuartic`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L14) | [3](#lean-imrphenomxas-theorems) |
+| `phenomxas.amp.intermediate.newtonian_factor.v1` | [`SourceCompositions.xasNewtonian`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L10) | [2](#lean-imrphenomxas-theorems) |
+| `phenomxas.amp.intermediate.collocation.v1` | [`PhenomFamilies.XASQuarticData`](https://github.com/xangma/diffgw/blob/main/formal/PhenomFamilies.lean#L58) | [2](#lean-imrphenomxas-theorems) |
+| `phenomxas.amp.intermediate.constant_normalization.v1` | [`SourceCompositions.xasCarrier`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L15) | [2](#lean-imrphenomxas-theorems) |
+| `phenomxas.amp.intermediate.fifth_order.v1` | [`SourceCompositions.xasQuintic`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L16) | [2](#lean-imrphenomxas-theorems) |
+| `phenomxas.amp.intermediate.fifth_order_collocation.v1` | [`PhenomFamilies.XASQuinticData`](https://github.com/xangma/diffgw/blob/main/formal/PhenomFamilies.lean#L84) | [1](#lean-imrphenomxas-theorems) |
+| `phenomxas.amp.inspiral.pn.v1` | [`PhenomXASHMAuthority.ampPN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L49) | — |
+| `phenomxas.amp.inspiral.pseudo_pn.v1` | [`PhenomXASHMAuthority.ampPseudoPN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L54) | — |
+| `phenomxas.amp.inspiral.collocation.v1` | [`PhenomXASHMAuthority.ampCollocation`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L58) | — |
+| `phenomxas.amp.ringdown.lorentzian.v1` | [`PhenomXASHMAuthority.ringAmp`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L64) | — |
+| `phenomxas.amp.ringdown.peak_printed.v1` | [`PhenomXASHMAuthority.peakPrinted`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L74) | — |
+| `phenomxas.amp.ringdown.peak_stationary.v1` | [`PhenomXASHMAuthority.peakStationary`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L75) | — |
+| `phenomxas.phase.ringdown.ansatz.v1` | [`PhenomXASHMAuthority.ringPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L133) | — |
+| `phenomxas.phase.ringdown.collocation.v1` | [`PhenomXASHMAuthority.ringPhaseCollocation`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L143) | — |
+| `phenomxas.phase.intermediate.printed.v1` | [`PhenomXASHMAuthority.printedIntermediate`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L157) | — |
+| `phenomxas.phase.intermediate.collocation.v1` | [`PhenomXASHMAuthority.intermediateCollocation`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L164) | — |
+| `phenomxas.phase.intermediate.carrier_sign.v1` | [`PhenomXASHMAuthority.carrierIntermediate`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L158) | — |
+| `phenomxas.phase.intermediate_ringdown.join.v1` | [`PhenomFamilies.PhenomXASJoin`](https://github.com/xangma/diffgw/blob/main/formal/PhenomFamilies.lean#L46) | [1](#lean-imrphenomxas-theorems) |
+| `phenomxas.phase.inspiral.pn.v1` | [`PhenomXASHMAuthority.phasePN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L98) | — |
+| `phenomxas.phase.inspiral.spin_tail_4pn.v1` | [`PhenomXASHMAuthority.spinTail`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L102) | — |
+| `phenomxas.phase.inspiral.pseudo_pn.v1` | [`PhenomXASHMAuthority.phasePseudoPN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L109) | — |
+| `phenomxas.phase.inspiral.collocation.v1` | [`PhenomXASHMAuthority.inspCollocation`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L115) | — |
+| `phenomxas.phase.inspiral.join.v1` | [`PhenomXASHMAuthority.inspJoin`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L127) | — |
+| `phenomxas.waveform.branch_selection.v1` | [`PhenomXASHMAuthority.branch`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L185) | — |
+| `phenomxas.waveform.physical_scale.v1` | [`PhenomXASHMAuthority.spaScale`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L189) | — |
+| `phenomxas.waveform.phase_adapter.v1` | [`PhenomXASHMAuthority.phaseAdapter`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L193) | — |
+| `phenomxas.waveform.polarizations.v1` | [`PhenomXASHMAuthority.polarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L201) | — |
+| `phenomxas.waveform.nonpositive_mask.v1` | [`PhenomXASHMAuthority.maskWaveform`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L187) | — |
+| `phenomxas.waveform.extrinsic_derivatives.v1` | [`PhenomXASHMAuthority.extrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L211) | — |
+| `phenomxas.waveform.frequency_derivatives.v1` | [`PhenomXASHMAuthority.frequencyTangent`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L218) | — |
+| `phenomxas.waveform.mass_scaling.v1` | [`PhenomXASHMAuthority.massScaling`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L225) | — |
+| `phenomxas.waveform.mass_derivatives.v1` | [`PhenomXASHMAuthority.massTangent`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L228) | — |
+| `phenomxas.waveform.intrinsic_composition_derivatives.v1` | [`PhenomXASHMAuthority.intrinsicTangent`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L236) | — |
+
+<a id="lean-imrphenomxas-theorems"></a>
+
+### Exact theorems
+
+[PhenomFamilies.lean](https://github.com/xangma/diffgw/blob/main/formal/PhenomFamilies.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`PhenomFamilies.reference_XAS_affine_phase_join`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenom_families.py)<br>`phenomxas.phase.intermediate_ringdown.join.v1` | join_offsets matches the value and first derivative of the intermediate and affine-adjusted ringdown phase at their join (Pratten et al. Sec. VII, PDF Eqs. (7.6), (7.12)). | Supplied phase values and first derivatives at a common join. The composition receives its offsets as inputs. The branch derivatives are supplied. |
+| [`PhenomFamilies.reference_XAS_paper_quartic_data`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenom_families.py)<br>`phenomxas.amp.intermediate.quartic.v1`, `phenomxas.amp.intermediate.newtonian_factor.v1`, `phenomxas.amp.intermediate.collocation.v1` | Physical paper quartic coefficient solve satisfies three amplitude values and both physical slopes, with the normalization differentiated in Mf. | Positive ordered endpoints and supplied nonzero node amplitudes and K. The paper variant uses the three positive-frequency Newtonian factors. |
+| [`PhenomFamilies.reference_XAS_carrier_quartic_data`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenom_families.py)<br>`phenomxas.amp.intermediate.quartic.v1`, `phenomxas.amp.intermediate.constant_normalization.v1`, `phenomxas.amp.intermediate.collocation.v1` | Physical carrier quartic coefficient solve satisfies three amplitude values and both physical slopes, with the normalization differentiated in Mf. | Positive ordered endpoints and supplied nonzero node amplitudes and K. The paper variant uses the three positive-frequency Newtonian factors. |
+| [`PhenomFamilies.reference_XAS_amplitude_normalizations`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenom_families.py)<br>`phenomxas.amp.intermediate.newtonian_factor.v1`, `phenomxas.amp.intermediate.quartic.v1`, `phenomxas.amp.intermediate.constant_normalization.v1`, `phenomxas.amp.intermediate.fifth_order.v1` | At any positive frequency f=r^6 the paper quartic and fifth-order amplitudes have numerator K/r^7, and the carrier quartic has numerator K. | Arbitrary coefficients and K with nonzero span and polynomial denominators at the evaluated frequencies. The fifth-order branch is reference-only. |
+| [`PhenomFamilies.reference_XAS_paper_quintic_data`](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenom_families.py)<br>`phenomxas.amp.intermediate.fifth_order.v1`, `phenomxas.amp.intermediate.fifth_order_collocation.v1` | The physical paper quintic solve reproduces four independently supplied denominator values and both endpoint slopes at arbitrary distinct interior nodes (Pratten et al. PDF Eqs. (6.7)–(6.13), Table I). | Ordered positive frequencies, nonzero K and node amplitudes. Node and slope data are supplied in normalized coordinates and converted to physical A and dA/d(Mf) before calling the live solve. Reference-only, with no fit accuracy claim. |
+
+<a id="lean-kerrringdown220direct"></a>
+
+## KerrRingdown direct-class physical-energy 220
+
+[Model specification](kerr-ringdown-direct-class.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `kerr.direct220.qnm.v1` | [`DetectorAuthority.qnm220`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L174) | — |
+| `kerr.direct220.angular.v1` | [`DetectorAuthority.angular220`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L132) | — |
+| `kerr.direct220.energy_amplitude.v1` | [`SourceCompositions.kerrEnergy`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L62) | [1](#lean-kerrringdown220direct-theorems) |
+| `kerr.direct220.causal_td_fd.v1` | [`SourceCompositions.causalMode`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L81) | [1](#lean-kerrringdown220direct-theorems) |
+
+<a id="lean-kerrringdown220direct-theorems"></a>
+
+### Exact theorems
+
+[Radiation.lean](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`Radiation.finiteQEnergy`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`kerr.direct220.energy_amplitude.v1` | Squared single-mode amplitude integrates to the supplied energy fraction. | Positive distance and damping, with a unit angular norm, before the pair rescaling. |
+| [`Radiation.causalPoles`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`kerr.direct220.causal_td_fd.v1` | The two Fourier poles reconstruct the real damped oscillator transfer function. | Nonzero pole denominators with supplied conjugate angular projections, unit amplitude and zero onset. |
+
+<a id="lean-continuouswaveh1direct"></a>
+
+## ContinuousWave monochromatic H1 direct class
+
+[Model specification](continuous-wave-direct-class.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `cw.direct_h1.amplitude.v1` | [`Radiation.triaxialAmplitude`](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean#L47) | [1](#lean-continuouswaveh1direct-theorems) |
+| `cw.direct_h1.clock.v1` | [`DetectorAuthority.siderealClock`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L16) | — |
+| `cw.direct_h1.delay_phase.v1` | [`DetectorAuthority.delayPhase`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L60) | [1](#lean-continuouswaveh1direct-theorems) |
+| `cw.direct_h1.antenna.v1` | [`DetectorAuthority.antenna`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L52) | — |
+| `cw.direct_h1.strain.v1` | [`Radiation.helicityResponse`](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean#L42) | [1](#lean-continuouswaveh1direct-theorems) |
+| `cw.direct_h1.site.v1` | [`DetectorAuthority.h1Survey`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L27) | — |
+
+<a id="lean-continuouswaveh1direct-theorems"></a>
+
+### Exact theorems
+
+[Radiation.lean](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`Radiation.triaxialAmplitudeSI`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`cw.direct_h1.amplitude.v1` | The intrinsic 2f amplitude agrees with the difference of principal moments in JKS Eqs. (23–24). | Principal-axis rotator, supplied GW frequency twice the rotation frequency, positive SI distance. |
+| [`Radiation.roemerTaylorRemainder`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`cw.direct_h1.delay_phase.v1` | The first-order Roemer phase has the exact remainder of the delayed cubic phase. | Supplied delay, two spin derivatives and a phase origin. The direct-class slice uses zero spin derivatives. |
+| [`Radiation.detectorHelicities`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`cw.direct_h1.strain.v1` | The detector strain equals the sum of the two circular polarization responses. | Arbitrary supplied beam patterns, phase quadratures and inclination cosine. |
+
+<a id="lean-memorywaveform22direct"></a>
+
+## MemoryWaveform direct-class dominant-pair memory
+
+[Model specification](memory-dominant-22-direct-class.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `memory.dominant_22.v1` | [`Radiation.memoryMultipoles`](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean#L52) | [2](#lean-memorywaveform22direct-theorems) |
+| `memory.sampled_flux.v1` | [`ExistingAuthority.sampledFlux`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L80) | [1](#lean-memorywaveform22direct-theorems) |
+
+<a id="lean-memorywaveform22direct-theorems"></a>
+
+### Exact theorems
+
+[Radiation.lean](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`Radiation.memory20Normalization`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`memory.dominant_22.v1` | The h20 flux coefficient equals the angular projection of Favata's full plus pattern. | Unit-normalized spin-weighted spherical harmonics. The positive root r equals sqrt(30/π). |
+| [`Radiation.evenMemoryModes`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`memory.dominant_22.v1` | The dominant-pair plus pattern has the quadrupole and hexadecapole weights of Favata Eq. (21). | Equatorial mirror partner, supplied integrated flux, nonzero light speed and pi. |
+| [`Radiation.unequalGridDerivative`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`memory.sampled_flux.v1` | The interior flux stencil differentiates every quadratic exactly. | A scalar component of a mode sampled on unequal adjacent positive time intervals. |
+
+<a id="lean-taylorf2-aligned-bh-spin-3-5pn-v1"></a>
+
+## TaylorF2 aligned black-hole spin 3.5PN
+
+[Model specification](taylorf2-aligned-spin.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `tf2.ns35.phi0.v1` | [`TaylorCarrierAuthority.phi0`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L33) | — |
+| `tf2.ns35.phi2.v1` | [`TaylorCarrierAuthority.phi2`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L34) | — |
+| `tf2.ns35.phi3.v1` | [`TaylorCarrierAuthority.phi3`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L35) | — |
+| `tf2.ns35.phi4.v1` | [`TaylorCarrierAuthority.phi4`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L36) | — |
+| `tf2.ns35.phi5.v1` | [`TaylorCarrierAuthority.phi5`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L37) | — |
+| `tf2.ns35.phi5_log.v1` | [`TaylorCarrierAuthority.phi5Log`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L38) | — |
+| `tf2.ns35.phi6.v1` | [`TaylorCarrierAuthority.phi6`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L39) | — |
+| `tf2.ns35.phi6_log.v1` | [`TaylorCarrierAuthority.phi6Log`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L43) | — |
+| `tf2.ns35.phi7.v1` | [`TaylorCarrierAuthority.phi7`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L44) | — |
+| `tf2.ns35.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.circularPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L60) | — |
+| `tf2.ns35.paper_phase.v1` | [`PhysicalTaylorAuthority.circularPaperPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L66) | — |
+| `tf2.ns35.amplitude.v1` | [`TaylorCarrierAuthority.amplitude`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L18) | — |
+| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L175) | — |
+| `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L173) | — |
+| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L174) | — |
+| `tf2.bhspin.SO3.v1` | [`ExistingAuthority.SO3`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L17) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
+| `tf2.bhspin.SS4.v1` | [`ExistingAuthority.SS4`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L15) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
+| `tf2.bhspin.SO5.v1` | [`ExistingAuthority.SO5`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L16) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
+| `tf2.bhspin.SO5_log.v1` | [`ExistingAuthority.SO5_log`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L18) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
+| `tf2.bhspin.SO6.v1` | [`ExistingAuthority.SO6`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L19) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
+| `tf2.bhspin.SS6.v1` | [`ExistingAuthority.SS6`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L20) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
+| `tf2.bhspin.SO7.v1` | [`ExistingAuthority.SO7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L21) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
+| `tf2.bhspin.SS7.v1` | [`ExistingAuthority.SS7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L22) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
+| `tf2.bhspin.SSS7.v1` | [`ExistingAuthority.SSS7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L23) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
+| `tf2.bhspin.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.spinIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L176) | — |
+| `tf2.bhspin.coalescence_phase.v1` | [`PhysicalTaylorAuthority.spinCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L177) | — |
+| `tf2.bhspin.reference_phase.v1` | [`PhysicalTaylorAuthority.spinReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L178) | — |
+| `tf2.bhspin.polarizations.v1` | [`PhysicalTaylorAuthority.spinStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L179) | — |
+
+<a id="lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems"></a>
+
+### Exact theorems
+
+[TaylorF2Family.lean](https://github.com/xangma/diffgw/blob/main/formal/TaylorF2Family.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`TaylorF2Family.alignedSpinThrough25PN`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.bhspin.SO3.v1`, `tf2.bhspin.SS4.v1`, `tf2.bhspin.SO5.v1`, `tf2.bhspin.SO5_log.v1` | Individual-body spin-orbit and spin-spin phase through 2.5PN, including its log, equals the independent symmetric-spin phase (Pratten et al. 2001.11412v1, Eqs. A15–A17). | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned Kerr spins, lv=ln(v). |
+| [`TaylorF2Family.alignedSpinSquaredBalance`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.bhspin.SS7.v1` | 3.5PN quadratic-spin phase from binding energy and flux including the hereditary tail (Bohé et al. 1501.01529v1, Eqs. 3.33 and 4.14, and Messina & Nagar 1703.08107v4, Eqs. 23, 26). | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned Kerr spins, flux to infinity. |
+| [`TaylorF2Family.spinOrbit3PN`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.bhspin.SO6.v1` | Spin-odd projection of Nagar et al. 1812.07923v1, Eq. 46, isolating the 3PN spin-orbit tail. | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned Kerr spins. |
+| [`TaylorF2Family.spinSquared3PN`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.bhspin.SS6.v1` | Spin-even projection of Nagar et al. 1812.07923v1, Eq. 46, isolating the 3PN spin-spin phase. | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned Kerr spins. |
+| [`TaylorF2Family.spinOrbit35PN`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.bhspin.SO7.v1` | The linear-in-spin 3.5PN part of Nagar et al. 1812.07923v1, Eq. 47. | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned Kerr spins. |
+| [`TaylorF2Family.spinCubic35PN`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.bhspin.SSS7.v1` | The second-harmonic Fourier phase from the Kerr orbital TaylorT2 cubic term in Marsat 1411.4118v1, Eqs. 6.20–6.21. | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned Kerr spins. |
+
+<a id="lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1"></a>
+
+## TaylorF2 adiabatic quadrupolar tides 6.5PN
+
+[Model specification](taylorf2-tidal.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `tf2.ns35.phi0.v1` | [`TaylorCarrierAuthority.phi0`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L33) | — |
+| `tf2.ns35.phi2.v1` | [`TaylorCarrierAuthority.phi2`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L34) | — |
+| `tf2.ns35.phi3.v1` | [`TaylorCarrierAuthority.phi3`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L35) | — |
+| `tf2.ns35.phi4.v1` | [`TaylorCarrierAuthority.phi4`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L36) | — |
+| `tf2.ns35.phi5.v1` | [`TaylorCarrierAuthority.phi5`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L37) | — |
+| `tf2.ns35.phi5_log.v1` | [`TaylorCarrierAuthority.phi5Log`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L38) | — |
+| `tf2.ns35.phi6.v1` | [`TaylorCarrierAuthority.phi6`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L39) | — |
+| `tf2.ns35.phi6_log.v1` | [`TaylorCarrierAuthority.phi6Log`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L43) | — |
+| `tf2.ns35.phi7.v1` | [`TaylorCarrierAuthority.phi7`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L44) | — |
+| `tf2.ns35.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.circularPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L60) | — |
+| `tf2.ns35.paper_phase.v1` | [`PhysicalTaylorAuthority.circularPaperPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L66) | — |
+| `tf2.ns35.amplitude.v1` | [`TaylorCarrierAuthority.amplitude`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L18) | — |
+| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L175) | — |
+| `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L173) | — |
+| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L174) | — |
+| `tf2.bhspin.SO3.v1` | [`ExistingAuthority.SO3`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L17) | — |
+| `tf2.bhspin.SS4.v1` | [`ExistingAuthority.SS4`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L15) | — |
+| `tf2.bhspin.SO5.v1` | [`ExistingAuthority.SO5`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L16) | — |
+| `tf2.bhspin.SO5_log.v1` | [`ExistingAuthority.SO5_log`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L18) | — |
+| `tf2.bhspin.SO6.v1` | [`ExistingAuthority.SO6`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L19) | — |
+| `tf2.bhspin.SS6.v1` | [`ExistingAuthority.SS6`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L20) | — |
+| `tf2.bhspin.SO7.v1` | [`ExistingAuthority.SO7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L21) | — |
+| `tf2.bhspin.SS7.v1` | [`ExistingAuthority.SS7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L22) | — |
+| `tf2.bhspin.SSS7.v1` | [`ExistingAuthority.SSS7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L23) | — |
+| `tf2.bhspin.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.spinIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L176) | — |
+| `tf2.bhspin.coalescence_phase.v1` | [`PhysicalTaylorAuthority.spinCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L177) | — |
+| `tf2.bhspin.reference_phase.v1` | [`PhysicalTaylorAuthority.spinReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L178) | — |
+| `tf2.bhspin.polarizations.v1` | [`PhysicalTaylorAuthority.spinStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L179) | — |
+| `tf2.tidal65.T10.v1` | [`ExistingAuthority.T10`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L24) | [1](#lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1-theorems) |
+| `tf2.tidal65.T12.v1` | [`ExistingAuthority.T12`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L25) | [1](#lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1-theorems) |
+| `tf2.tidal65.T13.v1` | [`ExistingAuthority.T13`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L26) | [1](#lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1-theorems) |
+| `tf2.tidal65.lambda_tilde.v1` | [`ExistingAuthority.lambda_tilde`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L27) | [1](#lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1-theorems) |
+| `tf2.tidal65.delta_lambda_tilde.v1` | [`ExistingAuthority.delta_lambda_tilde`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L28) | [1](#lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1-theorems) |
+| `tf2.tidal65.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.tidalIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L180) | — |
+| `tf2.tidal65.coalescence_phase.v1` | [`PhysicalTaylorAuthority.tidalCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L181) | — |
+| `tf2.tidal65.reference_phase.v1` | [`PhysicalTaylorAuthority.tidalReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L182) | — |
+| `tf2.tidal65.polarizations.v1` | [`PhysicalTaylorAuthority.tidalStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L183) | — |
+
+<a id="lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1-theorems"></a>
+
+### Exact theorems
+
+[TaylorF2Family.lean](https://github.com/xangma/diffgw/blob/main/formal/TaylorF2Family.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`TaylorF2Family.tidalT10`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.tidal65.T10.v1` | T10 individual-body phase equals its effective-deformability form. Wade et al. 1402.5156v1, Eqs. 4–6 and A26, and Damour et al. 1203.4352v1, Eqs. B8–B12. | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Adiabatic quadrupolar tides. |
+| [`TaylorF2Family.tidalT12`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.tidal65.T12.v1` | T12 individual-body phase equals its effective-deformability form. Wade et al. 1402.5156v1, Eqs. 4–6 and A26, and Damour et al. 1203.4352v1, Eqs. B8–B12. | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Adiabatic quadrupolar tides. |
+| [`TaylorF2Family.tidalT13`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.tidal65.T13.v1` | T13 individual-body phase equals its effective-deformability form. Wade et al. 1402.5156v1, Eqs. 4–6 and A26, and Damour et al. 1203.4352v1, Eqs. B8–B12. | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Adiabatic quadrupolar tides. |
+| [`TaylorF2Family.effectiveTidalParameters`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.tidal65.lambda_tilde.v1`, `tf2.tidal65.delta_lambda_tilde.v1` | The two reported effective deformabilities follow Wade et al. 1402.5156v1, Eqs. 5–6. This directly checks a second transcription of the published parameter definitions. | Positive masses and dimensionless individual deformabilities. Wade orders the masses. The signed-delta extension relabels both bodies together. |
+
+<a id="lean-taylorf2-spin-induced-quadrupole-3-5pn-v1"></a>
+
+## TaylorF2 spin-induced quadrupole 3.5PN
+
+[Model specification](taylorf2-spin-quadrupole.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `tf2.ns35.phi0.v1` | [`TaylorCarrierAuthority.phi0`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L33) | — |
+| `tf2.ns35.phi2.v1` | [`TaylorCarrierAuthority.phi2`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L34) | — |
+| `tf2.ns35.phi3.v1` | [`TaylorCarrierAuthority.phi3`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L35) | — |
+| `tf2.ns35.phi4.v1` | [`TaylorCarrierAuthority.phi4`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L36) | — |
+| `tf2.ns35.phi5.v1` | [`TaylorCarrierAuthority.phi5`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L37) | — |
+| `tf2.ns35.phi5_log.v1` | [`TaylorCarrierAuthority.phi5Log`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L38) | — |
+| `tf2.ns35.phi6.v1` | [`TaylorCarrierAuthority.phi6`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L39) | — |
+| `tf2.ns35.phi6_log.v1` | [`TaylorCarrierAuthority.phi6Log`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L43) | — |
+| `tf2.ns35.phi7.v1` | [`TaylorCarrierAuthority.phi7`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L44) | — |
+| `tf2.ns35.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.circularPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L60) | — |
+| `tf2.ns35.paper_phase.v1` | [`PhysicalTaylorAuthority.circularPaperPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L66) | — |
+| `tf2.ns35.amplitude.v1` | [`TaylorCarrierAuthority.amplitude`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L18) | — |
+| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L175) | — |
+| `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L173) | — |
+| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L174) | — |
+| `tf2.bhspin.SO3.v1` | [`ExistingAuthority.SO3`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L17) | — |
+| `tf2.bhspin.SS4.v1` | [`ExistingAuthority.SS4`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L15) | — |
+| `tf2.bhspin.SO5.v1` | [`ExistingAuthority.SO5`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L16) | — |
+| `tf2.bhspin.SO5_log.v1` | [`ExistingAuthority.SO5_log`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L18) | — |
+| `tf2.bhspin.SO6.v1` | [`ExistingAuthority.SO6`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L19) | — |
+| `tf2.bhspin.SS6.v1` | [`ExistingAuthority.SS6`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L20) | — |
+| `tf2.bhspin.SO7.v1` | [`ExistingAuthority.SO7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L21) | — |
+| `tf2.bhspin.SS7.v1` | [`ExistingAuthority.SS7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L22) | — |
+| `tf2.bhspin.SSS7.v1` | [`ExistingAuthority.SSS7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L23) | — |
+| `tf2.bhspin.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.spinIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L176) | — |
+| `tf2.bhspin.coalescence_phase.v1` | [`PhysicalTaylorAuthority.spinCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L177) | — |
+| `tf2.bhspin.reference_phase.v1` | [`PhysicalTaylorAuthority.spinReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L178) | — |
+| `tf2.bhspin.polarizations.v1` | [`PhysicalTaylorAuthority.spinStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L179) | — |
+| `tf2.tidal65.T10.v1` | [`ExistingAuthority.T10`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L24) | — |
+| `tf2.tidal65.T12.v1` | [`ExistingAuthority.T12`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L25) | — |
+| `tf2.tidal65.T13.v1` | [`ExistingAuthority.T13`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L26) | — |
+| `tf2.tidal65.lambda_tilde.v1` | [`ExistingAuthority.lambda_tilde`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L27) | — |
+| `tf2.tidal65.delta_lambda_tilde.v1` | [`ExistingAuthority.delta_lambda_tilde`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L28) | — |
+| `tf2.tidal65.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.tidalIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L180) | — |
+| `tf2.tidal65.coalescence_phase.v1` | [`PhysicalTaylorAuthority.tidalCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L181) | — |
+| `tf2.tidal65.reference_phase.v1` | [`PhysicalTaylorAuthority.tidalReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L182) | — |
+| `tf2.tidal65.polarizations.v1` | [`PhysicalTaylorAuthority.tidalStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L183) | — |
+| `tf2.spinq.Q4.v1` | [`ExistingAuthority.Q4`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L32) | [1](#lean-taylorf2-spin-induced-quadrupole-3-5pn-v1-theorems) |
+| `tf2.spinq.Q6.v1` | [`ExistingAuthority.Q6`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L33) | [1](#lean-taylorf2-spin-induced-quadrupole-3-5pn-v1-theorems) |
+| `tf2.spinq.Q7_tail.v1` | [`ExistingAuthority.Q7_tail`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L34) | [2](#lean-taylorf2-spin-induced-quadrupole-3-5pn-v1-theorems) |
+| `tf2.spinq.Q7_cubic.v1` | [`ExistingAuthority.Q7_cubic`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L35) | [1](#lean-taylorf2-spin-induced-quadrupole-3-5pn-v1-theorems) |
+| `tf2.spinq.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.quadIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L184) | — |
+| `tf2.spinq.coalescence_phase.v1` | [`PhysicalTaylorAuthority.quadCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L185) | — |
+| `tf2.spinq.reference_phase.v1` | [`PhysicalTaylorAuthority.quadReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L186) | — |
+| `tf2.spinq.polarizations.v1` | [`PhysicalTaylorAuthority.quadStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L187) | — |
+
+<a id="lean-taylorf2-spin-induced-quadrupole-3-5pn-v1-theorems"></a>
+
+### Exact theorems
+
+[TaylorF2Family.lean](https://github.com/xangma/diffgw/blob/main/formal/TaylorF2Family.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`TaylorF2Family.finiteQ4`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.spinq.Q4.v1` | Q4 phase from the full quadrupolar phase with its Kerr value subtracted, Nagar et al. 1812.07923v1, Eq. 50. | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned spins. |
+| [`TaylorF2Family.finiteQ6`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.spinq.Q6.v1` | Q6 phase from the full quadrupolar phase with its Kerr value subtracted, Nagar et al. 1812.07923v1, Eq. 51. | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned spins. |
+| [`TaylorF2Family.finiteQ7_tail`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.spinq.Q7_tail.v1` | Q7_tail phase from the full quadrupolar phase with its Kerr value subtracted, Nagar et al. 1812.07923v1, Eq. 52. | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned spins. |
+| [`TaylorF2Family.finiteQuadrupole35PN`](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)<br>`tf2.spinq.Q7_tail.v1`, `tf2.spinq.Q7_cubic.v1` | The assembled cubic and hereditary terms equal an independent transcription of the per-body 3.5PN phase in Dietrich et al. 1905.06011v2, Eqs. 26–27. | Positive masses, \|delta\|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned spins and C_Oc,A=C_Oc,B=1 with independent C_Q,A and C_Q,B. |
+
+<a id="lean-ppe-supported-equations-v2"></a>
+
+## ParameterizedPostEinstein inspiral amplitude, phase and dispersion
+
+[Model specification](ppe-phase-dispersion.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `ppe.inspiral.fa.v1` | [`SourceCompositions.ppeAmplitude`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L90) | [3](#lean-ppe-supported-equations-v2-theorems) |
+| `ppe.inspiral.deltapsi_ppe.v1` | [`SourceCompositions.ppePhase`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L91) | [3](#lean-ppe-supported-equations-v2-theorems) |
+| `ppe.dispersion.deltapsi_disp.v1` | [`SourceCompositions.dispersion`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L112) | [2](#lean-ppe-supported-equations-v2-theorems) |
+
+<a id="lean-ppe-supported-equations-v2-theorems"></a>
+
+### Exact theorems
+
+[Radiation.lean](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`Radiation.ppeChirpScale`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`ppe.inspiral.fa.v1`, `ppe.inspiral.deltapsi_ppe.v1` | The common ppE frequency variable satisfies the chirp-mass fifth-power identity. | Positive component masses and frequency. The project specifies rounded SI conversion constants. |
+| [`Radiation.ppeInspiralModifiers`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`ppe.inspiral.fa.v1`, `ppe.inspiral.deltapsi_ppe.v1` | The separate amplitude and phase corrections and PN exponent selector obey the ppE inspiral ansatz. | Positive u, independent real exponents a and n, u^a and u^(n/3) supplied. The project uses n=3b. |
+| [`Radiation.ppeReciprocalPowers`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`ppe.inspiral.fa.v1`, `ppe.inspiral.deltapsi_ppe.v1` | Complementary ppE orders give (amplitude modifier − 1) times the phase correction equal to αβ. | Positive u and an arbitrary real exponent a with n=−3a, using the reciprocal powers u^a and u^(−a). |
+| [`Radiation.cosmologicalKernels`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`ppe.dispersion.deltapsi_disp.v1` | The flat matter–Λ luminosity and massive-graviton distance integrals have the published kernels and limits. | Redshift z ≥ 0, x from 0 to z. The positive Hubble ratio is sqrt(Ωm(1+x)^3+ΩΛ). |
+| [`Radiation.massiveGravitonDistance`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`ppe.dispersion.deltapsi_disp.v1` | Eliminating the Hubble scale through luminosity distance preserves the massive-graviton phase. | Positive redshift, Hubble constant, wavelength and frequency with supplied nonzero distance integrals. |
+
+<a id="lean-emri-newtonian-eccentric-quadrupole-v1"></a>
+
+## NewtonianEccentricEMRI weak-field eccentric EMRI
+
+[Model specification](emri-kludge.md)
+
+| Component ID | Lean declaration | Exact relations |
+| --- | --- | --- |
+| `emri.orbit.peters_kepler_rk4.v1` | [`ExistingAuthority.orbitStep`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L105) | [1](#lean-emri-newtonian-eccentric-quadrupole-v1-theorems) |
+| `emri.harmonics.peters_mathews.v1` | [`SourceCompositions.harmonics`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L45) | [2](#lean-emri-newtonian-eccentric-quadrupole-v1-theorems) |
+| `emri.observer.fixed_polarizations.v1` | [`SourceCompositions.observer`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L57) | [2](#lean-emri-newtonian-eccentric-quadrupole-v1-theorems) |
+
+<a id="lean-emri-newtonian-eccentric-quadrupole-v1-theorems"></a>
+
+### Exact theorems
+
+[Radiation.lean](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean)
+
+| Theorem and components | Proved relation | Domain and assumptions |
+| --- | --- | --- |
+| [`Radiation.petersRates`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`emri.orbit.peters_kepler_rk4.v1` | The semilatus-rectum and eccentricity rates satisfy Peters' two secular flux laws. | Leading extreme-mass-ratio flux, positive mass and p, 0 ≤ eccentricity < 1. |
+| [`Radiation.circularEMRI`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`emri.harmonics.peters_mathews.v1`, `emri.observer.fixed_polarizations.v1` | The circular second harmonic gives both polarizations of the rotated Newtonian quadrupole. | n=2, e=0 and nonzero distance, using the Bessel values at zero and supplied angular quadratures. |
+| [`Radiation.eccentricHarmonics`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`emri.harmonics.peters_mathews.v1`, `emri.observer.fixed_polarizations.v1` | Each eccentric harmonic gives both projections of the trace, difference and shear quadrupoles. | Positive harmonic n and distance, 0 ≤ e < 1. Bessel values, square root and angular quadratures supplied. |
+
+<!-- END GENERATED LEAN THEOREMS -->

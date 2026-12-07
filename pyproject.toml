@@ -120,6 +120,10 @@ include-package-data = false
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"diffgw_core.waveform_definitions" = ["lean_evidence.json", "lean_authority.json"]
+"diffgw_reference" = ["taylor_gradient_equations.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]

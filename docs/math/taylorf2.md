@@ -9,7 +9,8 @@
 | Scope | Nonspinning 3.5PN inspiral with restricted quadrupole amplitude and positive frequencies. |
 | Domain and modes | `frequency`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 0 |
+| Scoped verification claims | 11 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-taylorf2) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |
@@ -179,16 +180,16 @@ time shift to improve agreement.
 
 ### Derivatives and frontend mapping
 
-`derivative_expr(expression, symbol, order=1)` differentiates the canonical
+`derivative_expr(expression, symbol, order=1)` differentiates the supplied scalar
 expression at fixed values of the other inputs. For example,
 $\partial_f I=(v/3f)\partial_v I$, $\partial_{t_c}\Psi=2\pi f$,
 $\partial_{\phi_c}\Psi=-2$, and $\partial_D A=-A/D$.
 The derivative with respect to $f_{\rm ref}$ includes the subtracted intrinsic
 phase. Zero spin values do not validate spin derivatives.
 
-Tests convert production solar masses and Mpc to $M,D$ using explicitly supplied
-`diffgw_core` constants, then apply the analytic chain rule for mass and distance
-derivatives. The math kernel has no dependency on those constants. The separate
+The frontend Jacobian tests evaluate the derivatives exported by Lean. The Lean
+equations include the conversions from component masses in solar masses and distance
+in Mpc, and propagate their derivatives through the phase and strain. The separate
 [SI/IAU unit audit](units.md) checks `C_SI`, `MSUN_SEC`, and `MPC_SI` against
 independent definitions through nearest FP64 rounding. It does not audit `G_SI`
 and `MSUN_SI` individually or other physical constants. Cutoffs are disabled in
@@ -258,6 +259,39 @@ checks keep the evidence navigable; the linked numerical tests establish the
 declared comparisons, and source review establishes literature fidelity.
 
 ## Evidence and limitations
+
+### Energy-balance checks
+
+For the paper's stationary-phase sign, $d\Psi/df=2\pi t$ and $v^3=\pi M f$.
+The orbital energy per unit mass $E$ and radiated flux $\mathcal F$ therefore
+impose the following relation through the retained PN order.
+
+$$
+\mathcal F(v)\frac{d}{dv}\left(\frac{1}{6v^2}\frac{d\Psi}{dv}\right)+E'(v)=0.
+$$
+
+For `tf2.ns35.phi2.v1`, the 1PN coefficient equation is
+$18\phi_2=40(2E_2-F_2)$. Lean proves that the equation determines a unique
+coefficient over a characteristic-zero field. The CI check exports the actual
+SymPy coefficient using exact rational operations and proves that it satisfies
+the equation. It also proves that adding $1/756$ violates the equation and
+audits the axioms of all three theorems. The premises are the
+paper's energy and flux coefficients and the stationary-phase reduction above.
+[Buonanno et al., Eqs. (3.1–3.3, 3.14)](https://arxiv.org/pdf/0907.0700v1) ·
+[Lean specification](https://github.com/xangma/diffgw/blob/main/formal/TaylorF2.lean)
+
+Lean now checks the energy-balance equation at each relative power from $v^0$
+through $v^7$. The checker extracts the coefficients of the live intrinsic
+phase, including its logarithmic terms. A separate Lean theorem checks the
+2.5PN constant against the published phase convention. Changing that constant
+preserves the curvature equation and fails the convention check.
+[TaylorF2 theorems and assumptions](lean-proofs.md#lean-taylorf2)
+
+An independent SymPy calculation also expands the residual using the paper's
+energy and flux. Each coefficient through $v^7$ vanishes. Adding $1/756$ to
+$\phi_2$ gives a nonzero normalized 1PN residual of $1/1680$. Curvature leaves
+the time and phase origins free. The phase-gauge and reference-frequency tests
+check those conventions independently. [Symbolic test](https://github.com/xangma/diffgw/blob/main/tests/test_taylorf2_balance_math_reference.py)
 
 ### Checks and numerical acceptance
 
@@ -339,19 +373,14 @@ it detects subsequent drift but is not an independent validation of its equation
 
 ## Reproduce the checks
 
-From the repository root, using an environment with the optional dependencies:
+The [CPU qualification](index.md#reproduce-the-cpu-qualification) runs the full CI command.
+To inspect the TaylorF2 theorem statements, check the original 1PN uniqueness
+proof and run the symbolic curvature calculation, use its environment.
 
-```bash
-python -m pip install -e '.[reference,torch,jax,dev]'
-python -m diffgw_reference.artifacts --check
-python -m diffgw_reference.traceability --check
-JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu python -m pytest \
-  tests/test_waveform_definitions.py tests/test_*math_reference*.py \
-  tests/test_nsbh_*reference.py tests/test_emri_*reference.py \
-  tests/test_xp_msa_remnant_boundary_policy.py \
-  tests/test_xphm_rotation_reference.py tests/test_xphm_nnlo_clean_room.py \
-  tests/test_spintaylor_reference_angle.py \
-  --require-math-reference --reference-device=cpu -ra
+```sh
+python -m scripts.check_waveform_lean --show-source taylorf2
+python -m scripts.check_taylorf2_lean
+python -m pytest -q tests/test_taylorf2_balance_math_reference.py
 ```
 
 The normal optional-dependency tests can skip unavailable frontends; the
@@ -392,5 +421,4 @@ The separately versioned aligned-spin, tidal, and spin-induced quadrupole
 extensions have their own checks and limitations linked above. Eccentric,
 higher-mode, and cutoff behavior remain outside this nonspinning specification.
 Higher-order symbolic derivatives are available, but this first frontend
-qualification covers the selected first derivatives above. No physical
-calibration claim, formal proof, or whole-model verification follows from these checks.
+qualification covers the selected first derivatives above.

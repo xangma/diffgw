@@ -12,6 +12,9 @@ import pytest
 sp = pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
 
+import taylor_lean_oracle as lean
+from tests.taylor_lean_gradients import physical_derivatives
+
 from diffgw_core.constants import C_SI, MPC_SI, MSUN_SEC
 from diffgw_reference import taylorf2_hm as ref
 
@@ -79,7 +82,7 @@ def native(backend, case, frequencies, **options):
 
 @lru_cache(maxsize=None)
 def expected_expr(mode, use_ref):
-    return ref.mode_expr(*mode, reference_frequency=use_ref)
+    return lean.mode_expr(*mode, use_ref, ref.DEFAULT_SPIN_TERMS)
 
 
 @pytest.mark.parametrize("case", CASES)
@@ -90,13 +93,13 @@ def test_each_mode_complex_polarizations_and_sum(backend, case, use_ref):
     assert tuple(modes) == ref.MODES
     for index, frequency in enumerate(frequencies):
         values = reference_values(case, frequency)
-        scale = float(ref.evaluate(ref.mode_expr(2, 2)["amplitude"], values))
+        scale = float(lean.evaluate(expected_expr((2, 2), False)["amplitude"], values))
         expected_plus = expected_cross = 0j
         for mode in ref.MODES:
             expressions = expected_expr(mode, use_ref)
             for actual, key in ((modes[mode][0][index], "h_plus"),
                                 (modes[mode][1][index], "h_cross")):
-                expected = complex(ref.evaluate(expressions[key], values))
+                expected = complex(lean.evaluate(expressions[key], values))
                 assert abs(complex(actual) - expected) / scale < 4e-10, (mode, key)
                 if key == "h_plus":
                     expected_plus += expected
@@ -110,8 +113,10 @@ def test_angular_derivative_for_every_mode(backend):
     name, model, array = backend
     case = CASES[0]
     frequency = 31.25
-    values = reference_values(case, frequency)
-    scale = float(ref.evaluate(ref.mode_expr(2, 2)["amplitude"], values))
+    expected = {mode: physical_derivatives(case, frequency, False, ("phi0",),
+                                                family="hm", mode=mode, spin=ref.DEFAULT_SPIN_TERMS)
+                for mode in ref.MODES}
+    scale = float(expected[(2, 2)][0]["amplitude"])
     if name == "torch":
         import torch
         phi0 = array(case["phi0"]).detach().requires_grad_()
@@ -123,8 +128,8 @@ def test_angular_derivative_for_every_mode(backend):
                                                       retain_graph=True)[0],
                                  torch.autograd.grad(polarization.imag, phi0,
                                                      retain_graph=True)[0])
-                expected = complex(ref.evaluate(sp.diff(expected_expr(mode, False)[key], ref.PHI0), values))
-                assert abs(actual - expected) / scale < 6e-10, (mode, key)
+                target = complex(expected[mode][1][key]["phi0"])
+                assert abs(actual - target) / scale < 6e-10, (mode, key)
     else:
         import jax
         for mode in ref.MODES:
@@ -136,15 +141,15 @@ def test_angular_derivative_for_every_mode(backend):
                                           modes=(mode,), return_modes=True, **args)[2][mode][part][0]
                 actual = complex(jax.grad(lambda p: component(p).real)(array(case["phi0"])),
                                  jax.grad(lambda p: component(p).imag)(array(case["phi0"])))
-                expected = complex(ref.evaluate(sp.diff(expected_expr(mode, False)[key], ref.PHI0), values))
-                assert abs(actual - expected) / scale < 6e-10, (mode, key)
+                target = complex(expected[mode][1][key]["phi0"])
+                assert abs(actual - target) / scale < 6e-10, (mode, key)
 
 
 def test_equal_mass_odd_modes_and_cutoff(backend):
     case = dict(CASES[0], mass1=24.0, mass2=24.0, chi1=0.0, chi2=0.0)
     values = reference_values(case, 20.0)
     for mode in ((2, 1), (3, 1), (3, 3), (4, 3)):
-        assert sp.simplify(ref.amplitude_ratio(*mode, delta=0)) == 0
+        assert sp.simplify(lean.amplitude_ratio(*mode).subs(lean.DELTA, 0)) == 0
     _, _, modes = native(backend, case, (20.0,))
     for mode in ((2, 1), (3, 1), (3, 3), (4, 3)):
         assert complex(modes[mode][0][0]) == 0j
@@ -152,7 +157,7 @@ def test_equal_mass_odd_modes_and_cutoff(backend):
     # Sample on either side of each mode's Schwarzschild threshold.
     name, model, array = backend
     for mode in ref.MODES:
-        cut = float(ref.evaluate(ref.cutoff_frequency_expr(*mode), values))
+        cut = float(lean.evaluate(lean.formula("mode_cutoff", m=mode[1], mass=lean.M), values))
         args = {key: array(value) for key, value in case.items()}
         below, above = 0.99 * cut, 1.01 * cut
         output = model()(f=array((below, above)), modes=(mode,), return_modes=True,
@@ -165,15 +170,15 @@ def test_equal_mass_odd_modes_and_cutoff(backend):
             assert complex(output[2][mode][0][0]) != 0j
 
 
-def test_component_mass_derivative_against_scalar_difference(backend):
+def test_component_mass_derivative_against_lean(backend):
     name, model, array = backend
     case, mode, frequency = CASES[1], (3, 3), 30.0
-    step = 1e-4
-    expression = expected_expr(mode, False)["h_plus"]
-    upper = complex(ref.evaluate(expression, reference_values(dict(case, mass1=case["mass1"] + step), frequency)))
-    lower = complex(ref.evaluate(expression, reference_values(dict(case, mass1=case["mass1"] - step), frequency)))
-    expected = ((upper - lower) / (2 * step)).real
-    scale = float(ref.evaluate(ref.mode_expr(2, 2)["amplitude"], reference_values(case, frequency)))
+    _, jac = physical_derivatives(case, frequency, False, ("mass1",), family="hm",
+                                       mode=mode, spin=ref.DEFAULT_SPIN_TERMS)
+    expected = float(jac["h_plus"]["mass1"].real)
+    norm, _ = physical_derivatives(case, frequency, False, (), family="hm",
+                                        mode=(2, 2), spin=ref.DEFAULT_SPIN_TERMS)
+    scale = float(norm["amplitude"])
     if name == "torch":
         import torch
         mass1 = array(case["mass1"]).detach().requires_grad_()

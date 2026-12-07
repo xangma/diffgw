@@ -12,7 +12,8 @@ import numpy as np
 import pytest
 import torch
 
-from diffgw_reference import ppe as ref
+from tests import lean_ppe as lean
+from tests.lean_values import value
 
 t_ppe = importlib.import_module("torchwave.approximants.ppe")
 j_ppe = importlib.import_module("jaxwave.approximants.ppe")
@@ -26,13 +27,11 @@ j_ppe = importlib.import_module("jaxwave.approximants.ppe")
 ])
 def test_paper_amplitude_values_and_gradients(m1, m2, f, alpha, a):
     with mp.workdps(70):
-        mc_sec = ref.chirp_mass_seconds(m1, m2)
-        mc = mc_sec * mp.mpf(ref._C)**3 / (mp.mpf(ref._G) * mp.mpf(ref._MSUN))
-        u = mp.pi * mc_sec * mp.mpf(f)
-        term = mp.mpf(alpha) * u ** mp.mpf(a)
-        expected = float(ref.paper_ppe_amplitude_factor(f, m1, m2, alpha, a))
-        gradients = [float(term * a / f), float(u ** mp.mpf(a)),
-                     float(term * a / mc), float(term * mp.log(u))]
+        mc = lean.chirp_mass(m1, m2)
+        inputs = dict(f=f, alpha=alpha, chirpMass=mc, a=a)
+        expected = float(value("ppe_amplitude_chirp", **inputs))
+        gradients = [float(value("ppe_amplitude_chirp", wrt=axis, **inputs))
+                     for axis in ("f", "alpha", "chirpMass", "a")]
 
     ft = torch.tensor(f, dtype=torch.float64, requires_grad=True)
     at = torch.tensor(alpha, dtype=torch.float64, requires_grad=True)
@@ -52,14 +51,14 @@ def test_paper_amplitude_values_and_gradients(m1, m2, f, alpha, a):
     np.testing.assert_allclose([float(g) for g in jg], gradients, rtol=3e-13, atol=3e-15)
     if a != 0 and alpha != 0:
         # The old total-mass substitution does not pass a source-derived value.
-        total_u = mp.pi * mp.mpf(ref._G) * mp.mpf(ref._MSUN) * (m1 + m2) * f / mp.mpf(ref._C)**3
+        total_u = mp.pi * value("solar_seconds") * (m1 + m2) * f
         assert not mp.almosteq(mp.mpf(expected), 1 + mp.mpf(alpha) * total_u ** a)
 
 
 def test_signed_factor_and_gr_reduction():
     with mp.workdps(70):
-        assert ref.paper_ppe_amplitude_factor(40, 30, 30, -2, 0) == -1
-        assert ref.paper_ppe_amplitude_factor(40, 30, 30, 0, -2) == 1
+        assert lean.amplitude(40, 30, 30, -2, 0) == -1
+        assert lean.amplitude(40, 30, 30, 0, -2) == 1
     f = np.array([40.0, 80.0, 160.0])
     for alpha, expected in [(-2.0, -np.ones(3)), (0.0, np.ones(3))]:
         tv = t_ppe.ppe_amplitude_factor(torch.tensor(f), 25.0, alpha, 0.0)
@@ -84,7 +83,7 @@ def test_both_polarizations_paper_amplitude_and_carrier_sign():
     f = np.array([40.0, 90.0, 180.0])
     kwargs = dict(mass1=30.0, mass2=30.0, alpha_ppe=0.4, a_ppe=0.5,
                   beta_ppe=0.001, b_ppe=-2)
-    expected = np.array([complex(ref.carrier_amplitude_multiplier(
+    expected = np.array([complex(lean.multiplier(
         ff, 30, 30, 0.4, 0.5, 0.001, -2, 0, mp.inf, 0)) for ff in f])
     thp, thc = t_ppe.ParameterizedPostEinstein(TorchCarrier())(torch.tensor(f), **kwargs)
     jhp, jhc = jax.jit(j_ppe.ParameterizedPostEinstein(JaxCarrier()))(jnp.asarray(f), **kwargs)
@@ -92,9 +91,9 @@ def test_both_polarizations_paper_amplitude_and_carrier_sign():
                          (np.asarray(jhp), 2 + 1j), (np.asarray(jhc), -1 + 3j)):
         np.testing.assert_allclose(actual / base, np.broadcast_to(expected, (2, 3)),
                                    rtol=5e-13, atol=5e-13)
-    phase = np.array([float(ref.paper_ppe_phase(ff, 30, 30, 0.001, mp.mpf(-2) / 3))
+    phase = np.array([float(lean.phase(ff, 30, 30, 0.001, -2))
                       for ff in f])
-    amplitude = np.array([float(ref.paper_ppe_amplitude_factor(ff, 30, 30, 0.4, 0.5))
+    amplitude = np.array([float(lean.amplitude(ff, 30, 30, 0.4, 0.5))
                           for ff in f])
     np.testing.assert_allclose(expected, amplitude * np.exp(-1j * phase), rtol=5e-13)
     assert not np.allclose(expected, amplitude * np.exp(1j * phase), rtol=1e-4)
@@ -112,9 +111,7 @@ def test_both_polarizations_paper_amplitude_and_carrier_sign():
 
     grad_j = jax.jit(jax.grad(real_plus))(jnp.asarray(0.4))
     with mp.workdps(70):
-        u = mp.pi * ref.chirp_mass_seconds(30, 30) * f[0]
-        expected_grad = complex((2 + 1j) * u ** mp.mpf("0.5") *
-                                ref.carrier_multiplier(f[0], 30, 30, 0.001,
-                                                       -2, 0, mp.inf, 0)).real
+        expected_grad = float(mp.re((2+1j) * lean.multiplier(
+            f[0], 30, 30, 0.4, 0.5, 0.001, -2, 0, mp.inf, 0, wrt="alpha")))
     np.testing.assert_allclose([grad_t.item(), float(grad_j)], expected_grad,
                                rtol=5e-13, atol=5e-13)

@@ -9,7 +9,8 @@
 | Scope | Parameterized post-Einstein inspiral amplitude modification, phase increment, and massive-graviton dispersion applied to supported GR carriers. |
 | Domain and modes | `frequency`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 0 |
+| Scoped verification claims | 5 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-ppe-supported-equations-v2) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |
@@ -19,6 +20,10 @@
 <!-- END GENERATED WAVEFORM DEFINITION -->
 
 ## Scope and status
+
+The CPU tests compare the complex carrier ratio and its parameter derivatives with
+the Lean multiplier. The same multiplier checks the symbolic implementation.
+[Lean equations and test commands](lean-proofs.md#reproduce-the-checks)
 
 The versioned [SymPy equations map](https://github.com/xangma/diffgw/blob/main/src/diffgw_reference/ppe_equations.py) (`ppe-supported-equations/v2`) specifies the supported inspiral amplitude, phase, massive-graviton dispersion, distance conversion, PN selector and negative-Fourier-sign carrier multiplier. Independent mpmath evaluations check that multiplier on TaylorF2, IMRPhenomD and IMRPhenomXAS selectors in both native frontends. The previously frozen `ppe.wrapper.taylorf2_inspiral/v1` real-carrier gate remains narrower. These checks qualify the overlay algebra and composition, not the GR carrier itself, a complete ppE inspiral-merger-ringdown waveform, or a gravity theory. Yunes and Pretorius illustrate an equal-mass nonspinning binary; the unequal-mass tests exercise the published chirp-mass algebra as a phenomenological extension. The catalog record `ppe-supported-equations/v2` formalizes this verified inspiral-only scope.
 
@@ -66,6 +71,12 @@ The helper omits published merger/ringdown branches, spin and higher-mode modifi
 There is no unique generic full-IMR ppE target to compare against. [Yunes–Pretorius Eq. (1) and Eqs. (43)–(52)](https://arxiv.org/pdf/0909.3328v2) offer several inspiral phase families, an independent merger power/phase branch, two ringdown choices, and free transition frequencies. They state that even their equal-mass nonspinning construction is non-unique. A full target must freeze one member of each branch family, its merger and ringdown parameters, both joins and their matching rule, carrier convention and polarization projection. Extending the current inspiral multiplier across an IMRPhenomD or IMRPhenomXAS carrier is the native adapter's algebraic behavior, not a paper-defined full-IMR model.
 
 At the public interface level, [LALInference 7.26 documents a `--TaylorF2ppE` option restricted to TaylorF2, a separately parameterized `--ppe-parameters` interface, and distinct LIV and testing-GR options](https://lscsoft.docs.ligo.org/lalsuite/7.26/lalinference/_l_a_l_inference_init_c_b_c_8c_source.html). The [ppE Bilby waveform-generator documentation](https://ppe.readthedocs.io/en/latest/WaveformGeneratorPPE.html) lists `beta`, `delta_epsilon` and `b` sampling parameters. Those option names do not identify the same full-IMR branch, transition and distance choices as this project. No output-level external parity claim follows from this interface comparison.
+
+For the redshift derivative at fixed luminosity distance, the substitution
+$t=zu$ puts both cosmological integrals on $0 \leq u \leq 1$.
+Lean differentiates their two integrands and the dispersion phase. The test
+integrates the resulting values and derivatives using mpmath.
+[Mirshekari, Yunes & Will, Eqs. (15)–(16)](https://arxiv.org/pdf/1110.2720v2)
 
 ## Reproduce the checks
 

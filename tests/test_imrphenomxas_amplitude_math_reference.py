@@ -9,10 +9,8 @@ sp = pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
 
 from diffgw_reference import imrphenomxas_amplitude as ref
-
-
-def exact(value):
-    return sp.Rational(str(value))
+from scripts.lean_phenomxas_expressions import value, vector
+from scripts.phenomxas_waveform_oracle import compose
 
 
 @pytest.fixture(params=("torch", "jax"))
@@ -79,10 +77,9 @@ def test_paper_pn_coefficients_and_exchange_symmetry():
 def test_frontend_pn_shape_and_derivative(backend, eta, chi1, chi2, f):
     name, frontend, _, _, array = backend
     delta = float(np.sqrt(1 - 4 * eta))
-    symbolic = ref.pn_shape(eta=exact(eta), chi1=exact(chi1),
-                            chi2=exact(chi2), delta=exact(delta))
-    expected = float(symbolic.subs(ref.F, exact(f)).evalf(40))
-    expected_slope = float(sp.diff(symbolic, ref.F).subs(ref.F, exact(f)).evalf(40))
+    args = (f, eta, delta, chi1, chi2)
+    expected = value("ampPN", *args)
+    expected_slope = value("ampPN", *args, derivative="f")
     actual, slope = frontend.pn_amp_func(
         array(eta), array(chi1), array(chi2), array(np.pi * f), array(delta),
         return_both=True,
@@ -112,11 +109,12 @@ def test_collocation_endpoint_distinction_and_exact_recovery():
 ])
 def test_frontend_collocation_solve(backend, endpoint, residuals):
     name, _, _, solve, array = backend
-    expected = ref.residual_collocation_coefficients(
-        exact(endpoint), tuple(map(exact, residuals)))
+    nodes = vector("amplitudeGrid", 3, endpoint, endpoint)
+    matrix = [[value("ampResidual", f, *column) for column in np.eye(3)] for f in nodes]
+    expected = np.linalg.solve(matrix, residuals)
     actual = solve(array(endpoint), *(array(r) for r in residuals))
     np.testing.assert_allclose([float(x) for x in actual],
-                               [float(x.evalf(40)) for x in expected],
+                               expected,
                                rtol=2e-12, atol=2e-12)
 
 
@@ -142,38 +140,16 @@ def test_ringdown_stationary_peak_and_scale():
 def test_full_frontend_inspiral_and_ringdown_shapes(backend, m1, m2, chi1, chi2):
     name, _, carrier, _, array = backend
     state = carrier(m1, m2, chi1=chi1, chi2=chi2)
-    eta = exact(float(state.eta))
-    delta = exact(float(np.sqrt(1 - 4 * float(state.eta))))
-    rho = tuple(exact(float(getattr(state, f"rho{i}"))) for i in range(1, 4))
-    symbolic_ins = ref.paper_inspiral_amplitude(
-        eta=eta, chi1=exact(chi1), chi2=exact(chi2), delta=delta, rho=rho,
-    )
-    symbolic_mr = ref.carrier_ringdown_shape(
-        f_rd=exact(float(state.f_rd)), f_damp=exact(float(state.f_damp)),
-        sigma=exact(float(state.width_rd) / float(state.f_damp)),
-        lam=exact(float(state.lam)),
-        a_r=exact(float(state.a_r)),
-    )
-    end = float(state.f_trans_amp)
-    peak = float(state.f_peak)
-    assert 0 < end < peak
-    lam = float(state.lam)
-    assert 0 < lam < 1
-    stationary = ref.stationary_ringdown_peak(
-        exact(float(state.f_rd)), exact(float(state.f_damp)),
-        exact(float(state.width_rd) / float(state.f_damp)), exact(lam),
-    )
-    np.testing.assert_allclose(peak, float(stationary.evalf(40)),
-                               rtol=2e-13, atol=2e-13)
-    cases = (
-        (np.asarray([0.3, 0.55, 0.8, 0.99]) * end, symbolic_ins),
-        (np.asarray([1.05, 1.2, 1.5, 2.0]) * peak, symbolic_mr),
-    )
-    for mf, symbolic in cases:
+    model = compose(m1, m2, chi1, chi2, 500)
+    end, peak = float(state.f_trans_amp), float(state.f_peak)
+    assert 0 < end < peak and 0 < float(state.lam) < 1
+    np.testing.assert_allclose(peak, model.amp_joins[1], rtol=2e-13, atol=2e-13)
+    cases = (np.asarray([0.3, 0.55, 0.8, 0.99]) * end,
+             np.asarray([1.05, 1.2, 1.5, 2.0]) * peak)
+    for mf in cases:
         hp, _ = state.eval_waveform(array(mf / float(state.m_sec)), distance=500.0)
         actual = np.abs(as_numpy(hp, name))
-        expected = np.asarray([float(symbolic.subs(ref.F, exact(f)).evalf(40))
-                               for f in mf])
+        expected = np.asarray([abs(model.evaluate(f / model.m_sec)[0]) for f in mf])
         np.testing.assert_allclose(actual / actual[0], expected / expected[0],
                                    rtol=3e-12, atol=3e-12)
 

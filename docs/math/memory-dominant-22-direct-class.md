@@ -9,7 +9,8 @@
 | Scope | Only Torch/JAX MemoryWaveform.evaluate_22 with supplied physical-strain h22, symmetric mirror, and relative memory offset on selected CPU float64 grids. |
 | Domain and modes | `time`; `(2, 0)`, `(4, 0)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 1 |
+| Scoped verification claims | 4 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-memorywaveform22direct) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |

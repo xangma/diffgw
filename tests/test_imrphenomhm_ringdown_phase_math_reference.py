@@ -12,6 +12,9 @@ from diffgw_reference import imrphenomhm_ringdown_phase as ref
 
 # eta, alpha4, alpha5, HM f_RD22, HM f_RDlm, HM f_damp22,
 # HM f_damplm, D-carrier f_RD22, D-carrier f_damp22.
+from scripts import lean_phenomhm_component_vectors as lean
+
+
 CASES = (
     (.22, -10.0, .9, .080, .100, .010, .015, .080, .010),
     (.16, 6.5, 1.1, .077, .113, .009, .017, .073, .008),
@@ -94,20 +97,12 @@ def test_frontend_values_and_gradients(backend, case):
     join = case[7] / 2
     frequencies = np.array((join * .8, join, join + 1e-4,
                             case[2] * case[7], join * 1.7, join * 3.0))
-    with mp.workdps(70):
-        expected = np.array([float(ref.carrier_delta_c1(str(f), *case))
-                             for f in frequencies])
+    expected = lean.records()[f"{lean.RING.index(case)}.ring"]
     actual = np.asarray(_production(fn, array, frequencies, case))
     np.testing.assert_allclose(actual, expected, rtol=3e-13, atol=3e-13)
 
     f = join * 1.7
-    with mp.workdps(70):
-        expected_slope = float(mp.diff(lambda x: ref.carrier_delta_c1(x, *case),
-                                       mp.mpf(str(f))))
-        a4 = mp.mpf(str(case[1]))
-        expected_a4 = float(mp.diff(
-            lambda x: ref.carrier_delta_c1(str(f), case[0], x, *case[2:]), a4
-        ))
+    expected_slope,expected_a4,_ = lean.records()[f"{lean.RING.index(case)}.ringSlope"]
     if name == "torch":
         import torch
 
@@ -138,42 +133,31 @@ def test_c1_join_and_22_control(backend, case):
     name, fn, array = backend
     join = case[7] / 2
     assert float(_production(fn, array, join, case)) == 0.0
+    key = lean.RING.index(case)
     with mp.workdps(70):
-        assert ref.carrier_delta_c1(str(join), *case) == 0
-        # Differentiate the right-hand formula, independent of the piecewise
-        # branch selection at the join.
-        slope = mp.diff(lambda x: ref.carrier_delta(x, *case),
-                        mp.mpf(str(join)))
-        right_slope = mp.diff(
-            lambda x: ref.carrier_delta(x, *case)
-            - ref.carrier_delta(str(join), *case)
-            - slope * (x - mp.mpf(str(join))), mp.mpf(str(join))
-        )
+        # Check the scalar implementation's actual upper branch against C¹.
+        at = mp.mpf(str(join))
+        assert ref.carrier_delta_c1(at, *case) == 0
+        right_slope = mp.diff(lambda x: ref.carrier_delta_c1(x, *case), at, direction=1)
         assert abs(right_slope) < mp.mpf("1e-65")
-        near_right = join + 1e-6
-        expected_near_right = float(mp.diff(
-            lambda x: ref.carrier_delta_c1(x, *case), mp.mpf(str(near_right))
-        ))
+    above = np.nextafter(join, np.inf)
+    near_right = join + 1e-6
+    expected_joins = lean.records()[f"{key}.ringJoin"]
+    expected_near_right = lean.records()[f"{key}.ringSlope"][2]
     if name == "torch":
         import torch
 
-        tf = array(join).requires_grad_()
-        production_slope = torch.autograd.grad(
-            _production(fn, array, tf, case), tf
-        )[0]
-        tf_right = array(near_right).requires_grad_()
-        production_near_right = torch.autograd.grad(
-            _production(fn, array, tf_right, case), tf_right
-        )[0]
+        frequencies = array((join, above, near_right)).requires_grad_()
+        slopes = torch.autograd.grad(_production(fn, array, frequencies, case).sum(),
+                                    frequencies)[0].detach().cpu().numpy()
     else:
         import jax
 
         frequency_gradient = jax.grad(lambda f: _production(fn, array, f, case))
-        production_slope = frequency_gradient(array(join))
-        production_near_right = frequency_gradient(array(near_right))
-    assert abs(float(production_slope)) < 1e-12
-    np.testing.assert_allclose(float(production_near_right),
-                               expected_near_right, rtol=3e-9, atol=3e-10)
+        slopes = jax.vmap(frequency_gradient)(array((join, above, near_right)))
+    assert abs(float(slopes[0])) < 1e-12
+    np.testing.assert_allclose(slopes, [*expected_joins, expected_near_right],
+                               rtol=3e-9, atol=3e-10)
 
     # The (2,2) control has both HM ratios equal to one, even if its D QNM
     # values use a distinct convention.

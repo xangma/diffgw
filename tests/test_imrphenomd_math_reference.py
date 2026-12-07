@@ -9,6 +9,7 @@ sp = pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
 
 from diffgw_reference import imrphenomd_amplitude as ref
+from scripts import lean_phenomd_component_vectors as lean
 
 
 CASES = (
@@ -58,7 +59,7 @@ def exact(value):
 
 
 def coordinates(case):
-    return ref.spin_coordinates(*(exact(value) for value in case))
+    return lean.datum(case, "coords")
 
 
 def test_published_rows_are_pinned_to_printed_table():
@@ -92,9 +93,7 @@ def test_inherited_digits_are_consistent_with_printed_rounding_only():
 def test_pn_amplitude_coefficients_from_paper(backend, case):
     _, model, array = backend
     eta, delta, chi_s, chi_a, _ = coordinates(case)
-    expected = [float(ref.evaluate(expr, {ref.ETA: eta, ref.DELTA: delta,
-                                         ref.CHI_S: chi_s, ref.CHI_A: chi_a}))
-                for expr in ref.pn_coefficients()]
+    expected = lean.datum(case, "ampPN")
     actual = model.pn_amplitude_coefficients(*(array(float(v)) for v in
                                                (eta, delta, chi_s, chi_a)))
     np.testing.assert_allclose([float(value) for value in actual], expected,
@@ -104,21 +103,18 @@ def test_pn_amplitude_coefficients_from_paper(backend, case):
 @pytest.mark.parametrize("case", CASES)
 def test_hierarchical_fit_formula_and_peak(backend, case):
     """Test fit algebra with the exact inherited row as an explicit input."""
-    from diffgw_core.fits import TABLE_V_UNROUNDED_COEFFS
 
     _, model, array = backend
     eta, _, _, _, chi_pn = coordinates(case)
     for name in ref.FIT_NAMES:
-        expected = float(ref.evaluate(ref.fit_expr(
-            name, coefficients=tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS[name])),
-            {ref.ETA: eta, ref.CHI_PN: chi_pn}))
+        expected = lean.datum(case, name)[0]
         actual = model.eval_table_v(name, array(float(eta)), array(float(chi_pn)))
         np.testing.assert_allclose(float(actual), expected, rtol=2e-11, atol=2e-11,
                                    err_msg=name)
 
     gamma2 = float(model.eval_table_v("gamma2", array(float(eta)), array(float(chi_pn))))
     gamma3 = float(model.eval_table_v("gamma3", array(float(eta)), array(float(chi_pn))))
-    expected_peak = float(ref.evaluate(ref.peak_compatibility(.09, .014, gamma2, gamma3)))
+    expected_peak = lean.datum(case, "boundary")[1]
     actual_peak = model.amplitude_peak_frequency(*map(array, (.09, .014, gamma2, gamma3)))
     np.testing.assert_allclose(float(actual_peak), expected_peak, rtol=2e-14)
 
@@ -142,26 +138,17 @@ def test_quartic_has_five_exact_constraints():
 @pytest.mark.parametrize("case", CASES)
 def test_frontend_quartic_against_independent_hermite_basis(backend, case):
     """Compare value and slope over the interval, including its two joins."""
-    from diffgw_core.fits import TABLE_V_UNROUNDED_COEFFS
 
     _, model, array = backend
-    eta, delta, chi_s, chi_a, chi_pn = coordinates(case)
-    fitted = {name: ref.evaluate(ref.fit_expr(
-        name, coefficients=tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS[name])),
-        {ref.ETA: eta, ref.CHI_PN: chi_pn}) for name in ref.FIT_NAMES}
-    pieces = ref.amplitude_pieces(
-        eta=eta, delta=delta, chi_s=chi_s, chi_a=chi_a,
-        f_rd=exact(.09), f_damp=exact(.014), **fitted)
-    f1, f3 = float(pieces["f1"]), float(pieces["f3"])
-    values = [pieces[key] for key in ("v1", "v2", "v3", "d1", "d3")]
+    f1, f3, *values = lean.datum(case, "boundary")
     coefficients = model.intermediate_amplitude_coeffs(
         f1, array(f3), *(array(float(value)) for value in values))
-    for fraction in (0, .2, .5, .8, 1):
+    for j,fraction in enumerate((0, .2, .5, .8, 1)):
         u = f1 + fraction * (f3 - f1)
         actual = sum(float(c) * u**i for i, c in enumerate(coefficients))
-        expected = float(ref.evaluate(pieces["intermediate"], {ref.U: u}))
+        expected = lean.datum(case, "quartic")[j]
         np.testing.assert_allclose(actual, expected, rtol=2e-8, atol=2e-8)
-    for u, expected in ((f1, pieces["d1"]), (f3, pieces["d3"])):
+    for u, expected in ((f1,values[-2]), (f3,values[-1])):
         actual = sum(i * float(c) * u**(i - 1) for i, c in enumerate(coefficients) if i)
         np.testing.assert_allclose(actual, float(expected), rtol=2e-8, atol=2e-8)
 
@@ -170,20 +157,9 @@ def test_frontend_quartic_against_independent_hermite_basis(backend, case):
 def test_waveform_amplitude_ratios_across_three_regions(backend, case):
     """Common unit and orientation factors cancel; phase is outside this slice."""
     from diffgw_core.constants import MSUN_SEC
-    from diffgw_core.fits import TABLE_V_UNROUNDED_COEFFS
 
     name, model, array = backend
-    eta, delta, chi_s, chi_a, chi_pn = coordinates(case)
-    fitted = {key: ref.evaluate(ref.fit_expr(
-        key, coefficients=tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS[key])),
-        {ref.ETA: eta, ref.CHI_PN: chi_pn}) for key in ref.FIT_NAMES}
-    pieces = ref.amplitude_pieces(
-        eta=eta, delta=delta, chi_s=chi_s, chi_a=chi_a,
-        f_rd=exact(.09), f_damp=exact(.014), **fitted)
-    f3 = float(pieces["f3"])
-    us = [.010, .014 - 1e-7, .014, .014 + 1e-7,
-          .014 + .2 * (f3 - .014), .014 + .7 * (f3 - .014),
-          f3 - 1e-7, f3, f3 + 1e-7, f3 + .008, .12]
+    us = lean.datum(case, "ampGrid")
     frequencies = array(np.array(us) / ((case[0] + case[1]) * MSUN_SEC))
 
     def remnant_provider(m1, m2, s1, s2):
@@ -194,10 +170,7 @@ def test_waveform_amplitude_ratios_across_three_regions(backend, case):
                   inclination=array(.7), remnant_provider=remnant_provider)
     hp, _ = model()(**kwargs) if name == "torch" else model.evaluate(**kwargs)
     actual = np.abs(np.asarray(hp.detach().cpu() if name == "torch" else hp))
-    expected = np.array([
-        float(ref.evaluate(pieces["inspiral" if u <= .014 else
-                                  "intermediate" if u <= f3 else "merger_ringdown"],
-                           {ref.U: u})) * u**(-7 / 6) for u in us])
+    expected = np.array(lean.datum(case, "ampNormalized"))
     np.testing.assert_allclose(actual / actual[0], expected / expected[0],
                                rtol=3e-8, atol=3e-8)
 
@@ -205,18 +178,9 @@ def test_waveform_amplitude_ratios_across_three_regions(backend, case):
 def test_waveform_amplitude_frequency_derivative(backend):
     """Autodiff of the complete frontend agrees with the analytic amplitude slope."""
     from diffgw_core.constants import MSUN_SEC
-    from diffgw_core.fits import TABLE_V_UNROUNDED_COEFFS
 
     name, model, array = backend
     case = CASES[1]
-    eta, delta, chi_s, chi_a, chi_pn = coordinates(case)
-    fitted = {key: ref.evaluate(ref.fit_expr(
-        key, coefficients=tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS[key])),
-        {ref.ETA: eta, ref.CHI_PN: chi_pn}) for key in ref.FIT_NAMES}
-    pieces = ref.amplitude_pieces(
-        eta=eta, delta=delta, chi_s=chi_s, chi_a=chi_a,
-        f_rd=exact(.09), f_damp=exact(.014), **fitted)
-    f3 = float(pieces["f3"])
     mass_seconds = (case[0] + case[1]) * MSUN_SEC
 
     def remnant_provider(m1, m2, s1, s2):
@@ -231,9 +195,7 @@ def test_waveform_amplitude_frequency_derivative(backend):
         return hp[0].abs() if name == "torch" else abs(hp[0])
 
     baseline = amplitude(array(.01))
-    expected_base = float(ref.evaluate(pieces["inspiral"], {ref.U: .01})) * .01**(-7 / 6)
-    for u, key in ((.01, "inspiral"), (.014 + .4 * (f3 - .014), "intermediate"),
-                   (f3 + .01, "merger_ringdown")):
+    for u, expected in zip(lean.datum(case, "ampTangentGrid"), lean.datum(case, "ampSlopes")):
         if name == "torch":
             import torch
             derivative = torch.autograd.functional.jacobian(
@@ -241,6 +203,4 @@ def test_waveform_amplitude_frequency_derivative(backend):
         else:
             import jax
             derivative = jax.grad(lambda value: amplitude(value) / baseline)(array(u))
-        scaled = pieces[key] * ref.U**sp.Rational(-7, 6)
-        expected = float(ref.evaluate(sp.diff(scaled, ref.U), {ref.U: u})) / expected_base
         np.testing.assert_allclose(float(derivative), expected, rtol=3e-7, atol=3e-7)

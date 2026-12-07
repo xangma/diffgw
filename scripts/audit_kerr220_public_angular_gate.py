@@ -1,7 +1,8 @@
 """Audit Kerr 220 public-compatible or source-spectral angular composition.
 
 This is a diagnostic, not a tolerance-adjusting parity test. It uses the
-independent Cook--Zalutskiy scalar QNM and Galerkin angular references, then
+exported Lean Kerr equations for the Cook--Zalutskiy scalar QNM, Galerkin
+projection, physical energy and causal carrier, then
 compares both direct-call frontends in the same equatorial phase gauge.
 """
 
@@ -14,8 +15,7 @@ from pathlib import Path
 import mpmath as mp
 import numpy as np
 
-from diffgw_core.constants import C_SI, MPC_SI, MSUN_SEC
-from diffgw_reference import kerr_ringdown as scalar_waveform
+from diffgw_reference import kerr_lean as scalar_waveform
 from diffgw_reference.kerr_angular import spherical_harmonic, spheroidal_coefficients
 from diffgw_reference.kerr_qnm import ScalarQNM220
 
@@ -107,6 +107,9 @@ def main(angular_convention="public_compat"):
         name: _hash(name) for name in (
             "src/diffgw_reference/kerr_angular.py",
             "src/diffgw_reference/kerr_qnm.py",
+            "src/diffgw_reference/kerr_lean.py",
+            "src/diffgw_reference/lean_expressions.py",
+            "src/diffgw_core/waveform_definitions/lean_authority.json",
             "src/torchwave/approximants/kerr_angular_table_convention.py",
             "src/torchwave/approximants/kerr_angular.py",
             "src/jaxwave/approximants/kerr_ringdown_public_clean.py",
@@ -124,22 +127,19 @@ def main(angular_convention="public_compat"):
                                            case["inclination"], case["phase"],
                                            ell_max=12)
             angular_convergence = max(abs(a - b) for a, b in zip(angular, angular_fine))
-            omega = float(mp.re(frequency)) / (case["mass"] * MSUN_SEC)
-            damping = -float(mp.im(frequency)) / (case["mass"] * MSUN_SEC)
-            amplitude = scalar_waveform.energy_amplitude(
-                case["mass"] * MSUN_SEC, case["distance"] * MPC_SI / C_SI,
-                case["energy"], omega, damping,
+            mode = scalar_waveform.public_220_mode(
+                case["mass"], case["distance"], case["energy"], frequency, *angular,
             )
             for backend in ("torch", "jax"):
                 native_frequency, native_angular, times, frequencies, td, fd = _native(backend, case, angular_convention)
                 expected_td = tuple(np.array([
                     float(scalar_waveform.time_polarizations(
-                        t, case["onset"], amplitude, omega, damping, *angular
+                        t, case["onset"], *mode
                     )[index]) for t in times
                 ]) for index in (0, 1))
                 expected_fd = tuple(np.array([
                     complex(scalar_waveform.frequency_polarizations(
-                        f, case["onset"], amplitude, omega, damping, *angular
+                        f, case["onset"], *mode
                     )[index]) for f in frequencies
                 ]) for index in (0, 1))
                 rows.append({
@@ -151,7 +151,7 @@ def main(angular_convention="public_compat"):
                     "td_polarization_relative_l2": _relative_l2(td, expected_td),
                     "fd_polarization_relative_l2": _relative_l2(fd, expected_fd),
                 })
-    print(json.dumps({"method": "scalar QNM depth=400, Galerkin ell_max=10/order=32, equator-positive phase gauge, CPU FP64",
+    print(json.dumps({"method": "Lean radial, angular, energy and causal equations; scalar QNM depth=400, Galerkin ell_max=10/order=32, equator-positive phase gauge, CPU FP64",
                       "angular_convention": angular_convention,
                       "source_sha256": source_hashes, "rows": rows}, indent=2))
 

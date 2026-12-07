@@ -5,7 +5,7 @@ import math
 import pytest
 
 sp = pytest.importorskip("sympy")
-pytest.importorskip("mpmath")
+mp = pytest.importorskip("mpmath")
 torch = pytest.importorskip("torch")
 jax = pytest.importorskip("jax")
 import jax.numpy as jnp
@@ -13,6 +13,7 @@ import jax.numpy as jnp
 jax.config.update("jax_enable_x64", True)
 
 from diffgw_reference import emri_peters_flux as ref
+from tests.lean_values import value
 from jaxwave.approximants.emri_kludge import peters_mathews_radiation_reaction as jax_flux
 from torchwave.approximants.emri_kludge import peters_mathews_radiation_reaction as torch_flux
 
@@ -35,9 +36,11 @@ def test_native_flux_value_and_p_derivative(backend, p, e, reference_device):
     assert reference_device == "cpu", "EMRI Peters flux qualified on CPU only"
     m, mu = 1e6, 10.0
     for index, component in enumerate(("p", "e")):
-        expected = float(ref.evaluate(m, mu, p, e, component=component))
-        expected_derivative = float(ref.evaluate(
-            m, mu, p, e, component=component, derivative="p"))
+        with mp.workdps(70):
+            unit = value("solar_seconds")
+            inputs = dict(mass=m*unit, secondary=mu*unit, p=p, e=e)
+            expected = float(value("peters_" + component, **inputs))
+            expected_derivative = float(value("peters_" + component, wrt="p", **inputs))
         if backend == "torch":
             parameter = torch.tensor(p, dtype=torch.float64, requires_grad=True)
             actual_tensor = torch_flux(m, mu, parameter, e)[index]
@@ -59,7 +62,9 @@ def test_native_flux_value_and_p_derivative(backend, p, e, reference_device):
 def test_native_eccentricity_derivative(backend, reference_device):
     assert reference_device == "cpu", "EMRI Peters flux qualified on CPU only"
     p, e = 11.0, 0.2
-    expected = float(ref.evaluate(1e6, 10, p, e, component="e", derivative="e"))
+    with mp.workdps(70):
+        unit = value("solar_seconds")
+        expected = float(value("peters_e", wrt="e", mass=1e6*unit, secondary=10*unit, p=p, e=e))
     if backend == "torch":
         parameter = torch.tensor(e, dtype=torch.float64, requires_grad=True)
         actual = float(torch.autograd.grad(

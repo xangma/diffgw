@@ -51,37 +51,45 @@ def test_public_dispatch_routes_phic_tc_and_rejects_implicit_modes():
                         sample_frequencies=f,modes=[(2,2)])
 
 def test_waveform_finite_difference_mass_spin_and_inclination():
-    f=torch.tensor([30.],dtype=torch.float64)
-    def q(m,a,i):
-        return kerr220_fd(f,m,a,100.,inclination=i,phic=.37)[0].real
-    m,a,i=65.,.7,.8; h=1e-5
-    dm=(q(m+h,a,i)-q(m-h,a,i))/(2*h)
-    da=(q(m,a+h,i)-q(m,a-h,i))/(2*h)
-    di=(q(m,a,i+h)-q(m,a,i-h))/(2*h)
-    assert torch.isfinite(torch.cat((dm,da,di))).all()
-    assert dm.abs().item()>0 and da.abs().item()>0 and di.abs().item()>0
-    mt=torch.tensor(m,dtype=torch.float64,requires_grad=True)
-    at=torch.tensor(a,dtype=torch.float64,requires_grad=True)
-    y=kerr220_fd(f,mt,at,100.,inclination=i,phic=.37)[0].real
-    gm,ga=torch.autograd.grad(y,(mt,at))
-    assert torch.allclose(gm,dm,rtol=3e-5,atol=0)
-    assert torch.allclose(ga,da,rtol=3e-5,atol=0)
-    it=torch.tensor(i,dtype=torch.float64,requires_grad=True)
-    pt=torch.tensor(.37,dtype=torch.float64,requires_grad=True)
-    yp=kerr220_fd(f,m,a,100.,inclination=it,phic=pt)[0].real
-    gi,gp=torch.autograd.grad(yp,(it,pt))
-    di=(q(m,a,i+h)-q(m,a,i-h))/(2*h)
-    dp=(kerr220_fd(f,m,a,100.,inclination=i,phic=.37+h)[0].real-
-        kerr220_fd(f,m,a,100.,inclination=i,phic=.37-h)[0].real)/(2*h)
-    assert torch.allclose(gi,di,rtol=3e-5,atol=0)
-    assert torch.allclose(gp,dp,rtol=3e-5,atol=0)
+    """Differentiate the Lean carrier with the public interpolated QNM and angular inputs."""
+    import mpmath as mp
+    from diffgw_reference import kerr_lean as lean
+    from torchwave.approximants.kerr_qnm_generated import signed_qnm_220
+    from torchwave.approximants.kerr_angular_table_convention import (
+        spin_weighted_spheroidal_harmonic_table_compat as angular,
+    )
+
+    f = torch.tensor([30.0], dtype=torch.float64)
+    params = (65.0, 0.7, 0.8, 0.37)
+    step = 1e-5
+
+    def reference(mass, spin, inclination, phase):
+        spin, angle, phi = (torch.tensor(x, dtype=torch.float64)
+                            for x in (spin, inclination, phase))
+        wr, decay = signed_qnm_220(spin)
+        qnm = complex(float(wr), -float(decay))
+        positive = complex(angular(spin, angle, phi))
+        mirror = complex(angular(spin, math.pi - angle, phi))
+        mode = lean.public_220_mode(mass, 100.0, 0.01, qnm, positive, mirror)
+        return mp.re(lean.frequency_polarizations(30.0, 0, *mode)[0])
+
+    inputs = tuple(torch.tensor(x, dtype=torch.float64, requires_grad=True) for x in params)
+    mass, spin, inclination, phase = inputs
+    strain = kerr220_fd(f, mass, spin, 100.0, inclination=inclination, phic=phase)[0].real
+    gradients = torch.autograd.grad(strain, inputs)
+    with mp.workdps(40):
+        for idx, (value, actual) in enumerate(zip(params, gradients)):
+            plus = (*params[:idx], value + step, *params[idx + 1:])
+            minus = (*params[:idx], value - step, *params[idx + 1:])
+            expected = (reference(*plus) - reference(*minus)) / (2 * step)
+            assert expected != 0
+            assert math.isclose(float(actual), float(expected), rel_tol=3e-5)
 
 def test_optional_public_lal_fd_reference():
     """Compare the clean formula with the public TD callable when LAL is present."""
     pytest.importorskip("lal")
     pytest.importorskip("lalsimulation")
     import numpy as np
-    from kerr_public_oracle import public_ringdown_fd
     from kerr_public_oracle import public_ringdown_fd_converged
     for spin, inc, phase in ((.7,0.,0.),(.3,.8,.2),(.95,.8,.2),(.9,.8,.2)):
         f, hp_ref, hc_ref, _ = public_ringdown_fd_converged(

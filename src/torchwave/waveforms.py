@@ -5,13 +5,10 @@ and calibration provenance in docs/provenance_ledger.md.
 """
 
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
-import math
 import torch
 
-from torchwave.constants import (
-    MSUN_SEC,
-    PI,
-)
+from diffgw_core.waveform_grid import inverse_fft_grid
+from diffgw_core.waveform_params import accept_waveform_aliases, normalize_waveform_params
 from torchwave.conversions import (
     as_tensor,
     component_masses_to_chirp_mass,
@@ -179,63 +176,6 @@ def list_approximants(
     return list(_CANONICAL_APPROXIMANTS)
 
 
-_PARAMETER_NAME_MAP: Dict[str, str] = {
-    "mass_1": "mass1",
-    "m1": "mass1",
-    "mass_2": "mass2",
-    "m2": "mass2",
-    "spin_1z": "spin1z",
-    "spin_2z": "spin2z",
-    "spin_1x": "spin1x",
-    "spin_1y": "spin1y",
-    "spin_2x": "spin2x",
-    "spin_2y": "spin2y",
-    "s1z": "spin1z",
-    "s2z": "spin2z",
-    "s1x": "spin1x",
-    "s1y": "spin1y",
-    "s2x": "spin2x",
-    "s2y": "spin2y",
-    "chi_1": "chi1",
-    "chi_2": "chi2",
-    "luminosity_distance": "distance",
-    "dist": "distance",
-    "theta_jn": "inclination",
-    "inc": "inclination",
-    "iota": "inclination",
-    "phase": "phic",
-    "coa_phase": "phic",
-    "phi_c": "phic",
-    "geocent_time": "tc",
-    "t_c": "tc",
-    "time": "tc",
-    "lambda_1": "lambda1",
-    "lambda_2": "lambda2",
-    "flow": "f_lower",
-    "f_low": "f_lower",
-    "f_min": "f_lower",
-    "fmin": "f_lower",
-    "fhigh": "f_final",
-    "f_max": "f_final",
-    "fmax": "f_final",
-    "df": "delta_f",
-    "deltaf": "delta_f",
-    "dt": "delta_t",
-    "deltat": "delta_t",
-    "freqs": "sample_frequencies",
-    "frequencies": "sample_frequencies",
-}
-
-
-def normalize_waveform_params(params: Dict[str, Any]) -> Dict[str, Any]:
-    """Map common astrophysical and parameter-estimation aliases to standard TorchWave names."""
-    normalized: Dict[str, Any] = {}
-    for k, v in params.items():
-        norm_k = _PARAMETER_NAME_MAP.get(k, k)
-        normalized[norm_k] = v
-    return normalized
-
-
 _UNSET = object()
 
 
@@ -321,14 +261,9 @@ def _get_fd_waveform_raw(
 
     # Resolve frequency vector
     if sample_frequencies is not None:
-        f = sample_frequencies
-        if not isinstance(f, torch.Tensor):
-            f = torch.as_tensor(f, dtype=dtype, device=device)
-        else:
-            if device is not None and f.device != torch.device(device):
-                f = f.to(device=device)
-            if f.dtype != dtype and f.is_floating_point():
-                f = f.to(dtype=dtype)
+        if isinstance(sample_frequencies, torch.Tensor) and sample_frequencies.is_complex():
+            raise TypeError("sample_frequencies must be real")
+        f = torch.as_tensor(sample_frequencies, dtype=dtype, device=device)
     else:
         if f_lower is None or f_final is None or delta_f is None:
             raise ValueError(
@@ -700,6 +635,7 @@ def _get_fd_waveform_raw(
         raise NotImplementedError(f"Approximant {approximant} not yet wired.")
 
 
+@accept_waveform_aliases
 def get_fd_waveform(
     approximant: str,
     mass1: Optional[Union[float, torch.Tensor]] = None,
@@ -732,6 +668,8 @@ def get_fd_waveform(
     **kwargs,
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Generate frequency-domain gravitational-wave polarizations h_plus(f) and h_cross(f).
+
+    Use one spelling per argument, including positional arguments and named aliases.
 
     Parameters
     ----------
@@ -780,52 +718,6 @@ def get_fd_waveform(
     h_plus, h_cross : torch.Tensor
         Complex Fourier amplitudes of the plus and cross gravitational wave polarizations.
     """
-    if kwargs:
-        norm_kwargs = normalize_waveform_params(kwargs)
-        if mass1 is None and "mass1" in norm_kwargs:
-            mass1 = norm_kwargs.pop("mass1")
-        if mass2 is None and "mass2" in norm_kwargs:
-            mass2 = norm_kwargs.pop("mass2")
-        if chi1 is _UNSET and "chi1" in norm_kwargs:
-            chi1 = norm_kwargs.pop("chi1")
-        if chi2 is _UNSET and "chi2" in norm_kwargs:
-            chi2 = norm_kwargs.pop("chi2")
-        if spin1z is None and "spin1z" in norm_kwargs:
-            spin1z = norm_kwargs.pop("spin1z")
-        if spin2z is None and "spin2z" in norm_kwargs:
-            spin2z = norm_kwargs.pop("spin2z")
-        if spin1x == 0.0 and "spin1x" in norm_kwargs:
-            spin1x = norm_kwargs.pop("spin1x")
-        if spin1y == 0.0 and "spin1y" in norm_kwargs:
-            spin1y = norm_kwargs.pop("spin1y")
-        if spin2x == 0.0 and "spin2x" in norm_kwargs:
-            spin2x = norm_kwargs.pop("spin2x")
-        if spin2y == 0.0 and "spin2y" in norm_kwargs:
-            spin2y = norm_kwargs.pop("spin2y")
-        if distance == 100.0 and "distance" in norm_kwargs:
-            distance = norm_kwargs.pop("distance")
-        if inclination == 0.0 and "inclination" in norm_kwargs:
-            inclination = norm_kwargs.pop("inclination")
-        if phic == 0.0 and "phic" in norm_kwargs:
-            phic = norm_kwargs.pop("phic")
-        if tc == 0.0 and "tc" in norm_kwargs:
-            tc = norm_kwargs.pop("tc")
-        if lambda1 is None and "lambda1" in norm_kwargs:
-            lambda1 = norm_kwargs.pop("lambda1")
-        if lambda2 is None and "lambda2" in norm_kwargs:
-            lambda2 = norm_kwargs.pop("lambda2")
-        if f_ref is None and "f_ref" in norm_kwargs:
-            f_ref = norm_kwargs.pop("f_ref")
-        if f_lower is None and "f_lower" in norm_kwargs:
-            f_lower = norm_kwargs.pop("f_lower")
-        if f_final is None and "f_final" in norm_kwargs:
-            f_final = norm_kwargs.pop("f_final")
-        if delta_f is None and "delta_f" in norm_kwargs:
-            delta_f = norm_kwargs.pop("delta_f")
-        if sample_frequencies is None and "sample_frequencies" in norm_kwargs:
-            sample_frequencies = norm_kwargs.pop("sample_frequencies")
-        kwargs = norm_kwargs
-
     if mass1 is None or mass2 is None:
         raise TypeError("get_fd_waveform() requires both 'mass1' and 'mass2' (or aliases 'mass_1', 'm1', etc.)")
 
@@ -888,6 +780,7 @@ def get_fd_waveform(
     return out
 
 
+@accept_waveform_aliases
 def get_td_waveform(
     approximant: str,
     mass1: Optional[Union[float, torch.Tensor]] = None,
@@ -926,6 +819,7 @@ def get_td_waveform(
     - Allen et al. (2012), Phys. Rev. D 85, 122006 (arXiv:gr-qc/0509116)
     - Buonanno et al. (2009), Phys. Rev. D 80, 084043 (arXiv:0907.0700)
 
+    Use one spelling per argument, including positional arguments and named aliases.
     The IMRPhenomT family is evaluated natively in time; f_ref fixes its orbital phase.
     Other models use the inverse Fourier path, which conserves signal energy:
         int |h(t)|^2 dt = 2 * int |h_tilde(f)|^2 df
@@ -961,50 +855,6 @@ def get_td_waveform(
     Returns:
         (h_plus, h_cross) or (h_plus, h_cross, times)
     """
-    if kwargs:
-        norm_kwargs = normalize_waveform_params(kwargs)
-        if mass1 is None and "mass1" in norm_kwargs:
-            mass1 = norm_kwargs.pop("mass1")
-        if mass2 is None and "mass2" in norm_kwargs:
-            mass2 = norm_kwargs.pop("mass2")
-        if chi1 is _UNSET and "chi1" in norm_kwargs:
-            chi1 = norm_kwargs.pop("chi1")
-        if chi2 is _UNSET and "chi2" in norm_kwargs:
-            chi2 = norm_kwargs.pop("chi2")
-        if spin1z is None and "spin1z" in norm_kwargs:
-            spin1z = norm_kwargs.pop("spin1z")
-        if spin2z is None and "spin2z" in norm_kwargs:
-            spin2z = norm_kwargs.pop("spin2z")
-        if "spin1x" in norm_kwargs and spin1x == 0.0:
-            spin1x = norm_kwargs.pop("spin1x")
-        if "spin1y" in norm_kwargs and spin1y == 0.0:
-            spin1y = norm_kwargs.pop("spin1y")
-        if "spin2x" in norm_kwargs and spin2x == 0.0:
-            spin2x = norm_kwargs.pop("spin2x")
-        if "spin2y" in norm_kwargs and spin2y == 0.0:
-            spin2y = norm_kwargs.pop("spin2y")
-        if "distance" in norm_kwargs and distance == 100.0:
-            distance = norm_kwargs.pop("distance")
-        if "inclination" in norm_kwargs and inclination == 0.0:
-            inclination = norm_kwargs.pop("inclination")
-        if "phic" in norm_kwargs and phic == 0.0:
-            phic = norm_kwargs.pop("phic")
-        if "tc" in norm_kwargs and tc == 0.0:
-            tc = norm_kwargs.pop("tc")
-        if lambda1 is None and "lambda1" in norm_kwargs:
-            lambda1 = norm_kwargs.pop("lambda1")
-        if lambda2 is None and "lambda2" in norm_kwargs:
-            lambda2 = norm_kwargs.pop("lambda2")
-        if f_lower == 20.0 and "f_lower" in norm_kwargs:
-            f_lower = norm_kwargs.pop("f_lower")
-        if f_final is None and "f_final" in norm_kwargs:
-            f_final = norm_kwargs.pop("f_final")
-        if delta_t == 1.0 / 2048.0 and "delta_t" in norm_kwargs:
-            delta_t = norm_kwargs.pop("delta_t")
-        if duration is None and "duration" in norm_kwargs:
-            duration = norm_kwargs.pop("duration")
-        kwargs = norm_kwargs
-
     if mass1 is None or mass2 is None:
         raise TypeError("get_td_waveform() requires both 'mass1' and 'mass2' (or aliases 'mass_1', 'm1', etc.)")
     key = approximant.lower().replace("_", "").replace("-", "")
@@ -1023,26 +873,12 @@ def get_td_waveform(
             return_times=return_times, device=device, dtype=dtype, **kwargs,
         )
 
-    m1_t = as_tensor(mass1, device=device, dtype=dtype)
-    m2_t = as_tensor(mass2, device=device, dtype=dtype)
-
-    # Estimate required duration if not explicitly provided
+    min_chirp_mass = None
     if duration is None:
-        # Newtonian 0PN chirp time formula from f_lower to merger
-        m_chirp = component_masses_to_chirp_mass(m1_t, m2_t)
-        m_chirp_min = torch.min(m_chirp).item()
-        m_chirp_sec = m_chirp_min * MSUN_SEC
-        tau0 = (5.0 / 256.0) * (m_chirp_sec ** (-5.0 / 3.0)) * ((PI * f_lower) ** (-8.0 / 3.0))
-        est_duration = max(2.0, 1.2 * tau0 + 2.0 * t_pad + 1.0)
-        # Round up to next power of 2 for FFT efficiency
-        n_samples_raw = int(math.ceil(est_duration / delta_t))
-        n_samples = 1 << (n_samples_raw - 1).bit_length()
-        dur = n_samples * delta_t
-    else:
-        dur = float(duration)
-        n_samples = int(math.ceil(dur / delta_t))
-
-    df = 1.0 / dur
+        m1 = as_tensor(mass1, device=device, dtype=dtype)
+        m2 = as_tensor(mass2, device=device, dtype=dtype)
+        min_chirp_mass = component_masses_to_chirp_mass(m1, m2).min().item()
+    n_samples, dur, df = inverse_fft_grid(duration, delta_t, f_lower, t_pad, min_chirp_mass)
     f_nyquist = 1.0 / (2.0 * delta_t)
     f_max = f_final if f_final is not None else f_nyquist
 
@@ -1078,22 +914,12 @@ def get_td_waveform(
         **kwargs,
     )
 
-    # Full Fourier grid container
-    is_batched = m1_t.dim() >= 1
+    full_shape = hp_fd_active.shape[:-1] + freqs.shape
     complex_dtype = torch.complex128 if dtype == torch.float64 else torch.complex64
-
-    if is_batched:
-        batch_shape = m1_t.shape
-        full_shape = batch_shape + (len(freqs),)
-        hp_fd = torch.zeros(full_shape, dtype=complex_dtype, device=device)
-        hc_fd = torch.zeros(full_shape, dtype=complex_dtype, device=device)
-        hp_fd[..., valid_mask] = hp_fd_active
-        hc_fd[..., valid_mask] = hc_fd_active
-    else:
-        hp_fd = torch.zeros(len(freqs), dtype=complex_dtype, device=device)
-        hc_fd = torch.zeros(len(freqs), dtype=complex_dtype, device=device)
-        hp_fd[valid_mask] = hp_fd_active
-        hc_fd[valid_mask] = hc_fd_active
+    hp_fd = hp_fd_active.new_zeros(full_shape, dtype=complex_dtype)
+    hc_fd = hc_fd_active.new_zeros(full_shape, dtype=complex_dtype)
+    hp_fd[..., valid_mask] = hp_fd_active
+    hc_fd[..., valid_mask] = hc_fd_active
 
     # Low-frequency smooth Planck taper at f_lower over [f_lower, f_lower + df_taper]
     df_taper = max(2.0, 0.1 * f_lower)
@@ -1104,9 +930,6 @@ def get_td_waveform(
     w_smooth = 1.0 / (torch.exp(torch.clamp(sigma, -50.0, 50.0)) + 1.0)
     w_taper = torch.where(freqs <= f_start, torch.zeros_like(w_smooth), w_smooth)
     w_taper = torch.where(freqs >= f_end, torch.ones_like(w_taper), w_taper)
-
-    if is_batched:
-        w_taper = w_taper.unsqueeze(0)
 
     hp_fd = hp_fd * w_taper
     hc_fd = hc_fd * w_taper
@@ -1120,11 +943,13 @@ def get_td_waveform(
 
     # Time centering: roll buffer so coalescence peak occurs at requested location
     if center_coalescence:
-        tc_val = float(tc) if isinstance(tc, (int, float)) else float(tc.reshape(-1)[0].item())
-        target_t = (dur - t_pad) + tc_val
-        shift_samples = int(round(target_t / delta_t)) % n_samples
-        hp_td = torch.roll(hp_td, shifts=shift_samples, dims=-1)
-        hc_td = torch.roll(hc_td, shifts=shift_samples, dims=-1)
+        offsets = torch.as_tensor(tc, device=hp_td.device, dtype=dtype)
+        shifts = torch.round(((dur - t_pad) + offsets) / delta_t).to(torch.long)
+        sample = torch.arange(n_samples, device=hp_td.device)
+        indices = (sample - shifts[..., None]) % n_samples
+        hp_td, hc_td, indices = torch.broadcast_tensors(hp_td, hc_td, indices)
+        hp_td = torch.gather(hp_td, -1, indices)
+        hc_td = torch.gather(hc_td, -1, indices)
 
     times = torch.arange(n_samples, dtype=dtype, device=device) * delta_t
     if center_coalescence:
@@ -1177,29 +1002,17 @@ class WaveformGenerator:
         **kwargs,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Generate frequency-domain polarizations for given parameters."""
-        params = dict(self.default_kwargs)
-        if parameters is not None:
-            params.update(parameters)
-        params.update(kwargs)
-        normalized_params = normalize_waveform_params(params)
-
-        sf = normalized_params.pop(
-            "sample_frequencies",
-            self._cached_frequencies if self._cached_frequencies is not None else self.sample_frequencies,
-        )
-
         call_kwargs = {
-            "approximant": normalized_params.pop("approximant", self.approximant),
-            "f_lower": normalized_params.pop("f_lower", self.f_lower),
-            "f_final": normalized_params.pop("f_final", self.f_final),
-            "delta_f": normalized_params.pop("delta_f", self.delta_f),
-            "sample_frequencies": sf,
-            "modes": normalized_params.pop("modes", self.modes),
-            "device": normalized_params.pop("device", self.device),
-            "dtype": normalized_params.pop("dtype", self.dtype),
+            "approximant": self.approximant,
+            "f_lower": self.f_lower,
+            "f_final": self.f_final,
+            "delta_f": self.delta_f,
+            "sample_frequencies": self._cached_frequencies if self._cached_frequencies is not None else self.sample_frequencies,
+            "modes": self.modes,
+            "device": self.device,
+            "dtype": self.dtype,
         }
-        call_kwargs.update(normalized_params)
-
+        call_kwargs.update(normalize_waveform_params(self.default_kwargs, parameters, kwargs))
         return get_fd_waveform(**call_kwargs)
 
     get_fd_waveform = generate_fd_waveform

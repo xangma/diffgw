@@ -7,7 +7,7 @@ from pathlib import Path
 import sympy as sp
 
 from . import taylorf2_spin_quadrupole as ref
-from .artifacts import _digits
+from .artifacts import _coefficient_snapshot, _waveform_snapshot
 
 
 CASES = (
@@ -20,15 +20,6 @@ CASES = (
 
 
 def fixtures():
-    mode_expressions = {}
-    for use_ref in (False, True):
-        wave = ref.waveform_expr(reference_frequency=use_ref)
-        expressions_by_mode = dict(ref.quadrupole_corrections())
-        expressions_by_mode.update({key: wave[key] for key in ("phase", "h_plus", "h_cross")})
-        expressions_by_mode["dphase_dCQ1"] = ref.derivative_expr(wave["phase"], ref.CQ1)
-        expressions_by_mode["dphase_dCQ2"] = ref.derivative_expr(wave["phase"], ref.CQ2)
-        expressions_by_mode["dphase_df"] = ref.derivative_expr(wave["phase"], ref.F)
-        mode_expressions[use_ref] = expressions_by_mode
     result = {
         "spec_version": ref.SPEC_VERSION,
         "inherited_spec_versions": ref.INHERITED_SPEC_VERSIONS,
@@ -43,14 +34,12 @@ def fixtures():
         values = dict(f=frequency, M_sec=mass, delta=delta, chi1=chi1, chi2=chi2,
                       C_Q1=cq1, C_Q2=cq2, lambda1=lambda1, lambda2=lambda2,
                       D_sec="10000000000000000", iota="0.7", tc="0.01", phic="0.2", f_ref="40")
-        for use_ref, expressions in mode_expressions.items():
-            numbers = {}
-            for key, expression in expressions.items():
-                low = ref.evaluate(expression, values, dps=100)
-                high = ref.evaluate(expression, values, dps=160)
-                if abs(low-high) > max(abs(high), high.context.mpf("1e-100"))*high.context.mpf("1e-65"):
-                    raise ArithmeticError(f"precision did not converge: {name}/{use_ref}/{key}")
-                numbers[key] = _digits(high)
+        coefficients = _coefficient_snapshot(ref, ref.quadrupole_corrections(), values)
+        for use_ref in (False, True):
+            numbers = coefficients | _waveform_snapshot("quad", values, use_ref, {
+                "dphase_dCQ1": ("phase", "C_Q1"), "dphase_dCQ2": ("phase", "C_Q2"),
+                "dphase_df": ("phase", "f"),
+            }, fields=("phase", "h_plus", "h_cross"))
             result["cases"].append({"name": name, "reference_frequency": use_ref,
                                     "parameters": values, "expected": numbers})
     return result

@@ -16,7 +16,8 @@ import mpmath as mp
 import numpy as np
 import torch
 
-from diffgw_reference import ppe as ref
+from tests import lean_ppe as lean
+from tests.lean_values import value
 
 
 t_ppe = importlib.import_module("torchwave.approximants.ppe")
@@ -38,26 +39,20 @@ LAMBDA_G = 1e17
 
 def _source_targets():
     with mp.workdps(70):
-        mass_sec = ref.chirp_mass_seconds(MASS, MASS)
-        total_sec = mp.mpf(2 * MASS) * mp.mpf(ref._G) * mp.mpf(ref._MSUN) / mp.mpf(ref._C)**3
+        total_sec = mp.mpf(2 * MASS) * value("solar_seconds")
         eta = mp.mpf(1) / 4
         f_im = (mp.mpf("0.29") * eta**2 + mp.mpf("0.045") * eta + mp.mpf("0.096")) / (mp.pi * total_sec)
         f_isco = 1 / (6 * mp.sqrt(6) * mp.pi * total_sec)
         assert FREQUENCIES[-1] < f_im
         assert FREQUENCIES[-1] < f_isco
 
-        d0 = ref.d0_from_luminosity_distance(DISTANCE, "0.2")
+        d0 = lean.distance_from_luminosity(DISTANCE, REDSHIFT)
         values, d_alpha, d_beta = [], [], []
         for frequency in FREQUENCIES:
-            f = float(frequency)
-            phase_factor = ref.carrier_multiplier(f, MASS, MASS, "0.001", N,
-                                                  d0, "1e17", "0.2")
-            ratio = ref.carrier_amplitude_multiplier(f, MASS, MASS, "0.4", "0.5",
-                                                     "0.001", N, d0, "1e17", "0.2")
-            u = mp.pi * mass_sec * mp.mpf(f)
-            values.append(complex(ratio))
-            d_alpha.append(complex(u ** mp.mpf("0.5") * phase_factor))
-            d_beta.append(complex(-1j * u ** (mp.mpf(N) / 3) * ratio))
+            args = (frequency, MASS, MASS, ALPHA, A, BETA, N, d0, LAMBDA_G, REDSHIFT)
+            values.append(complex(lean.multiplier(*args)))
+            d_alpha.append(complex(lean.multiplier(*args, wrt="alpha")))
+            d_beta.append(complex(lean.multiplier(*args, wrt="beta")))
     return np.array(values), d_alpha[2], d_beta[2]
 
 

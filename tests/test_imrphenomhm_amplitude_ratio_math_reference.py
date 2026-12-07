@@ -6,11 +6,16 @@ import math
 import numpy as np
 import pytest
 
-sp = pytest.importorskip("sympy")
-mp = pytest.importorskip("mpmath")
+from diffgw_reference.lean_expressions import numeric
+from scripts import lean_phenomhm_component_vectors as lean
 
-from diffgw_reference import imrphenomhm_amplitude_ratio as ref
-from diffgw_reference import imrphenomhm_frequency_map as fmap
+
+@pytest.fixture(scope="module")
+def paper():
+    sp = pytest.importorskip("sympy")
+    mp = pytest.importorskip("mpmath")
+    from diffgw_reference import imrphenomhm_amplitude_ratio as ref
+    return sp, mp, ref
 
 
 @pytest.fixture(params=("torch", "jax"))
@@ -44,7 +49,8 @@ def backend(request, reference_device):
         jax.config.update("jax_enable_x64", old_x64)
 
 
-def test_source_bindings_and_symbolic_reduction():
+def test_source_bindings_and_symbolic_reduction(paper):
+    sp, _, ref = paper
     assert set(ref.COMPONENT_BINDINGS) == set(ref.COMPONENT_SOURCES)
     binding = ref.COMPONENT_BINDINGS["hm.amp.beta33.leading.eq4.v1"]
     assert callable(getattr(ref, binding["reference"]))
@@ -58,7 +64,8 @@ def test_source_bindings_and_symbolic_reduction():
     assert ref.Y not in ref.symbolic_eq4_beta33().free_symbols
 
 
-def test_scalar_example_and_domain():
+def test_scalar_example_and_domain(paper):
+    _, mp, ref = paper
     with mp.workdps(60):
         # pi*g=1 and delta=3/11 give 9/44*sqrt(5/7) by hand.
         observed = ref.beta33_leading(1 / mp.pi, mp.mpf(3) / 11)
@@ -74,7 +81,8 @@ def test_scalar_example_and_domain():
             ref.beta33_leading(g, delta)
 
 
-def test_beta44_source_reduction_and_scalar_domain():
+def test_beta44_source_reduction_and_scalar_domain(paper):
+    sp, mp, ref = paper
     binding = ref.COMPONENT_BINDINGS["hm.amp.beta44.leading.eq4.v1"]
     assert callable(getattr(ref, binding["reference"]))
     assert all(callable(globals()[test]) for test in binding["tests"])
@@ -97,7 +105,8 @@ def test_beta44_source_reduction_and_scalar_domain():
             ref.beta44_leading(g, eta)
 
 
-def test_beta21_source_reduction_and_scalar_domain():
+def test_beta21_source_reduction_and_scalar_domain(paper):
+    sp, mp, ref = paper
     binding = ref.COMPONENT_BINDINGS["hm.amp.beta21.1p5pn.eq4.v1"]
     assert callable(getattr(ref, binding["reference"]))
     assert all(callable(globals()[test]) for test in binding["tests"])
@@ -137,92 +146,61 @@ def test_beta21_source_reduction_and_scalar_domain():
             ref.beta21_1p5pn(*args)
 
 
+def assert_public_beta(backend, case, mode, transition, *, value_tolerance=(1e-10, 1e-12),
+                       slope_tolerance=(5e-5, 5e-8), **options):
+    """Extract the mode's ratio against its public D carrier on the Lean join grid."""
+    name, module, array = backend
+    m1, m2, chi1, chi2 = case
+    args = dict(mass1=m1, mass2=m2, chi1=chi1, chi2=chi2, distance=100.0,
+                inclination=0.0, phic=0.0, tc=0.0, f_ref=None)
+    grid = np.asarray(lean.physical(case, mode, transition, "betaGrid"))
+    mapped = np.asarray(lean.physical(case, mode, transition, "betaMap"))
+    m_seconds = (m1 + m2) * float(numeric("solar_seconds"))
+    hm = module.IMRPhenomHM(modes=(mode,))
+    strain = np.asarray(hm(f=array(grid / m_seconds), hm_mapping_transitions=transition,
+                           return_unprojected_modes=True, **options, **args)[2][mode])
+    d_waveform = module.IMRPhenomD() if name == "torch" else module.IMRPhenomD.evaluate
+    hp, _ = d_waveform(f=array(mapped / m_seconds), **args)
+    carrier = np.abs(np.asarray(hp)) / math.sqrt(5.0 / (16.0 * math.pi))
+    assert np.all(np.isfinite(carrier)) and np.all(carrier > 0)
+    ratio = np.abs(strain) / carrier
+    expected = lean.physical(case, mode, transition, "beta")
+    np.testing.assert_allclose(ratio, expected, rtol=value_tolerance[0], atol=value_tolerance[1])
+    # The four forward-mode derivatives correspond to either side of f0 and f_RD.
+    secants = np.r_[np.diff(ratio[1:4]) / np.diff(grid[1:4]),
+                    np.diff(ratio[5:8]) / np.diff(grid[5:8])]
+    slopes = lean.physical(case, mode, transition, "betaSlopes")
+    np.testing.assert_allclose(secants, slopes, rtol=slope_tolerance[0], atol=slope_tolerance[1])
+
+
+def assert_symmetric_zero(backend, mode, transition, **options):
+    """Equal masses and spins cancel odd modes, including both joins."""
+    _, module, array = backend
+    case = (30.0, 30.0, 0.2, 0.2)
+    grid = np.asarray(lean.physical(case, mode, transition, "betaGrid"))[[0, 2, 4, 6, 8]]
+    hm = module.IMRPhenomHM(modes=(mode,))
+    strain = np.asarray(hm(
+        f=array(grid / ((case[0] + case[1]) * float(numeric("solar_seconds")))),
+        mass1=case[0], mass2=case[1], chi1=case[2], chi2=case[3], distance=100.,
+        inclination=0., phic=0., tc=0., f_ref=None, hm_mapping_transitions=transition,
+        return_unprojected_modes=True, **options)[2][mode])
+    assert np.all(np.isfinite(strain))
+    np.testing.assert_array_equal(strain, np.zeros_like(strain))
+
+
 @pytest.mark.parametrize("variant", ("phenomd_runtime", "london_2018"))
 def test_public_beta33_values_and_one_sided_slopes(backend, variant):
     """Remove only the public D carrier magnitude from the public (3,3) mode."""
-    name, module, array = backend
-    m1, m2, chi1, chi2, distance = 35.0, 20.0, 0.2, -0.1, 100.0
-    delta = (m1 - m2) / (m1 + m2)
-    model = module.IMRPhenomHM(modes=((3, 3),))
-    qnm_args = (array(m1), array(m2), array(chi1), array(chi2))
-    fr = float(module.IMRPhenomHM.mode_qnm_frequencies(3, 3, *qnm_args)[0])
-    f22 = float(module.IMRPhenomHM.mode_qnm_frequencies(2, 2, *qnm_args)[0])
-    f0 = float(fmap.outer_map_cutoffs(variant, fr, f22)[0])
-    h = 1e-7
-    x = np.array((f0 / 2, f0 - h, f0, f0 + h,
-                  (f0 + fr) / 2, fr - h, fr, fr + h, fr * 1.1))
-    mapped = np.array([float(fmap.eq5_frequency_map(
-        str(value), str(f0), str(fr), str(f22), 3)) for value in x])
-    m_seconds = (m1 + m2) * float(module.MSUN_SEC)
-    public_args = dict(mass1=m1, mass2=m2, chi1=chi1, chi2=chi2,
-                       distance=distance, inclination=0.0, phic=0.0,
-                       tc=0.0, f_ref=None)
-    mode = np.asarray(model(
-        f=array(x / m_seconds), hm_mapping_transitions=variant,
-        return_unprojected_modes=True, **public_args)[2][(3, 3)])
-    if name == "torch":
-        hp, _ = module.IMRPhenomD()(f=array(mapped / m_seconds), **public_args)
-    else:
-        hp, _ = module.IMRPhenomD.evaluate(
-            f=array(mapped / m_seconds), **public_args)
-    carrier = np.abs(np.asarray(hp)) / math.sqrt(5.0 / (16.0 * math.pi))
-    assert np.all(np.isfinite(carrier)) and np.all(carrier > 0)
-    observed = np.abs(mode) / carrier
-    expected = np.array([float(ref.beta33_leading(str(g), str(delta)))
-                         for g in mapped])
-    np.testing.assert_allclose(observed, expected, rtol=5e-11, atol=5e-13)
-    for join, lower, center, upper in ((f0, 1, 2, 3), (fr, 5, 6, 7)):
-        left, right = ref.beta33_eq5_one_sided_slopes(
-            str(join), str(f0), str(fr), str(f22), str(delta))
-        secants = ((observed[center] - observed[lower]) / h,
-                   (observed[upper] - observed[center]) / h)
-        np.testing.assert_allclose(secants, (float(left), float(right)),
-                                   rtol=2e-5, atol=2e-8)
+    assert_public_beta(backend, (35., 20., .2, -.1), (3, 3), variant,
+                       value_tolerance=(5e-11, 5e-13), slope_tolerance=(2e-5, 2e-8))
 
 
 @pytest.mark.parametrize("variant", ("phenomd_runtime", "london_2018"))
 @pytest.mark.parametrize("masses", ((35.0, 20.0), (30.0, 30.0)))
 def test_public_beta44_values_and_one_sided_slopes(backend, variant, masses):
     """Measure the public (4,4) factor after removing the public D carrier."""
-    name, module, array = backend
-    m1, m2 = masses
-    chi1, chi2, distance = 0.2, -0.1, 100.0
-    eta = m1 * m2 / (m1 + m2) ** 2
-    model = module.IMRPhenomHM(modes=((4, 4),))
-    qnm_args = (array(m1), array(m2), array(chi1), array(chi2))
-    fr = float(module.IMRPhenomHM.mode_qnm_frequencies(4, 4, *qnm_args)[0])
-    f22 = float(module.IMRPhenomHM.mode_qnm_frequencies(2, 2, *qnm_args)[0])
-    f0 = float(fmap.outer_map_cutoffs(variant, fr, f22)[0])
-    h = 1e-7
-    x = np.array((f0 / 2, f0 - h, f0, f0 + h,
-                  (f0 + fr) / 2, fr - h, fr, fr + h, fr * 1.1))
-    mapped = np.array([float(fmap.eq5_frequency_map(
-        str(value), str(f0), str(fr), str(f22), 4)) for value in x])
-    m_seconds = (m1 + m2) * float(module.MSUN_SEC)
-    public_args = dict(mass1=m1, mass2=m2, chi1=chi1, chi2=chi2,
-                       distance=distance, inclination=0.0, phic=0.0,
-                       tc=0.0, f_ref=None)
-    mode = np.asarray(model(
-        f=array(x / m_seconds), hm_mapping_transitions=variant,
-        return_unprojected_modes=True, **public_args)[2][(4, 4)])
-    if name == "torch":
-        hp, _ = module.IMRPhenomD()(f=array(mapped / m_seconds), **public_args)
-    else:
-        hp, _ = module.IMRPhenomD.evaluate(
-            f=array(mapped / m_seconds), **public_args)
-    carrier = np.abs(np.asarray(hp)) / math.sqrt(5.0 / (16.0 * math.pi))
-    assert np.all(np.isfinite(carrier)) and np.all(carrier > 0)
-    observed = np.abs(mode) / carrier
-    expected = np.array([float(ref.beta44_leading(str(g), str(eta)))
-                         for g in mapped])
-    np.testing.assert_allclose(observed, expected, rtol=5e-11, atol=5e-13)
-    for join, lower, center, upper in ((f0, 1, 2, 3), (fr, 5, 6, 7)):
-        left, right = ref.beta44_eq5_one_sided_slopes(
-            str(join), str(f0), str(fr), str(f22), str(eta))
-        secants = ((observed[center] - observed[lower]) / h,
-                   (observed[upper] - observed[center]) / h)
-        np.testing.assert_allclose(secants, (float(left), float(right)),
-                                   rtol=3e-5, atol=3e-8)
+    assert_public_beta(backend, (*masses, .2, -.1), (4, 4), variant,
+                       value_tolerance=(5e-11, 5e-13), slope_tolerance=(3e-5, 3e-8))
 
 
 @pytest.mark.parametrize("variant", ("phenomd_runtime", "london_2018"))
@@ -231,69 +209,13 @@ def test_public_beta44_values_and_one_sided_slopes(backend, variant, masses):
                                   (30.0, 30.0, 0.2, -0.1)))
 def test_public_beta21_values_and_one_sided_slopes(backend, variant, case):
     """Measure the printed 1.5PN factor through the unprojected public mode."""
-    name, module, array = backend
-    m1, m2, chi1, chi2 = case
-    model = module.IMRPhenomHM(modes=((2, 1),))
-    qnm_args = (array(m1), array(m2), array(chi1), array(chi2))
-    fr = float(module.IMRPhenomHM.mode_qnm_frequencies(2, 1, *qnm_args)[0])
-    f22 = float(module.IMRPhenomHM.mode_qnm_frequencies(2, 2, *qnm_args)[0])
-    f0 = float(fmap.outer_map_cutoffs(variant, fr, f22)[0])
-    h = 1e-7
-    x = np.array((f0 / 2, f0 - h, f0, f0 + h,
-                  (f0 + fr) / 2, fr - h, fr, fr + h, fr * 1.1))
-    mapped = np.array([float(fmap.eq5_frequency_map(
-        str(value), str(f0), str(fr), str(f22), 1)) for value in x])
-    m_seconds = (m1 + m2) * float(module.MSUN_SEC)
-    public_args = dict(mass1=m1, mass2=m2, chi1=chi1, chi2=chi2,
-                       distance=100.0, inclination=0.0, phic=0.0,
-                       tc=0.0, f_ref=None)
-    mode = np.asarray(model(
-        f=array(x / m_seconds), hm_mapping_transitions=variant,
-        hm_21_pn_variant="mishra_eq12b", return_unprojected_modes=True,
-        **public_args)[2][(2, 1)])
-    if name == "torch":
-        hp, _ = module.IMRPhenomD()(f=array(mapped / m_seconds), **public_args)
-    else:
-        hp, _ = module.IMRPhenomD.evaluate(
-            f=array(mapped / m_seconds), **public_args)
-    carrier = np.abs(np.asarray(hp)) / math.sqrt(5.0 / (16.0 * math.pi))
-    assert np.all(np.isfinite(carrier)) and np.all(carrier > 0)
-    observed = np.abs(mode) / carrier
-    expected = np.array([float(ref.beta21_1p5pn(
-        str(y), str(g), str(m1), str(m2), str(chi1), str(chi2)))
-        for y, g in zip(x, mapped)])
-    np.testing.assert_allclose(observed, expected, rtol=1e-10, atol=1e-12)
-    for join, lower, center, upper in ((f0, 1, 2, 3), (fr, 5, 6, 7)):
-        left, right = ref.beta21_eq5_one_sided_slopes(
-            str(join), str(f0), str(fr), str(f22),
-            str(m1), str(m2), str(chi1), str(chi2))
-        secants = ((observed[center] - observed[lower]) / h,
-                   (observed[upper] - observed[center]) / h)
-        np.testing.assert_allclose(secants, (float(left), float(right)),
-                                   rtol=5e-5, atol=5e-8)
+    assert_public_beta(backend, case, (2, 1), variant, hm_21_pn_variant="mishra_eq12b")
 
 
 @pytest.mark.parametrize("variant", ("phenomd_runtime", "london_2018"))
 def test_public_beta21_symmetric_zero(backend, variant):
     """The public odd mode takes the zero limit where literal Eq. (4) is 0/0."""
-    _, module, array = backend
-    m1, m2, chi1, chi2 = 30.0, 30.0, 0.2, 0.2
-    model = module.IMRPhenomHM(modes=((2, 1),))
-    qnm_args = (array(m1), array(m2), array(chi1), array(chi2))
-    fr = float(module.IMRPhenomHM.mode_qnm_frequencies(2, 1, *qnm_args)[0])
-    f22 = float(module.IMRPhenomHM.mode_qnm_frequencies(2, 2, *qnm_args)[0])
-    f0 = float(fmap.outer_map_cutoffs(variant, fr, f22)[0])
-    x = np.array((f0 / 2, f0, (f0 + fr) / 2, fr, fr * 1.1))
-    public_args = dict(mass1=m1, mass2=m2, chi1=chi1, chi2=chi2,
-                       distance=100.0, inclination=0.0, phic=0.0,
-                       tc=0.0, f_ref=None)
-    mode = np.asarray(model(
-        f=array(x / ((m1 + m2) * float(module.MSUN_SEC))),
-        hm_mapping_transitions=variant, hm_21_pn_variant="mishra_eq12b",
-        return_unprojected_modes=True,
-        **public_args)[2][(2, 1)])
-    assert np.all(np.isfinite(mode))
-    np.testing.assert_array_equal(mode, np.zeros_like(mode))
+    assert_symmetric_zero(backend, (2, 1), variant, hm_21_pn_variant="mishra_eq12b")
 
 
 def test_public_beta21_default_and_paper_variant_are_separate(backend):
@@ -318,7 +240,8 @@ def test_public_beta21_default_and_paper_variant_are_separate(backend):
         mode(hm_21_pn_variant="unknown")
 
 
-def test_beta32_source_reduction_and_scalar_domain():
+def test_beta32_source_reduction_and_scalar_domain(paper):
+    sp, mp, ref = paper
     binding = ref.COMPONENT_BINDINGS["hm.amp.beta32.1p5pn.eq4.v1"]
     assert callable(getattr(ref, binding["reference"]))
     assert all(callable(globals()[test]) for test in binding["tests"])
@@ -353,46 +276,7 @@ def test_beta32_source_reduction_and_scalar_domain():
                                   (30.0, 30.0, 0.2, -0.1)))
 def test_public_beta32_values_and_one_sided_slopes(backend, variant, case):
     """Measure printed 1.5PN (3,2) via its unprojected public D-carrier mode."""
-    name, module, array = backend
-    m1, m2, chi1, chi2 = case
-    eta = m1 * m2 / (m1 + m2) ** 2
-    chi_s = (chi1 + chi2) / 2
-    model = module.IMRPhenomHM(modes=((3, 2),))
-    qnm_args = (array(m1), array(m2), array(chi1), array(chi2))
-    fr = float(module.IMRPhenomHM.mode_qnm_frequencies(3, 2, *qnm_args)[0])
-    f22 = float(module.IMRPhenomHM.mode_qnm_frequencies(2, 2, *qnm_args)[0])
-    f0 = float(fmap.outer_map_cutoffs(variant, fr, f22)[0])
-    h = 1e-7
-    x = np.array((f0 / 2, f0 - h, f0, f0 + h,
-                  (f0 + fr) / 2, fr - h, fr, fr + h, fr * 1.1))
-    mapped = np.array([float(fmap.eq5_frequency_map(
-        str(value), str(f0), str(fr), str(f22), 2)) for value in x])
-    m_seconds = (m1 + m2) * float(module.MSUN_SEC)
-    public_args = dict(mass1=m1, mass2=m2, chi1=chi1, chi2=chi2,
-                       distance=100.0, inclination=0.0, phic=0.0,
-                       tc=0.0, f_ref=None)
-    mode = np.asarray(model(
-        f=array(x / m_seconds), hm_mapping_transitions=variant,
-        hm_32_pn_variant="mishra_eq12d", return_unprojected_modes=True,
-        **public_args)[2][(3, 2)])
-    if name == "torch":
-        hp, _ = module.IMRPhenomD()(f=array(mapped / m_seconds), **public_args)
-    else:
-        hp, _ = module.IMRPhenomD.evaluate(
-            f=array(mapped / m_seconds), **public_args)
-    carrier = np.abs(np.asarray(hp)) / math.sqrt(5.0 / (16.0 * math.pi))
-    assert np.all(np.isfinite(carrier)) and np.all(carrier > 0)
-    observed = np.abs(mode) / carrier
-    expected = np.array([float(ref.beta32_1p5pn(str(g), str(eta), str(chi_s)))
-                         for g in mapped])
-    np.testing.assert_allclose(observed, expected, rtol=1e-10, atol=1e-12)
-    for join, lower, center, upper in ((f0, 1, 2, 3), (fr, 5, 6, 7)):
-        left, right = ref.beta32_eq5_one_sided_slopes(
-            str(join), str(f0), str(fr), str(f22), str(eta), str(chi_s))
-        secants = ((observed[center] - observed[lower]) / h,
-                   (observed[upper] - observed[center]) / h)
-        np.testing.assert_allclose(secants, (float(left), float(right)),
-                                   rtol=5e-5, atol=5e-8)
+    assert_public_beta(backend, case, (3, 2), variant, hm_32_pn_variant="mishra_eq12d")
 
 
 def test_public_beta32_default_and_paper_variant_are_separate(backend):

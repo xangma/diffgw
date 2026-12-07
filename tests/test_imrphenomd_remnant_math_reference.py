@@ -14,6 +14,9 @@ pytest.importorskip("scipy")
 from diffgw_reference import imrphenomd_remnant as ref
 
 
+from scripts import lean_phenomd_component_vectors as lean
+
+
 CASES = (
     (30.0, 30.0, 0.0, 0.0),
     (45.0, 15.0, 0.45, -0.25),
@@ -196,28 +199,24 @@ def test_historical_b2_difference_has_a_bounded_symbolic_effect():
 @pytest.mark.parametrize("case", CASES)
 def test_remnant_against_published_and_inherited_equations(backend, case):
     _, model, _, array = backend
-    _, paper_spin, paper_energy, _ = bound_expressions(inherited=False)
-    _, inherited_spin, inherited_energy, inherited_mass = bound_expressions()
-    subs = substitutions(case)
+    paper_spin, paper_energy = lean.datum(case, "published")
     actual = model.remnant_properties(*(array(value) for value in case))
-    expected_spin = float(ref.evaluate(inherited_spin, subs))
-    expected_energy = float(ref.evaluate(inherited_energy, subs))
-    expected_mass = float(ref.evaluate(inherited_mass, subs))
+    expected_spin, expected_energy = lean.datum(case, "rawRem")
+    expected_mass = lean.datum(case, "rem")[0]
     np.testing.assert_allclose(float(actual[0]), expected_mass, rtol=2e-14)
     np.testing.assert_allclose(float(actual[1]), expected_spin, rtol=2e-14)
     np.testing.assert_allclose(1 - float(actual[0]) / sum(case[:2]), expected_energy,
                                rtol=2e-13, atol=2e-15)
     # Paper precision and inherited extra digits are related but not identical.
-    assert abs(float(actual[1]) - float(ref.evaluate(paper_spin, subs))) < 5e-4
-    assert abs(expected_energy - float(ref.evaluate(paper_energy, subs))) < 5e-5
+    assert abs(float(actual[1]) - paper_spin) < 5e-4
+    assert abs(expected_energy - paper_energy) < 5e-5
 
 
 @pytest.mark.parametrize("spin", (-0.7312, -0.1234, 0.1234, 0.7312))
 def test_qnm_interpolation_and_mass_units(backend, spin):
-    from diffgw_core.qnm_data import KNOT_SPINS, ROUNDED_CYCLIC_ORDINATES
 
     _, _, qnm, array = backend
-    expected = ref.natural_cubic_qnm(KNOT_SPINS, ROUNDED_CYCLIC_ORDINATES, spin)
+    expected = lean.qnm_at(spin)[:2]
     actual = qnm(array(spin))
     np.testing.assert_allclose([float(v) for v in actual], expected,
                                rtol=3e-12, atol=2e-12)
@@ -236,13 +235,9 @@ def test_qnm_reference_rejects_unvalidated_extrapolation():
                                    0.994, 0.9941, 0.998, 0.999))
 def test_qnm_endpoint_policy(backend, spin):
     """Qualify the declared numerical continuation on each side of ±.994."""
-    from diffgw_core.qnm_data import KNOT_SPINS, ROUNDED_CYCLIC_ORDINATES
 
     name, _, qnm, array = backend
-    if abs(spin) > 0.994:
-        expected = generated_cyclic_qnm(name, array, spin)
-    else:
-        expected = ref.natural_cubic_qnm(KNOT_SPINS, ROUNDED_CYCLIC_ORDINATES, spin)
+    expected = lean.qnm_at(spin)[:2]
     np.testing.assert_allclose([float(value) for value in qnm(array(spin))], expected,
                                rtol=3e-12, atol=2e-12)
 
@@ -254,19 +249,11 @@ def test_qnm_endpoint_policy(backend, spin):
 def test_remnant_high_spin_and_clamp_policy(backend, case, clamped):
     """Check the full remnant call across fallback and at the hard spin cap."""
     name, model, _, array = backend
-    total, a_expr, _, mf_expr = bound_expressions()
-    subs = substitutions(case)
-    raw_spin = float(ref.evaluate(a_expr, subs))
-    final_spin = float(np.clip(raw_spin, -0.999, 0.999))
-    assert (raw_spin > 0.999) == clamped
-    assert final_spin > 0.994
-    final_mass = float(ref.evaluate(mf_expr, subs))
-    ordinates = generated_cyclic_qnm(name, array, final_spin)
-    actual = model.remnant_properties(*(array(value) for value in case))
-    expected = [final_mass, final_spin, *(float(total.subs(subs)) * np.asarray(
-        ordinates) / final_mass)]
-    np.testing.assert_allclose([float(value) for value in actual], expected,
-                               rtol=3e-11, atol=2e-12)
+    expected = lean.datum(case, "rem")
+    raw_spin = lean.datum(case, "rawRem")[0]
+    assert abs(raw_spin) > .994 and (abs(raw_spin) > .999) == clamped
+    actual = model.remnant_properties(*(array(v) for v in case))
+    np.testing.assert_allclose([float(value) for value in actual], expected, rtol=3e-11, atol=2e-12)
     if clamped:
         if name == "torch":
             chi1 = array(case[2]).detach().requires_grad_()
@@ -296,18 +283,10 @@ def test_qnm_schwarzschild_against_author_published_datum(backend):
 
 @pytest.mark.parametrize("case", CASES)
 def test_remnant_qnm_composition(backend, case):
-    from diffgw_core.qnm_data import KNOT_SPINS, ROUNDED_CYCLIC_ORDINATES
 
     _, model, _, array = backend
-    total, a_expr, _, mf_expr = bound_expressions()
-    subs = substitutions(case)
-    spin = float(ref.evaluate(a_expr, subs))
-    mf = float(ref.evaluate(mf_expr, subs))
-    ordinates = ref.natural_cubic_qnm(KNOT_SPINS, ROUNDED_CYCLIC_ORDINATES, spin)
     actual = model.remnant_properties(*(array(v) for v in case))
-    for actual_value, ordinate in zip(actual[2:], ordinates):
-        expected = float(ref.evaluate(ref.qnm_total_mass_expr(total, mf, ordinate), subs))
-        np.testing.assert_allclose(float(actual_value), expected, rtol=3e-11, atol=2e-12)
+    np.testing.assert_allclose([float(v) for v in actual[2:]], lean.datum(case, "rem")[2:], rtol=3e-11, atol=2e-12)
 
 
 def test_qnm_data_against_strict_eigenproblem_holdouts(backend):
@@ -386,6 +365,8 @@ def test_jax_high_spin_qnm_jit_and_gradient(reference_device, spin):
             np.testing.assert_allclose(np.asarray(compiled(input_spin)),
                                        np.asarray(channels(input_spin)), rtol=2e-12)
             slope = np.asarray(jax.jit(jax.jacfwd(channels))(input_spin))
+            np.testing.assert_allclose(np.asarray(compiled(input_spin)), lean.qnm_at(spin)[:2], rtol=3e-12)
+            np.testing.assert_allclose(slope, lean.qnm_at(spin)[2:], rtol=2e-10)
             step = 1e-6
             stencil = (-np.asarray(compiled(input_spin + 2 * step))
                        + 8 * np.asarray(compiled(input_spin + step))
@@ -398,22 +379,10 @@ def test_jax_high_spin_qnm_jit_and_gradient(reference_device, spin):
 
 
 def test_remnant_spin_and_qnm_spin_derivative(backend):
-    from diffgw_core.qnm_data import KNOT_SPINS, ROUNDED_CYCLIC_ORDINATES
-    from scipy.interpolate import CubicSpline
 
     name, model, _, array = backend
     case = CASES[1]
-    total, a_expr, _, mf_expr = bound_expressions()
-    subs = substitutions(case)
-    spin = float(ref.evaluate(a_expr, subs))
-    mf = float(ref.evaluate(mf_expr, subs))
-    da = float(ref.evaluate(sp.diff(a_expr, ref.CHI1), subs))
-    dmf = float(ref.evaluate(sp.diff(mf_expr, ref.CHI1), subs))
-    spline = CubicSpline(KNOT_SPINS, ROUNDED_CYCLIC_ORDINATES,
-                         axis=0, bc_type="natural")
-    q, dq = spline(spin), spline(spin, 1)
-    expected = np.array([dmf, da, *(
-        float(ref.evaluate(total, subs)) * (dq * da / mf - q * dmf / mf**2))])
+    expected = lean.datum(case, "remSlope")
     if name == "torch":
         chi1 = array(case[2]).detach().requires_grad_()
         output = model.remnant_properties(array(case[0]), array(case[1]),

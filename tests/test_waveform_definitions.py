@@ -109,6 +109,22 @@ def test_public_catalog_is_versioned_immutable_and_json_safe():
         assert json.loads(json.dumps(description)) == description
 
 
+def test_catalog_names_the_proof_and_components_for_each_waveform():
+    from diffgw.waveforms import list_waveforms
+
+    root = Path(__file__).resolve().parents[1]
+    for model in list_waveforms():
+        proofs = [c for c in model.claims if c.category == "formal_proof"]
+        assert proofs, model.id
+        assert len({p.theorem for p in proofs}) == len(proofs)
+        for proof in proofs:
+            assert proof.theorem and proof.backends == ("scalar_reference",)
+            assert proof.precision == "exact" and proof.status == "proved"
+            assert set(proof.component_ids) <= {c.id for c in model.components}
+            assert (root / proof.evidence_path).is_file()
+            assert proof.specification_path.endswith(".lean") and (root / proof.specification_path).is_file()
+
+
 def test_catalog_validation_rejects_broken_identity_version_and_provenance():
     from diffgw_core.waveform_definitions.schema import SourceRef, validate_catalog
     from diffgw.waveforms import get_waveform
@@ -146,7 +162,7 @@ def test_catalog_can_reuse_unchanged_components_across_compositions():
     model = get_waveform("TaylorF2")
     component = model.components[0]
     extension = replace(model, id="TaylorF2Extended",
-                        spec_page="math/taylorf2-extended.md", components=(component,))
+                        spec_page="math/taylorf2-extended.md", components=(component,), claims=())
     validate_catalog((model, extension))
     with pytest.raises(ValueError, match="conflicting component ID"):
         validate_catalog((model, replace(extension, components=(
@@ -182,6 +198,34 @@ def test_lookup_accepts_canonical_case_and_rejects_unknown_model():
         assert get_waveform(model_id.lower()).id == model_id
     with pytest.raises(KeyError):
         get_waveform("not-a-waveform")
+
+
+def test_reference_only_options_in_verification_claims():
+    from diffgw.waveforms import get_waveform
+    from diffgw_core.waveform_definitions.schema import VerificationClaim, validate_catalog
+
+    model = get_waveform("IMRPhenomXAS")
+    component = next(c for c in model.components if c.id == "phenomxas.amp.intermediate.quartic.v1")
+    claim = VerificationClaim(
+        (component.id,), component.scope, "paper", ("scalar_reference",),
+        (("intermediate_amplitude", "paper_quartic"),), "positive frequency", "float64",
+        "cpu", "implementation_verification", "sampled_pass", model.spec_page,
+    )
+    validate_catalog((replace(model, claims=(claim,)),))
+    native = replace(claim, backends=("torch", "jax"))
+    for status in ("sampled_pass", "verified"):
+        with pytest.raises(ValueError, match="reference-only claim option"):
+            validate_catalog((replace(model, claims=(replace(native, status=status),)),))
+    validate_catalog((replace(model, claims=(replace(native, status="failed"),)),))
+
+
+@pytest.mark.parametrize("model_id", ("TaylorF2Tidal", "TaylorF2SpinQuadrupole"))
+def test_taylorf2_extensions_expose_tidal_order(model_id):
+    from diffgw.waveforms import get_waveform
+
+    option = next(o for o in get_waveform(model_id).options if o.name == "tidal_order")
+    assert option.default == "12"
+    assert {"-1", "0", "10", "12", "13"} <= set(option.choices)
 
 
 def test_reference_only_xas_choices_are_not_advertised_as_native():
@@ -274,6 +318,9 @@ def test_hm_published_reference_scope_keeps_native_defaults_explicit():
         assert option.default == "binary_compatible"
         assert source in option.choices
     for claim in model.claims:
+        if claim.category == "formal_proof":
+            assert claim.backends == ("scalar_reference",) and claim.theorem
+            continue
         assert dict(claim.options)["calibration"] == "published"
         assert claim.category == "implementation_verification"
         for mode, source in (("21", "mishra_eq12b"), ("32", "mishra_eq12d"), ("43", "mishra_eq12g")):

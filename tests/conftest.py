@@ -1,7 +1,6 @@
 import os
 import importlib
 from importlib.metadata import version
-from pathlib import Path
 
 import pytest
 
@@ -13,6 +12,8 @@ def pytest_addoption(parser):
     group = parser.getgroup("mathematical reference")
     group.addoption("--require-math-reference", action="store_true",
                     help="Require all math reference tests, both backends, and no skips/xfails.")
+    group.addoption("--with-lean", action="store_true",
+                    help="Run the optional proof checks with the locally installed pinned Lean toolchain.")
     group.addoption("--reference-device", choices=("cpu", "cuda", "mps"), default="cpu",
                     help="Device explicitly qualified by the reference suite (default: cpu).")
 
@@ -22,9 +23,40 @@ def reference_device(request):
     return request.config.getoption("--reference-device")
 
 
+@pytest.fixture(scope="session")
+def lean_toolchain(pytestconfig):
+    if not pytestconfig.getoption("--with-lean"):
+        pytest.skip("opt in to formal verification with --with-lean")
+    from scripts.check_waveform_authority import installed_lean_toolchain
+    try:
+        return installed_lean_toolchain()
+    except RuntimeError as error:
+        pytest.fail(str(error), pytrace=False)
+
+
 def pytest_configure(config):
     if config.getoption("--require-math-reference"):
         config.pluginmanager.register(MathReferenceGate(config), "math-reference-gate")
+
+
+def math_reference_files(root, *, with_lean=False):
+    """Expand the same required inventory for CPU CI and the pytest gate."""
+    manifest = root / "tests" / "math_reference_files.txt"
+    files = set()
+    numerical, _, formal = manifest.read_text().partition("[lean]")
+    patterns = numerical.split()
+    if not patterns:
+        raise pytest.UsageError(f"Empty math reference inventory: {manifest}")
+    if with_lean:
+        if not formal.strip():
+            raise pytest.UsageError(f"Empty Lean test inventory: {manifest}")
+        patterns.extend(formal.split())
+    for pattern in patterns:
+        matches = list(root.glob(pattern))
+        if not matches:
+            raise pytest.UsageError(f"Required math reference pattern matched no files: {pattern}")
+        files.update(path.relative_to(root).as_posix() for path in matches)
+    return sorted(files)
 
 
 class MathReferenceGate:
@@ -37,14 +69,7 @@ class MathReferenceGate:
 
     def __init__(self, config):
         self.config = config
-        tests_path = Path(config.rootpath) / "tests"
-        required_paths = (
-            *tests_path.glob("test_*math_reference*.py"),
-            *tests_path.glob("test_nsbh_*reference.py"),
-            *tests_path.glob("test_emri_*reference.py"),
-            *tests_path.glob("test_xp_msa_remnant_boundary_policy.py"),
-        )
-        self.files = {path.relative_to(config.rootpath).as_posix() for path in required_paths}
+        self.files = set(math_reference_files(config.rootpath, with_lean=config.getoption("--with-lean")))
         self.selected = set()
         self.passed = set()
         self.disallowed = set()
@@ -76,10 +101,9 @@ class MathReferenceGate:
         self.selected = {item.nodeid for item in session.items if self.is_reference(item.nodeid)}
         collected_files = {nodeid.split("::", 1)[0] for nodeid in self.selected}
         missing = self.files - collected_files
-        if not self.files or missing:
+        if missing:
             raise pytest.UsageError(
-                "Required math reference modules were not collected: "
-                + (", ".join(sorted(missing)) if missing else "no reference modules found")
+                "Required math reference modules were not collected: " + ", ".join(sorted(missing))
             )
 
     def pytest_runtest_logreport(self, report):

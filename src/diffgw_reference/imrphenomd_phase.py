@@ -175,24 +175,30 @@ def merger_ringdown_shape(u=U, f_rd=F_RD, f_damp=F_DAMP,
             +a4*sp.atan((u-a5*f_rd)/f_damp))
 
 
+def _join_phase_pieces(ins, g_int, g_mr, eta, f_rd):
+    """Match the two affine forms for arbitrary differentiable branch shapes."""
+    def match(left, shape, join):
+        slope = eta * sp.diff(left, U).subs(U, join) - sp.diff(shape, U).subs(U, join)
+        offset = eta * left.subs(U, join) - slope * join - shape.subs(U, join)
+        return (offset + slope * U + shape) / eta, offset, slope
+
+    f1, f2 = sp.Rational(18, 1000), f_rd / 2
+    middle, b0, b1 = match(ins, g_int, f1)
+    mr, a0, a1 = match(middle, g_mr, f2)
+    return {"inspiral": ins, "intermediate": middle, "merger_ringdown": mr,
+            "f1": f1, "f2": f2, "beta0": b0, "beta1": b1, "alpha0": a0, "alpha1": a1}
+
+
 def phase_pieces(*, eta, delta, chi_s, chi_a, f_rd, f_damp,
                  sigma1, sigma2, sigma3, sigma4, beta2, beta3,
                  alpha2, alpha3, alpha4, alpha5):
-    """Eq. (37): solve both affine joins from value and slope continuity."""
+    """Khan et al. Eq. (35) in the PDF, Eq. (37) in HTML."""
     ins = inspiral_expr(eta=eta,delta=delta,chi_s=chi_s,chi_a=chi_a,
                         sigma1=sigma1,sigma2=sigma2,sigma3=sigma3,sigma4=sigma4)
-    f1, f2 = sp.Rational(18,1000), f_rd/2
     g_int = intermediate_shape(beta2=beta2,beta3=beta3)
-    b1 = eta*sp.diff(ins,U).subs(U,f1)-sp.diff(g_int,U).subs(U,f1)
-    b0 = eta*ins.subs(U,f1)-b1*f1-g_int.subs(U,f1)
-    middle = (b0+b1*U+g_int)/eta
     g_mr = merger_ringdown_shape(f_rd=f_rd,f_damp=f_damp,alpha2=alpha2,
                                  alpha3=alpha3,alpha4=alpha4,alpha5=alpha5)
-    a1 = eta*sp.diff(middle,U).subs(U,f2)-sp.diff(g_mr,U).subs(U,f2)
-    a0 = eta*middle.subs(U,f2)-a1*f2-g_mr.subs(U,f2)
-    mr = (a0+a1*U+g_mr)/eta
-    return {"inspiral":ins,"intermediate":middle,"merger_ringdown":mr,
-            "f1":f1,"f2":f2,"beta0":b0,"beta1":b1,"alpha0":a0,"alpha1":a1}
+    return _join_phase_pieces(ins, g_int, g_mr, eta, f_rd)
 
 
 def peak_gauge_slope(*, eta, alpha1_raw, alpha2, alpha3, alpha4, alpha5,

@@ -113,10 +113,12 @@ We use `pytest` for automated unit, integration, and parity testing.
   pytest tests/parity/test_phenomd_parity.py -v
   ```
 
-- **Run full test suite**:
+- **Run the Python test suite**
   ```bash
   pytest
   ```
+
+The optional `--with-lean` flag also runs the tests that invoke Lean. For the same numerical and formal checks used by CI, follow the [CPU qualification instructions](docs/math/index.md#reproduce-the-cpu-qualification).
 
 ### Code Formatting and Linting
 

@@ -5,14 +5,11 @@ Literature and calibration provenance is recorded in docs/provenance_ledger.md.
 """
 
 from typing import Any, Dict, Optional, Sequence, Tuple, Union
-import math
 import jax
 import jax.numpy as jnp
 
-from diffgw_core.constants import (
-    MSUN_SEC,
-    PI,
-)
+from diffgw_core.waveform_grid import inverse_fft_grid
+from diffgw_core.waveform_params import normalize_waveform_params
 from jaxwave.conversions import (
     as_array,
     component_masses_to_chirp_mass,
@@ -564,23 +561,12 @@ def get_td_waveform(
             return_times=return_times, **kwargs,
         )
 
-    m1_t = as_array(mass1, dtype=jnp.float64)
-    m2_t = as_array(mass2, dtype=jnp.float64)
-
+    min_chirp_mass = None
     if duration is None:
-        m_chirp = component_masses_to_chirp_mass(m1_t, m2_t)
-        m_chirp_min = float(jnp.min(m_chirp))
-        m_chirp_sec = m_chirp_min * MSUN_SEC
-        tau0 = (5.0 / 256.0) * (m_chirp_sec ** (-5.0 / 3.0)) * ((PI * f_lower) ** (-8.0 / 3.0))
-        est_duration = max(2.0, 1.2 * tau0 + 2.0 * t_pad + 1.0)
-        n_samples_raw = int(math.ceil(est_duration / delta_t))
-        n_samples = 1 << (n_samples_raw - 1).bit_length()
-        dur = n_samples * delta_t
-    else:
-        dur = float(duration)
-        n_samples = int(math.ceil(dur / delta_t))
-
-    df = 1.0 / dur
+        m1 = as_array(mass1, dtype=jnp.float64)
+        m2 = as_array(mass2, dtype=jnp.float64)
+        min_chirp_mass = float(jnp.min(component_masses_to_chirp_mass(m1, m2)))
+    n_samples, dur, df = inverse_fft_grid(duration, delta_t, f_lower, t_pad, min_chirp_mass)
     f_nyquist = 1.0 / (2.0 * delta_t)
     f_max = f_final if f_final is not None else f_nyquist
 
@@ -610,15 +596,9 @@ def get_td_waveform(
         **kwargs,
     )
 
-    is_batched = m1_t.ndim >= 1
-    if is_batched:
-        batch_shape = m1_t.shape
-        full_shape = batch_shape + (len(freqs),)
-        hp_fd = jnp.zeros(full_shape, dtype=jnp.complex128).at[..., valid_mask].set(hp_fd_active)
-        hc_fd = jnp.zeros(full_shape, dtype=jnp.complex128).at[..., valid_mask].set(hc_fd_active)
-    else:
-        hp_fd = jnp.zeros(len(freqs), dtype=jnp.complex128).at[valid_mask].set(hp_fd_active)
-        hc_fd = jnp.zeros(len(freqs), dtype=jnp.complex128).at[valid_mask].set(hc_fd_active)
+    full_shape = hp_fd_active.shape[:-1] + freqs.shape
+    hp_fd = jnp.zeros(full_shape, dtype=jnp.complex128).at[..., valid_mask].set(hp_fd_active)
+    hc_fd = jnp.zeros(full_shape, dtype=jnp.complex128).at[..., valid_mask].set(hc_fd_active)
 
     df_taper = max(2.0, 0.1 * f_lower)
     f_start = f_lower
@@ -629,9 +609,6 @@ def get_td_waveform(
     w_taper = jnp.where(freqs <= f_start, 0.0, w_smooth)
     w_taper = jnp.where(freqs >= f_end, 1.0, w_taper)
 
-    if is_batched:
-        w_taper = jnp.expand_dims(w_taper, 0)
-
     hp_fd = hp_fd * w_taper
     hc_fd = hc_fd * w_taper
 
@@ -640,11 +617,12 @@ def get_td_waveform(
     hc_td = scale_factor * jnp.fft.irfft(hc_fd, n=n_samples, axis=-1)
 
     if center_coalescence:
-        tc_val = float(tc) if isinstance(tc, (int, float)) else float(jnp.asarray(tc).reshape(-1)[0])
-        target_t = (dur - t_pad) + tc_val
-        shift_samples = int(round(target_t / delta_t)) % n_samples
-        hp_td = jnp.roll(hp_td, shift=shift_samples, axis=-1)
-        hc_td = jnp.roll(hc_td, shift=shift_samples, axis=-1)
+        offsets = jnp.asarray(tc, dtype=jnp.float64)
+        shifts = jnp.rint(((dur - t_pad) + offsets) / delta_t).astype(int)
+        indices = (jnp.arange(n_samples) - shifts[..., None]) % n_samples
+        hp_td, hc_td, indices = jnp.broadcast_arrays(hp_td, hc_td, indices)
+        hp_td = jnp.take_along_axis(hp_td, indices, axis=-1)
+        hc_td = jnp.take_along_axis(hc_td, indices, axis=-1)
 
     times = jnp.arange(n_samples, dtype=jnp.float64) * delta_t
     if center_coalescence:
@@ -653,6 +631,14 @@ def get_td_waveform(
     if return_times:
         return hp_td, hc_td, times
     return hp_td, hc_td
+
+
+# These parameters can vary as arrays in the ordered JIT adapter. A per-call
+# override of a grid or model option uses the complete public dispatcher.
+_DYNAMIC_FD_PARAMS = frozenset({
+    "mass1", "mass2", "chi1", "chi2", "spin1z", "spin2z", "distance", "inclination",
+    "phic", "tc", "lambda1", "lambda2", "quad_monopole1", "quad_monopole2", "f_ref",
+})
 
 
 class WaveformGenerator:
@@ -673,16 +659,28 @@ class WaveformGenerator:
         use_jit: bool = False,
         **default_kwargs,
     ):
+        defaults = normalize_waveform_params(default_kwargs)
         self.approximant = approximant
-        self.f_lower = f_lower
-        self.f_final = f_final
-        self.delta_f = delta_f
-        self.sample_frequencies = sample_frequencies
+        self.f_lower = defaults.pop("f_lower", f_lower)
+        self.f_final = defaults.pop("f_final", f_final)
+        self.delta_f = defaults.pop("delta_f", delta_f)
+        self.sample_frequencies = defaults.pop("sample_frequencies", sample_frequencies)
         self.modes = modes
         self.use_jit = use_jit
-        self.default_kwargs = default_kwargs
+        self.default_kwargs = defaults
         self._compiled_fd_fn = None
         self._compiled_param_order = None
+
+    def _fd_defaults(self):
+        return {
+            "approximant": self.approximant,
+            "f_lower": self.f_lower,
+            "f_final": self.f_final,
+            "delta_f": self.delta_f,
+            "sample_frequencies": self.sample_frequencies,
+            "modes": self.modes,
+            **self.default_kwargs,
+        }
 
     def get_compiled_fd_waveform(
         self,
@@ -697,27 +695,12 @@ class WaveformGenerator:
         if self._compiled_fd_fn is not None and self._compiled_param_order == parameter_order:
             return self._compiled_fd_fn
 
-        approx = self.approximant
-        f_low = self.f_lower
-        f_fin = self.f_final
-        df = self.delta_f
-        s_freqs = self.sample_frequencies
-        m_modes = self.modes
-        d_kwargs = dict(self.default_kwargs)
+        defaults = self._fd_defaults()
 
         def _raw_eval(*param_values):
-            kw = dict(d_kwargs)
-            for k, val in zip(parameter_order, param_values):
-                kw[k] = val
-            return get_fd_waveform(
-                approximant=approx,
-                f_lower=f_low,
-                f_final=f_fin,
-                delta_f=df,
-                sample_frequencies=s_freqs,
-                modes=m_modes,
-                **kw,
-            )
+            params = dict(defaults)
+            params.update(zip(parameter_order, param_values))
+            return get_fd_waveform(**params)
 
         jitted_eval = jax.jit(_raw_eval)
         self._compiled_fd_fn = jitted_eval
@@ -729,56 +712,17 @@ class WaveformGenerator:
         parameters: Optional[Dict[str, Any]] = None,
         **kwargs,
     ) -> Tuple[jnp.ndarray, jnp.ndarray]:
-        """Generate frequency-domain polarizations for given parameters."""
-        params = dict(self.default_kwargs)
-        if parameters is not None:
-            params.update(parameters)
-        params.update(kwargs)
+        """Generate polarizations using this generator's settings and caller overrides.
 
-        name_map = {
-            "mass_1": "mass1",
-            "mass_2": "mass2",
-            "chi_1": "chi1",
-            "chi_2": "chi2",
-            "spin_1z": "spin1z",
-            "spin_2z": "spin2z",
-            "spin_1x": "spin1x",
-            "spin_1y": "spin1y",
-            "spin_2x": "spin2x",
-            "spin_2y": "spin2y",
-            "luminosity_distance": "distance",
-            "theta_jn": "inclination",
-            "phase": "phic",
-            "geocent_time": "tc",
-            "lambda_1": "lambda1",
-            "lambda_2": "lambda2",
-        }
-        normalized_params = {}
-        for k, v in params.items():
-            norm_k = name_map.get(k, k)
-            normalized_params[norm_k] = v
-
-        if self.use_jit:
-            # Check if parameters match standard order for cached JIT execution
-            std_order = ("mass1", "mass2", "chi1", "chi2", "spin1z", "spin2z", "distance", "inclination", "phic", "tc", "lambda1", "lambda2", "quad_monopole1", "quad_monopole2")
-            if all(k in normalized_params for k in ("mass1", "mass2")):
-                order = tuple(k for k in std_order if k in normalized_params)
-                compiled_fn = self.get_compiled_fd_waveform(parameter_order=order)
-                args = tuple(jnp.asarray(normalized_params[k], dtype=jnp.float64) for k in order)
-                return compiled_fn(*args)
-
-        call_kwargs = {
-            "approximant": normalized_params.pop("approximant", self.approximant),
-            "f_lower": normalized_params.pop("f_lower", self.f_lower),
-            "f_final": normalized_params.pop("f_final", self.f_final),
-            "delta_f": normalized_params.pop("delta_f", self.delta_f),
-            "sample_frequencies": normalized_params.pop("sample_frequencies", self.sample_frequencies),
-            "modes": normalized_params.pop("modes", self.modes),
-        }
-        call_kwargs.update(normalized_params)
-
-        return get_fd_waveform(**call_kwargs)
-
+        With ``use_jit=True``, varying source parameters reuse the ordered JIT
+        adapter. Per-call grid and model-option overrides use eager dispatch.
+        """
+        overrides = normalize_waveform_params(parameters or {}, kwargs)
+        if self.use_jit and overrides.keys() <= _DYNAMIC_FD_PARAMS:
+            order = tuple(sorted(overrides))
+            compiled = self.get_compiled_fd_waveform(order)
+            return compiled(*(overrides[name] for name in order))
+        return get_fd_waveform(**(self._fd_defaults() | overrides))
 
     def generate_td_waveform(
         self,
@@ -786,39 +730,12 @@ class WaveformGenerator:
         **kwargs,
     ) -> Tuple[jnp.ndarray, jnp.ndarray]:
         """Generate time-domain polarizations for given parameters."""
-        params = dict(self.default_kwargs)
-        if parameters is not None:
-            params.update(parameters)
-        params.update(kwargs)
-
-        name_map = {
-            "mass_1": "mass1",
-            "mass_2": "mass2",
-            "spin_1z": "spin1z",
-            "spin_2z": "spin2z",
-            "spin_1x": "spin1x",
-            "spin_1y": "spin1y",
-            "spin_2x": "spin2x",
-            "spin_2y": "spin2y",
-            "luminosity_distance": "distance",
-            "theta_jn": "inclination",
-            "phase": "phic",
-            "geocent_time": "tc",
-            "lambda_1": "lambda1",
-            "lambda_2": "lambda2",
-        }
-        normalized_params = {}
-        for k, v in params.items():
-            norm_k = name_map.get(k, k)
-            normalized_params[norm_k] = v
-
         call_kwargs = {
-            "approximant": normalized_params.pop("approximant", self.approximant),
-            "f_lower": normalized_params.pop("f_lower", self.f_lower if self.f_lower is not None else 20.0),
-            "f_final": normalized_params.pop("f_final", self.f_final),
+            "approximant": self.approximant,
+            "f_lower": self.f_lower if self.f_lower is not None else 20.0,
+            "f_final": self.f_final,
         }
-        call_kwargs.update(normalized_params)
-
+        call_kwargs.update(normalize_waveform_params(self.default_kwargs, parameters, kwargs))
         return get_td_waveform(**call_kwargs)
 
     def __call__(self, *args, **kwargs):

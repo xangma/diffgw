@@ -5,8 +5,6 @@ Literature citations:
 - McKechan, Robinson, Sathyaprakash (2010), Class. Quantum Grav. 27, 084020 (arXiv:1003.2939)
 """
 
-import math
-import pytest
 import torch
 
 from torchwave.waveforms import get_td_waveform, get_fd_waveform
@@ -35,48 +33,23 @@ def test_td_waveform_generation():
 
 
 def test_td_waveform_parseval_energy_conservation():
-    """Verify exact Parseval theorem energy conservation between TD and FD:
-    integral |h(t)|^2 dt == 2 * integral_{f>0} |h~(f)|^2 df
-    """
-    delta_t = 1.0 / 4096.0
-    f_lower = 25.0
-    m1, m2 = 35.0, 30.0
-
-    hp_td, hc_td = get_td_waveform(
-        approximant="IMRPhenomD",
-        mass1=m1,
-        mass2=m2,
-        delta_t=delta_t,
-        f_lower=f_lower,
-        distance=100.0,
+    """Compare continuous energy with the actual input spectrum on known bins."""
+    delta_t, duration = 1 / 1024, 0.25
+    params = dict(approximant="IMRPhenomD", mass1=35.0, mass2=30.0, distance=100.0)
+    polarizations = get_td_waveform(
+        **params, delta_t=delta_t, duration=duration, f_lower=20.0, f_final=200.0,
+        center_coalescence=False,
     )
-
-    # Compute energy in time domain: sum |h(t)|^2 * delta_t
-    energy_td_plus = torch.sum(hp_td.double() ** 2.0) * delta_t
-    energy_td_cross = torch.sum(hc_td.double() ** 2.0) * delta_t
-
-    # Compute energy in frequency domain via rfft of hp_td
-    # Discrete rfft gives continuous FD strain H(f) = rfft(h(t)) * delta_t
-    h_fd_plus = torch.fft.rfft(hp_td) * delta_t
-    h_fd_cross = torch.fft.rfft(hc_td) * delta_t
-    n_samples = hp_td.shape[-1]
-    delta_f = 1.0 / (n_samples * delta_t)
-
-    # Frequency domain energy: 2 * sum_{k=1}^{N/2-1} |H(f)|^2 * df + |H(0)|^2*df + |H(Nyq)|^2*df
-    energy_fd_plus = (
-        2.0 * torch.sum(torch.abs(h_fd_plus[1:-1]) ** 2.0)
-        + torch.abs(h_fd_plus[0]) ** 2.0
-        + torch.abs(h_fd_plus[-1]) ** 2.0
-    ) * delta_f
-
-    energy_fd_cross = (
-        2.0 * torch.sum(torch.abs(h_fd_cross[1:-1]) ** 2.0)
-        + torch.abs(h_fd_cross[0]) ** 2.0
-        + torch.abs(h_fd_cross[-1]) ** 2.0
-    ) * delta_f
-
-    assert torch.isclose(energy_td_plus, energy_fd_plus, rtol=1e-5)
-    assert torch.isclose(energy_td_cross, energy_fd_cross, rtol=1e-5)
+    # 20 Hz is zero at the start of the taper; every bin from 24 through
+    # 200 Hz has unit taper. DC and Nyquist are outside the requested band.
+    df = 1 / duration
+    bins = torch.arange(24.0, 201.0, df, dtype=torch.float64)
+    spectra = get_fd_waveform(**params, sample_frequencies=bins)
+    for strain, spectrum in zip(polarizations, spectra):
+        energy_td = delta_t * strain.square().sum()
+        energy_fd = 2 * df * spectrum.abs().square().sum()
+        assert energy_fd > 0
+        torch.testing.assert_close(energy_td, energy_fd, rtol=1e-12, atol=0.0)
 
 
 def test_td_waveform_coalescence_centering():

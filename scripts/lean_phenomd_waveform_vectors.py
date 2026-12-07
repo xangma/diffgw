@@ -1,0 +1,124 @@
+"""Physical PhenomD regression grids, with inherited empirical digits as supplied data.
+
+Test vectors include the waveform, both complex polarizations and exact forward
+jets of the binary64 Lean equations. The default published Lean instance still
+uses Khan Table V and Husa's printed coefficients. Only this driver binds the
+separately archived inherited decimal rows.
+"""
+from functools import lru_cache
+
+from scripts.phenom_test_vectors import check, read
+
+CASES = ((30.,30.,0.,0.), (45.,15.,.45,-.25), (150.,1.,.999,.999),
+         (1000.,1.,1.,1.), (2000.,1.,-1.,-1.), (1000.,1.,.9998,.9998),
+         (2000.,1.,-.999,-.999), (30.,30.,.35,-.2),(40.,20.,-.6,-.3))
+HELD_GRID = (.010,.014-1e-6,.014+1e-6,.018-1e-6,.018+1e-6,.024,.045-1e-6,.045+1e-6,.070,.095,.150,.199,.201)
+SMOOTH = (.012,.028,.080)
+
+
+def _calibration_setup():
+    from scripts import lean_phenomd_authority as authority
+    from scripts.lean_phenomhm_carrier import _assets
+
+    digits = read("phenomd_inherited_inputs")
+    def row(v):
+        return "#v[" + ",".join(map(str,v)) + "]"
+    script = [authority._PRELUDE, _assets().split("def n61")[0],
+              "def oldRow : Parameter → Vector Rat 11"]
+    for p in authority.FITS:
+        script.append(f"  | .{p} => {row(digits[p])}")
+    script += ["def inherited : Calibration where", "  row := oldRow"]
+    for name in ("spinEta","spinLinear","spinQuadratic","energyNS","energyNum","energyDen"):
+        script.append(f"  {name} := {row(digits[name])}")
+    script.append("local instance (priority := high) : Scalar Float := { binary64 with calibration := inherited }")
+    return script
+
+
+def _program():
+    from scripts import lean_phenomd_authority as authority
+
+    script = _calibration_setup()
+    script += ["""def secs (s : Source Float) := (s.m1+s.m2)*132712440000000000000/(299792458.0^3)
+def observer (s : Source Float) (u : Float) (anchor : Bool) : Observer Float :=
+  ⟨u/secs s,400,0.7,0.003,0.23,if anchor then some (0.024/secs s) else none⟩
+def seeds (s : Source Float) : List (String × Source Float) :=
+  let ratio := s.m1/s.m2
+  let dm := (s.m1+s.m2)/((1+ratio)*(1+ratio))
+  [("mass_ratio", ⟨dm,-dm,0,0⟩),("chi1",⟨0,0,1,0⟩),("chi2",⟨0,0,0,1⟩)]
+def checkCase (idx : Nat) (s : Source Float) (heldGrid : List Float) : IO Unit := do
+  let rem ← match remnantQNM kerrData s with
+    | some r => pure r | none => throw (IO.userError "missing QNM datum")
+  let peak := amplitudePeak rem.rd rem.damp (gamma2Fit s.coords.eta s.coords.chiPN)
+    (gamma3Fit s.coords.eta s.coords.chiPN)
+  let joins := [0.014,peak,0.018,rem.rd/2]
+  let key := toString idx ++ "."
+  emit (key++"rem") [rem.mass,rem.spin,rem.rd,rem.damp,finalSpin s.coords.eta s.coords.spin]
+  emit (key++"joins") joins
+  if idx == 1 then
+    -- Stencils for a spin crossing a spline knot and a moving merger join.
+    -- Both frequency and tangent come from the physical carrier.
+    let samples : List (String × Source Float × Float × Source Float) :=
+      [("knot", {s with chi1 := 0.4485}, 0.08, ⟨0,0,1,0⟩),
+       ("join", s, peak+1e-7, ⟨0,0,0,1⟩)]
+    for (tag,source,u,seed) in samples do
+      let o := observer source u false
+      let tangent := intrinsicDerivative kerrData (liftSource source seed) (liftObs o 0 0 0 0 0)
+      emit (key++"stencil."++tag) (o.frequency :: tangent.toList.flatMap strain)
+  for (param,seed) in seeds s do
+    emit (key++"drem."++param) (remSlopes (remnantQNM kerrData (liftSource s seed)))
+  let near := [peak-0.0002,peak+0.0002,rem.rd/2-0.0002,rem.rd/2+0.0002]
+  for (tag,grid) in [("held",heldGrid),("smooth",[0.012,0.028,0.080]),("near",near),
+      ("high",[0.010,0.025,0.199,0.201] ++ joins.flatMap (fun u => [u-0.00001,u+0.00001]))] do
+    emit (key++tag++".grid") grid
+    for anchor in [false,true] do
+      for (u,j) in grid.zipIdx do
+        let o := observer s u anchor
+        let label := key++tag++"."++toString anchor++"."++toString j
+        if tag == "held" then
+          emit label (strain (waveform s o 0.09 0.014))
+        else if tag != "near" then
+          emit label (strain (waveform s o rem.rd rem.damp))
+        if tag == "smooth" || tag == "near" then
+          for (param,seed) in seeds s do
+            emit (label++"."++param) ((intrinsicDerivative kerrData (liftSource s seed)
+                (liftObs o 0 0 0 0 0)).toList.flatMap strain)
+        if tag == "smooth" && idx == 1 then
+          for (name,k) in ["frequency_hz","distance_mpc","inclination","tc","phic","mass_scale"].zipIdx do
+            let bit (j : Nat) : Float := if j == k then 1 else 0
+            let ds : Source Float := ⟨bit 5*s.m1,bit 5*s.m2,0,0⟩
+            let dobs := liftObs o (bit 0) (bit 1) (bit 2) (bit 3) (bit 4)
+            emit (label++".held."++name) (strain (polarizationDerivative (liftSource s ds) dobs 0.09 0.014))
+#eval do"""]
+    for idx, c in enumerate(CASES):
+        fixed = "["+",".join(format(x,".17g") for x in HELD_GRID)+"]" if idx in (0,1) else "[]"
+        script.append(f"  checkCase {idx} {authority._source(c)} {fixed}")
+    return "\n".join([*script,"end PhenomDProbe",""])
+
+
+def _produce():
+    from scripts import lean_phenomd_authority as authority
+
+    return {k:list(v) for k,v in authority._compile_expectations(_program()).values.items()}
+
+
+def check_vectors(*, write=False):
+    check("phenomd_waveforms", _produce, write)
+
+
+@lru_cache(maxsize=1)
+def records():
+    return read("phenomd_waveforms")
+
+
+def datum(case, label):
+    return records()[f"{CASES.index(tuple(case))}.{label}"]
+
+
+def strain(case, grid, u, convention, parameter=None):
+    nodes = datum(case, grid+".grid")
+    index = min(range(len(nodes)), key=lambda i: abs(u-nodes[i]))
+    if abs(u-nodes[index]) > 2e-13:
+        raise KeyError(f"Mf {u} outside validated {grid} grid")
+    label = grid + "." + str(convention=="reference_frequency").lower() + "." + str(index)
+    terms = datum(case, label + ("."+parameter if parameter else ""))
+    return complex(*terms[:2]), complex(*terms[2:4]), terms[4]

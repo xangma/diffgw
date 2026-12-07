@@ -192,16 +192,20 @@ def coefficients(delta: sp.Expr = DELTA, chi1: sp.Expr = CHI1,
     return result
 
 
+def _correction_inputs(v: sp.Expr = V, delta: sp.Expr = DELTA,
+                     lambda1: sp.Expr = LAMBDA1, lambda2: sp.Expr = LAMBDA2, *,
+                     tidal_terms: Iterable[str] = TIDAL_TERMS):
+    selected = set(_selected_terms(tidal_terms))
+    coefficients = tidal_corrections(delta, lambda1, lambda2)
+    values = {key: (value if key in selected else sp.S.Zero) for key, value in coefficients.items()}
+    return dict(v=v, eta=(1-sp.sympify(delta)**2)/4, **values)
+
+
 def tidal_phase_expr(v: sp.Expr = V, delta: sp.Expr = DELTA,
                      lambda1: sp.Expr = LAMBDA1, lambda2: sp.Expr = LAMBDA2, *,
                      tidal_terms: Iterable[str] = TIDAL_TERMS) -> sp.Expr:
-    """Additive intrinsic tidal phase for the selected physical terms."""
-    selected = _selected_terms(tidal_terms)
-    v, delta = sp.sympify(v), sp.sympify(delta)
-    eta = (1 - delta**2) / 4
-    corrections = tidal_corrections(delta, lambda1, lambda2)
-    polynomial = sum((corrections[name] * v**int(name[1:]) for name in selected), sp.S.Zero)
-    return sp.Rational(3, 128) * polynomial / (eta * v**5)
+    """Additive tidal phase from the selected Lean-defined PN bracket."""
+    return base.formula("tidal_correction", **_correction_inputs(v, delta, lambda1, lambda2, tidal_terms=tidal_terms))
 
 
 def phase_expr(v: sp.Expr = V, delta: sp.Expr = DELTA,
@@ -209,9 +213,10 @@ def phase_expr(v: sp.Expr = V, delta: sp.Expr = DELTA,
                lambda1: sp.Expr = LAMBDA1, lambda2: sp.Expr = LAMBDA2, *,
                spin_terms: Iterable[str] = aligned.SPIN_TERMS,
                tidal_terms: Iterable[str] = TIDAL_TERMS) -> sp.Expr:
-    """Compose the unchanged aligned-spin phase with additive tidal terms."""
-    return (aligned.phase_expr(v, delta, chi1, chi2, terms=spin_terms)
-            + tidal_phase_expr(v, delta, lambda1, lambda2, tidal_terms=tidal_terms))
+    """Compose the tidal terms with their versioned background."""
+    delta = sp.sympify(delta)
+    return base.formula("tidal_intrinsic", background=aligned.phase_expr(v, delta, chi1, chi2, terms=spin_terms),
+                        **_correction_inputs(v, delta, lambda1, lambda2, tidal_terms=tidal_terms))
 
 
 def amplitude_expr() -> sp.Expr:
@@ -222,19 +227,14 @@ def amplitude_expr() -> sp.Expr:
 def waveform_expr(*, reference_frequency: bool = False,
                   spin_terms: Iterable[str] = aligned.SPIN_TERMS,
                   tidal_terms: Iterable[str] = TIDAL_TERMS) -> dict[str, sp.Expr]:
-    """Restricted waveform with both unchanged base phase-gauge conventions."""
-    selected = _selected_terms(tidal_terms)
-    inherited = aligned.waveform_expr(reference_frequency=reference_frequency, terms=spin_terms)
-    correction = tidal_phase_expr((sp.pi * M_SEC * F)**sp.Rational(1, 3), tidal_terms=selected)
-    if reference_frequency:
-        correction -= tidal_phase_expr((sp.pi * M_SEC * F_REF)**sp.Rational(1, 3), tidal_terms=selected)
-    phase = inherited["phase"] + correction
-    amplitude = inherited["amplitude"]
-    carrier = amplitude * sp.exp(-sp.I * phase)
-    cosine = sp.cos(IOTA)
-    return {"amplitude": amplitude, "phase": phase,
-            "h_plus": (1 + cosine**2) * carrier / 2,
-            "h_cross": -sp.I * cosine * carrier}
+    """Restricted carrier with the chosen PN terms and phase origin."""
+    spin = aligned._selected_terms(spin_terms)
+    tides = _selected_terms(tidal_terms)
+
+    def intrinsic(v):
+        return phase_expr(v, spin_terms=spin, tidal_terms=tides)
+
+    return base._restricted_waveform(intrinsic, amplitude_expr(), reference_frequency)
 
 
 def derivative_expr(expression: sp.Expr, variable: sp.Symbol | str,

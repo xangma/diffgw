@@ -6,12 +6,13 @@ import numpy as np
 import pytest
 
 mp = pytest.importorskip("mpmath")
-sp = pytest.importorskip("sympy")
 
 from diffgw_reference import imrphenomhm_phase_offsets as ref
 
 
 MODES = ((2, 1, .035), (3, 3, .072), (3, 2, .060), (4, 4, .090), (4, 3, .080))
+from scripts import lean_phenomhm_component_vectors as lean
+
 F22 = .050
 
 
@@ -85,36 +86,34 @@ def test_frontend_phase_values(backend, ell, m, fr):
                             (f0 + fr) / 2, fr - eps, fr, fr + eps, fr * 1.3))
     actual = np.asarray(fn(array(frequencies), array(f0), array(fr), array(F22),
                            m, ell, carrier))
-    with mp.workdps(70):
-        expected = [float(ref.mapped_phase(str(f), str(f0), str(fr), str(F22),
-                                           ell, m, carrier)) for f in frequencies]
+    expected = lean.records()[f"{lean.MODES.index((ell,m))}.offset"]
     np.testing.assert_allclose(actual, expected, rtol=3e-14, atol=3e-14)
 
 
-def _symbolic_branch_derivatives(ell, m, branch):
-    f, f0, fr, f22 = sp.symbols("f f0 fr f22", positive=True)
-    g0 = 2 * f0 / m
-    slope = (f22 - g0) / (fr - f0)
-    gs = (2 * f / m, g0 + slope * (f - f0), f22 * f / fr)
-    ks = (sp.Rational(m, 2), 1 / slope, fr / f22)
-    def p(g):
-        return 1 + 2 * g + g * g
-    low = sp.pi * sp.Rational(3 * ell + (ell + m) % 2 - 2, 2)
-    mid = low + (ks[0] - ks[1]) * p(g0)
-    high = mid + (ks[1] - ks[2]) * p(f22)
-    phase = ks[branch] * p(gs[branch]) + (low, mid, high)[branch]
-    return (f, f0, fr, f22), [sp.diff(phase, x) for x in (f, f0, fr, f22)]
-
-
 @pytest.mark.parametrize("ell,m,fr", MODES)
-def test_symbolic_one_sided_join_frequency_derivatives(ell, m, fr):
-    low_symbols, low = _symbolic_branch_derivatives(ell, m, 0)
-    _, middle = _symbolic_branch_derivatives(ell, m, 1)
-    _, high = _symbolic_branch_derivatives(ell, m, 2)
-    f, f0, f_rd_lm, f22 = low_symbols
-    left = sp.simplify((low[0] - middle[0]).subs(f, f0))
-    right = sp.simplify((middle[0] - high[0]).subs(f, f_rd_lm))
-    assert left == 0 and right == 0, (ell, m, fr, f22)
+def test_one_sided_join_frequency_derivatives(backend, ell, m, fr):
+    name, fn, array = backend
+    f0 = .014 * fr / F22
+    # The lower branch owns each join. Its binary64 successor selects the
+    # upper branch while keeping both evaluations within one ulp of the join.
+    points = array((f0, np.nextafter(f0, np.inf), fr, np.nextafter(fr, np.inf)))
+
+    def phase(f):
+        return fn(f, array(f0), array(fr), array(F22), m, ell, carrier)
+
+    if name == "torch":
+        import torch
+
+        points.requires_grad_()
+        slopes = torch.autograd.grad(phase(points).sum(), points)[0].detach().cpu().numpy()
+    else:
+        import jax
+
+        slopes = jax.vmap(jax.grad(phase))(points)
+    # Lean's exact transferJoinSlopes theorem fixes each limit to Φ′ at its
+    # mapped anchor; the fixture evaluates just that independent carrier jet.
+    expected = lean.records()[f"{lean.MODES.index((ell, m))}.joinSlopes"]
+    np.testing.assert_allclose(slopes, np.repeat(expected, 2), rtol=3e-12, atol=3e-12)
 
 
 @pytest.mark.parametrize("ell,m,fr", MODES)
@@ -122,10 +121,8 @@ def test_frontend_phase_derivatives(backend, ell, m, fr):
     name, fn, array = backend
     f0 = .014 * fr / F22
     for branch, f in enumerate((f0 / 2, (f0 + fr) / 2, fr * 1.3)):
-        symbols, derivatives = _symbolic_branch_derivatives(ell, m, branch)
-        values = (f, f0, fr, F22)
-        substitutions = dict(zip(symbols, values))
-        expected = [float(sp.N(expr.subs(substitutions), 40)) for expr in derivatives]
+        values = (f,f0,fr,F22)
+        expected = lean.records()[f"{lean.MODES.index((ell,m))}.offset.{branch}"]
         if name == "torch":
             import torch
 

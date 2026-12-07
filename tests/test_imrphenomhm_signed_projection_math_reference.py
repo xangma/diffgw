@@ -1,8 +1,8 @@
 """Signed harmonic projection derived from real TD polarizations.
 
-No production or NR values supply the oracle. A damped chirp deliberately
-has nonzero Fourier leakage, so a one-sided projection cannot pass the TD
-quadrature checks accidentally.
+Lean's spin −2 weights set the positive-frequency angular convention.
+For the two-sided Gaussian extension, independent time integration resolves
+the opposite-frequency leakage and checks both polarizations.
 """
 
 import pytest
@@ -13,6 +13,13 @@ sp = pytest.importorskip("sympy")
 from diffgw_reference import imrphenomhm_projection as projection
 from diffgw_reference import imrphenomhm_signed_projection as ref
 from diffgw_reference import imrphenomhm_spa_conventions as spa
+from diffgw_reference.kerr_angular import spherical_projection
+
+
+def _lean_pair(ell, m, inclination, azimuth, positive, opposite):
+    """Extend the Lean spin −2 weights to both supports via Fourier conjugation."""
+    weights = spherical_projection(ell, m, mp.mpf(inclination), mp.mpf(azimuth))
+    return tuple(d * positive + mp.conj(d) * opposite for d in weights)
 
 
 @pytest.mark.parametrize("ell,m", ref.MODES)
@@ -78,8 +85,10 @@ def test_transport_against_real_td_quadrature_with_leakage(ell, m, inclination):
                              - mp.j * m * (phi0 + omega * t + k * t**2 / 2)))
             return mode * y[0] + (-1)**ell * mp.conj(mode) * y[1]
 
-        expected = ref.project_pair(ell, m, inclination, azimuth, factor * p,
-                                    mp.conj(factor) * q)
+        amplitudes = (factor * p, mp.conj(factor) * q)
+        expected = _lean_pair(ell, m, inclination, azimuth, *amplitudes)
+        scalar = ref.project_pair(ell, m, inclination, azimuth, *amplitudes)
+        assert all(abs(a - b) < mp.mpf("1e-60") for a, b in zip(scalar, expected))
         measured = tuple(mp.quad(
             lambda t: component(td_strain(t)) * mp.exp(-2 * mp.pi * mp.j * f * t),
             [-20, -12, -6, 0, 6, 12, 20]) for component in (mp.re, lambda z: -mp.im(z)))
@@ -87,13 +96,13 @@ def test_transport_against_real_td_quadrature_with_leakage(ell, m, inclination):
                 * mp.exp(-epsilon * 200) / (epsilon * 20))
         assert tail < mp.mpf("1e-100")
         assert all(abs(a - b) < mp.mpf("1e-48") for a, b in zip(measured, expected))
-        one_sided = ref.project_pair(ell, m, inclination, azimuth, factor * p, 0)
+        one_sided = _lean_pair(ell, m, inclination, azimuth, factor * p, 0)
         assert max(abs(a - b) for a, b in zip(expected, one_sided)) > mp.mpf("1e-4")
         # Directly evaluate both signed frequencies rather than assigning conjugates.
         minus_p, minus_q = ref.gaussian_pair(
             m, -f, phi0, omega, k, epsilon, coefficient, amplitude)
-        minus = ref.project_pair(ell, m, inclination, azimuth,
-                                 factor * minus_p, mp.conj(factor) * minus_q)
+        minus = _lean_pair(ell, m, inclination, azimuth,
+                           factor * minus_p, mp.conj(factor) * minus_q)
         assert all(abs(a - mp.conj(b)) < mp.mpf("1e-60") for a, b in zip(minus, expected))
 
 
@@ -121,7 +130,7 @@ def test_common_fd_phase_is_not_generic_real_polarization_rotation():
 @pytest.mark.parametrize("inclination", (".83", "2.47"))
 def test_both_hemispheres_have_nonzero_polarization_rotation_obstruction(inclination):
     with mp.workdps(60):
-        hp, hx = ref.project_pair(2, 2, inclination, 0, 1, 0)
+        hp, hx = _lean_pair(2, 2, inclination, 0, 1, 0)
         invariant = hp**2 + hx**2
         assert abs(invariant) > mp.mpf(".001")
         factor = mp.exp(-mp.j * 3 * mp.pi / 4)

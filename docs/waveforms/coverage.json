@@ -28,9 +28,12 @@
   {"id":"MemoryWaveform22Direct","kind":"direct class dominant-pair route","stage":"versioned slice","guide":"math/memory-dominant-22-direct-class.md","classes":[]},
   {"id":"EMRIKludge","kind":"direct waveform class","stage":"provisional","guide":"math/standalone-family-research-ledger.md","classes":[]},
   {"id":"ParameterizedPostEinstein","kind":"direct waveform class","stage":"provisional","guide":"math/standalone-family-research-ledger.md","classes":[]},
-  {"id":"taylorf2-aligned-bh-spin-3.5pn/v1","kind":"aligned-spin extension","stage":"versioned slice","guide":"math/taylorf2-aligned-spin.md","classes":[]},
-  {"id":"taylorf2-adiabatic-quadrupolar-tides-6.5pn/v1","kind":"tidal extension","stage":"versioned slice","guide":"math/taylorf2-tidal.md","classes":[]},
-  {"id":"taylorf2-spin-induced-quadrupole-3.5pn/v1","kind":"spin-quadrupole extension","stage":"versioned slice","guide":"math/taylorf2-spin-quadrupole.md","classes":[]},
+  {"id":"taylorf2-aligned-bh-spin-3.5pn/v1","kind":"aligned-spin extension","stage":"versioned slice","guide":"math/taylorf2-aligned-spin.md","classes":[],
+   "dispatch_example":{"approximant":"taylorf2","kwargs":{"chi1":0.2,"chi2":-0.1,"spin_order":8}}},
+  {"id":"taylorf2-adiabatic-quadrupolar-tides-6.5pn/v1","kind":"tidal extension","stage":"versioned slice","guide":"math/taylorf2-tidal.md","classes":[],
+   "dispatch_example":{"approximant":"taylorf2","kwargs":{"lambda1":300,"lambda2":500,"tidal_order":13}}},
+  {"id":"taylorf2-spin-induced-quadrupole-3.5pn/v1","kind":"spin-quadrupole extension","stage":"versioned slice","guide":"math/taylorf2-spin-quadrupole.md","classes":[],
+   "dispatch_example":{"approximant":"taylorf2","kwargs":{"chi1":0.2,"chi2":-0.1,"quad_monopole1":2,"quad_monopole2":4,"spin_order":8}}},
   {"id":"ppe-supported-equations/v2","kind":"ppE overlay equations","stage":"versioned slice","guide":"math/ppe-phase-dispersion.md","classes":[]},
   {"id":"emri.newtonian_eccentric_quadrupole.v1","kind":"direct class Newtonian EMRI variant","stage":"versioned slice","guide":"math/emri-kludge.md","classes":[]}
 ]

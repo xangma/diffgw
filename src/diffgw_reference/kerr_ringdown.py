@@ -28,13 +28,15 @@ def _complex(value):
     return mp.mpc(str(value.real), str(value.imag))
 
 
+def _mode_amplitude(mass, distance, energy, frequency, decay, pi, sqrt):
+    return sqrt(32 * pi * energy * mass / decay) / (distance * sqrt(1 + (frequency / decay) ** 2))
+
+
 def energy_amplitude(mass_seconds, distance_seconds, energy_fraction, omega, damping_rate):
     """Single complex-mode coefficient for the finite-Q energy integral."""
     mass, distance, energy = map(_real, (mass_seconds, distance_seconds, energy_fraction))
     frequency, decay = map(_real, (omega, damping_rate))
-    return mp.sqrt(32 * mp.pi * energy * mass / decay) / (
-        distance * mp.sqrt(1 + (frequency / decay) ** 2)
-    )
+    return _mode_amplitude(mass, distance, energy, frequency, decay, mp.pi, mp.sqrt)
 
 
 def time_polarizations(time, onset, amplitude, omega, damping_rate, angular_plus, angular_mirror):
@@ -85,6 +87,20 @@ def frequency_by_quadrature(frequency, onset, amplitude, omega, damping_rate,
     return integral(0), integral(1)
 
 
+def direct_class_220_factors(mass_seconds, final_spin, inclination, phi, *,
+                             ell_max=10, order=32, depth=400):
+    """Solve the frequency, decay and angular projections at physical inputs."""
+    spin = _real(final_spin)
+    qnm, _ = ScalarQNM220(ell_max=ell_max, order=order, dps=mp.mp.dps).root(
+        spin, depth=depth
+    )
+    d_plus, d_cross = spheroidal_projection(
+        2, 2, spin * qnm, _real(inclination), _real(phi),
+        ell_max=ell_max, order=order,
+    )
+    return mp.re(qnm) / mass_seconds, -mp.im(qnm) / mass_seconds, d_plus, d_cross
+
+
 def direct_class_220_inputs(final_mass, final_spin, distance, energy_fraction,
                             inclination, phi, *, ell_max=10, order=32, depth=400):
     """Independently solve the QNM and angular projection for the direct class.
@@ -93,15 +109,9 @@ def direct_class_220_inputs(final_mass, final_spin, distance, energy_fraction,
     amplitude is the native *pair* coefficient, not the single-mode coefficient
     used by the conditional public-clean reference above.
     """
-    spin = _real(final_spin)
     mass = _real(final_mass) * _real(MSUN_SEC)
-    qnm, _ = ScalarQNM220(ell_max=ell_max, order=order, dps=mp.mp.dps).root(
-        spin, depth=depth
-    )
-    omega, decay = mp.re(qnm) / mass, -mp.im(qnm) / mass
-    d_plus, d_cross = spheroidal_projection(
-        2, 2, spin * qnm, _real(inclination), _real(phi),
-        ell_max=ell_max, order=order,
+    omega, decay, d_plus, d_cross = direct_class_220_factors(
+        mass, final_spin, inclination, phi, ell_max=ell_max, order=order, depth=depth,
     )
     single = energy_amplitude(
         mass, _real(distance) * _real(MPC_SI) / _real(C_SI),
@@ -120,6 +130,11 @@ def direct_class_220_time(time, onset, amplitude, omega, damping_rate,
     return mp.re(carrier * d_plus), mp.re(carrier * d_cross)
 
 
+def _real_mode_response(projection, mirror, decay, w, oscillation, imaginary):
+    return (projection / (decay + imaginary * (w - oscillation))
+            + mirror / (decay + imaginary * (w + oscillation))) / 2
+
+
 def direct_class_220_frequency(frequency, onset, amplitude, omega, damping_rate,
                                d_plus, d_cross):
     """Fourier-minus transform of the direct-class causal mode and mirror."""
@@ -128,9 +143,8 @@ def direct_class_220_frequency(frequency, onset, amplitude, omega, damping_rate,
     shift = mp.exp(-1j * w * _real(onset))
 
     def one(projection):
-        return _real(amplitude) * shift / 2 * (
-            projection / (decay + 1j * (w - oscillation))
-            + mp.conj(projection) / (decay + 1j * (w + oscillation))
+        return _real(amplitude) * shift * _real_mode_response(
+            projection, mp.conj(projection), decay, w, oscillation, 1j,
         )
 
     return one(d_plus), one(d_cross)

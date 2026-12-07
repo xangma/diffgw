@@ -60,10 +60,10 @@ London Eq. (9) modification of PhenomD Eq. (14).
 
 ## Evidence and limitations
 
-The hand-reduced low-branch value, independent 70-digit scalar values around
-both joins, and symbolic derivatives with respect to all four frequency inputs
-and symbolic one-sided frequency derivatives at both joins are checked for
-the five non-22 modes in both CPU FP64 frontends. This tests the source
+For each of the five non-22 modes, both CPU FP64 frontends check the phase
+against the independent values around each join and the four frequency-input
+derivatives from Lean. Lean proves that the incoming and outgoing frequency
+slopes agree at both joins. The numerical tests evaluate each side separately. This tests the source
 transcription and sampled implementation agreement. The paper specifies
 $f_0^A=0.018 f_{\ell m}^{\rm RD}/f_{22}^{\rm RD}$ and
 $f_0^\phi=0.014 f_{\ell m}^{\rm RD}/f_{22}^{\rm RD}$, whereas the public

@@ -9,10 +9,9 @@ sp = pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
 
 from diffgw_reference import imrphenomxas_phase_branches as ref
-
-
-def exact(value):
-    return sp.Rational(str(value))
+from scripts.lean_phenomxas_expressions import exact_value, value, vector
+from scripts.phenomxas_author_samples import data, key
+from scripts.phenomxas_waveform_oracle import compose
 
 
 @pytest.fixture(params=("torch", "jax"))
@@ -40,13 +39,20 @@ def backend(request, reference_device):
 
 
 def test_printed_ansatze_primitives_and_sign_distinction():
-    rd = ref.ringdown_derivative()
+    coordinates = (ref.F, ref.ETA, ref.FRD, ref.FDAMP)
+    rd_args = (*coordinates, ref.APHI, ref.C_RD, ref.C1, ref.C2, ref.C4, ref.C0)
+    rd = exact_value("ringPhase_1", *rd_args, derivative="f")
+    assert sp.simplify(ref.ringdown_derivative() - rd) == 0
     assert sp.simplify(sp.diff(ref.ringdown_primitive(), ref.F) - rd) == 0
+    coefficients = (ref.B0, ref.B1, ref.B2, ref.B3, ref.B4)
+    args = (*coordinates, ref.C0 * ref.APHI, *coefficients)
+    for carrier_sign, name in ((False, "printedIntermediate_1"), (True, "carrierIntermediate_1")):
+        slope = exact_value(name, *args, derivative="f")
+        candidate = ref.intermediate_primitive(carrier_sign=carrier_sign)
+        assert sp.simplify(sp.diff(candidate, ref.F) - slope) == 0
+        assert sp.simplify(ref.intermediate_derivative(carrier_sign=carrier_sign) - slope) == 0
     paper = ref.intermediate_derivative()
     carrier = ref.intermediate_derivative(carrier_sign=True)
-    assert sp.simplify(sp.diff(ref.intermediate_primitive(), ref.F) - paper) == 0
-    assert sp.simplify(sp.diff(ref.intermediate_primitive(carrier_sign=True), ref.F)
-                       - carrier) == 0
     denominator = (ref.F - ref.FRD)**2 + (2 * ref.FDAMP)**2
     assert sp.simplify(carrier - paper
                        - 8 * ref.C0 * ref.APHI / (ref.ETA * denominator)) == 0
@@ -65,9 +71,8 @@ def test_collocation_nodes_and_exact_coefficient_recovery():
 
     nodes = tuple(sp.Rational(1, k**3) for k in (5, 4, 3, 2, 1))
     rd_coeffs = tuple(map(sp.Rational, (2, -3, 1, 4, 5)))
-    rd_values = [ref.ringdown_derivative(f=node, eta=1, f_rd=sp.Rational(1, 10),
-                                        f_damp=sp.Rational(1, 40),
-                                        coefficients=rd_coeffs, a_phi=1)
+    rd_values = [exact_value("ringPhase_1", node, 1, sp.Rational(1, 10),
+                             sp.Rational(1, 40), 1, *rd_coeffs, derivative="f")
                  for node in nodes]
     recovered = ref.ringdown_collocation_coefficients(
         nodes, rd_values, sp.Rational(1, 10), sp.Rational(1, 40))
@@ -77,10 +82,9 @@ def test_collocation_nodes_and_exact_coefficient_recovery():
     nodes = tuple(sp.Rational(k, 100) for k in (5, 6, 7, 8, 9))
     int_coeffs = tuple(map(sp.Rational, (3, -2, 1, 4, -5)))
     for carrier_sign in (False, True):
-        values = [ref.intermediate_derivative(
-            f=node, eta=1, f_rd=sp.Rational(1, 10),
-            f_damp=sp.Rational(1, 40), coefficients=int_coeffs, c0=2,
-            a_phi=1, carrier_sign=carrier_sign) for node in nodes]
+        branch = "carrierIntermediate_1" if carrier_sign else "printedIntermediate_1"
+        values = [exact_value(branch, node, 1, sp.Rational(1, 10), sp.Rational(1, 40),
+                              2, *int_coeffs, derivative="f") for node in nodes]
         recovered = ref.intermediate_collocation_coefficients(
             nodes, values, sp.Rational(1, 10), sp.Rational(1, 40), 2,
             carrier_sign=carrier_sign)
@@ -95,56 +99,28 @@ def test_collocation_nodes_and_exact_coefficient_recovery():
     (90.0, 30.0, -0.4, -0.6),
 ])
 def test_native_collocation_values(backend, m1, m2, chi1, chi2):
-    name, carrier, _ = backend
-    if name == "torch":
-        from torchwave.approximants.imrphenom_xas import XASParameterFits
-    else:
-        from jaxwave.approximants.imrphenom_xas import XASParameterFits
+    _, carrier, _ = backend
     state = carrier(m1, m2, chi1=chi1, chi2=chi2)
-    eta, s1, s2 = (getattr(state, key) for key in
-                   ("eta", "s1_eff", "s2_eff"))
+    model = compose(m1, m2, chi1, chi2, 500)
+    fit = data()[key(m1/m2, chi1, chi2)]
+    low, high = model.phase_joins
+    # Recover the ringdown collocation start from the independent transition and MECO.
+    start = (high + 0.015*fit["f_meco"]) / 1.015
+    rd, damp = model.phase[2][0].parameters[1:3]
+    rd_nodes = vector("ringPhaseGrid", 5, start, rd, damp)
+    int_nodes = vector("intermediateGrid", 5, low, high)
 
-    def fitted(suffix):
-        return -float(getattr(XASParameterFits, f"fit_{suffix}")(eta, s1, s2))
-
-    rd, damp, scale = (exact(float(getattr(state, key))) for key in
-                       ("f_rd", "f_damp", "eta"))
-    rd_coeffs = tuple(exact(float(getattr(state, key))) for key in
-                      ("c_rd_val", "c1_val", "c2_val", "c4_val", "c0_val"))
-    int_coeffs = tuple(exact(float(getattr(state, key))) for key in
-                       ("b0_val", "b1_val", "b2_val", "b3_val", "b4_val"))
-    rd_derivative = ref.ringdown_derivative(
-        eta=scale, f_rd=rd, f_damp=damp, coefficients=rd_coeffs, a_phi=1)
-    int_derivative = ref.intermediate_derivative(
-        eta=scale, f_rd=rd, f_damp=damp, coefficients=int_coeffs,
-        c0=rd_coeffs[-1], a_phi=1, carrier_sign=True)
-
-    low, high = (float(getattr(state, key)) for key in
-                 ("f_trans_phase", "f_join_rd"))
-    # The carrier's transition policy has low=f_MECO-dR, high=f_T+dR/2,
-    # dR=0.03(f_T-f_MECO). Recover f_T without importing a frontend helper.
-    delta_r = 0.03 * (high - low) / 1.045
-    f_t = exact(high - 0.5 * delta_r)
-    rd_nodes = ref.ringdown_nodes(f_t, rd, damp)
-    v4 = fitted("rd_phase_v4")
-    d12, d24, d34, d54 = (fitted(f"rd_phase_{key}")
-                             for key in ("d12", "d24", "d34", "d54"))
-    rd_targets = (v4 + d24 + d12, v4 + d24, v4 + d34, v4, v4 + d54)
-    rd_actual = [float((scale * rd_derivative).subs(ref.F, f).evalf(40))
-                 for f in rd_nodes]
+    # Substitute the frontend's solved coefficients into Lean's constraints.
+    c = [float(getattr(state, k)) for k in ("c_rd_val", "c1_val", "c2_val", "c4_val", "c0_val")]
+    b = [float(getattr(state, f"b{j}_val")) for j in range(5)]
+    rd_actual = [value("ringPhase_0", f, 1, rd, damp, 1, *c) for f in rd_nodes]
+    int_actual = [value("carrierIntermediate_0", f, 1, rd, damp, c[-1], *b) for f in int_nodes[1:]]
+    v4 = -fit["rd_phase_v4"]
+    rd_targets = vector("ringFitValues", 5, v4, *[-fit["rd_phase_"+k] for k in ("d12","d24","d34","d54")])
+    mid_targets = vector("intermediateFitValues", 3, v4, *[-fit["int_phase_"+k]
+                         for k in ("v2m_rdv4", "v2", "v3m_rdv4", "d43")])
+    int_targets = (*mid_targets, model.eta * model.phase[2][0](start, True))
     np.testing.assert_allclose(rd_actual, rd_targets, rtol=2e-9, atol=2e-5)
-
-    int_nodes = ref.intermediate_nodes(exact(low), exact(high))
-    v3 = v4 + fitted("int_phase_v3m_rdv4")
-    v2 = 0.75 * (v4 + fitted("int_phase_v2m_rdv4"))
-    v2 += 0.25 * fitted("int_phase_v2")
-    v4_int = v3 + fitted("int_phase_d43")
-    # The fifth fitted value samples the ringdown derivative at f_T, while
-    # the fifth collocation node is high=f_T+dR/2 in both frontends.
-    int_targets = (v2, v3, v4_int,
-                   float((scale * rd_derivative).subs(ref.F, f_t).evalf(40)))
-    int_actual = [float((scale * int_derivative).subs(ref.F, f).evalf(40))
-                  for f in int_nodes[1:]]
     np.testing.assert_allclose(int_actual, int_targets, rtol=2e-9, atol=2e-5)
 
 
@@ -157,42 +133,24 @@ def test_native_collocation_values(backend, m1, m2, chi1, chi2):
 def test_full_frontend_phase_branches_and_join(backend, m1, m2, chi1, chi2):
     name, carrier, array = backend
     state = carrier(m1, m2, chi1=chi1, chi2=chi2)
-    eta, f_rd, damp = (exact(float(getattr(state, key)))
-                       for key in ("eta", "f_rd", "f_damp"))
-    rd_coeffs = tuple(exact(float(getattr(state, key))) for key in
-                      ("c_rd_val", "c1_val", "c2_val", "c4_val", "c0_val"))
-    int_coeffs = tuple(exact(float(getattr(state, key))) for key in
-                       ("b0_val", "b1_val", "b2_val", "b3_val", "b4_val"))
-    rd = ref.ringdown_primitive(eta=eta, f_rd=f_rd, f_damp=damp,
-                                coefficients=rd_coeffs, a_phi=1)
-    intermediate = ref.intermediate_primitive(
-        eta=eta, f_rd=f_rd, f_damp=damp, coefficients=int_coeffs,
-        c0=rd_coeffs[-1], a_phi=1, carrier_sign=True)
-    join = exact(float(state.f_join_rd))
-    slope, offset = ref.join_offsets(join, intermediate, rd)
-    np.testing.assert_allclose(float(state.dt_rd), float(slope.evalf(40)),
-                               rtol=3e-11, atol=1e-7)
-    np.testing.assert_allclose(float(state.dphi_rd), float(offset.evalf(40)),
-                               rtol=3e-11, atol=1e-7)
-    joined_rd = rd + slope * ref.F + offset
-    assert abs(float((joined_rd - intermediate).subs(ref.F, join).evalf(40))) < 1e-7
-    assert abs(float(sp.diff(joined_rd - intermediate, ref.F)
-                     .subs(ref.F, join).evalf(40))) < 1e-7
+    model = compose(m1, m2, chi1, chi2, 500)
+    slope, offset = model.rd_line
+    np.testing.assert_allclose(float(state.dt_rd), slope, rtol=3e-11, atol=1e-7)
+    np.testing.assert_allclose(float(state.dphi_rd), offset, rtol=3e-11, atol=1e-7)
+    lower, upper = model.phase_joins
+    middle, = model.phase[1]
+    ringdown, = model.phase[2]
+    assert abs(ringdown(upper) + slope*upper + offset - middle(upper)) < 1e-7
+    assert abs(ringdown(upper, True) + slope - middle(upper, True)) < 1e-7
 
-    lower = float(state.f_trans_phase)
-    upper = float(state.f_join_rd)
-    rd_end = float(state.f_rd + state.f_damp)
+    rd_end = model.f_rd + ringdown.parameters[2]
     assert 0 < lower < upper < rd_end
-    for mf, expression in (
-        (np.linspace(lower, upper, 5)[1:-1], intermediate),
-        (np.linspace(upper, rd_end, 5)[1:], joined_rd),
-    ):
-        hz = mf / float(state.m_sec)
+    for grid in (np.linspace(lower, upper, 5)[1:-1], np.linspace(upper, rd_end, 5)[1:]):
+        hz = grid / model.m_sec
         phase = state.eval_phase(array(hz))
         actual = phase.detach().cpu().numpy() if name == "torch" else np.asarray(phase)
-        actual = actual - float(state.tshift_sec) * hz - 3 * np.pi / 4
-        expected = np.asarray([float(expression.subs(ref.F, exact(f)).evalf(40))
-                               for f in mf])
+        actual = actual - model.tshift_sec * hz - 3 * np.pi / 4
+        expected = np.asarray([model._branch(f)[1] for f in grid])
         np.testing.assert_allclose(actual, expected, rtol=2e-10, atol=2e-6)
 
 

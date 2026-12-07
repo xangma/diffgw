@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import mpmath as mp
 
+from .lean_expressions import numeric
+
 SPEC_VERSION = "cw.phase_response.paper/v1"
 SOURCE = "https://arxiv.org/pdf/gr-qc/9804014v1"
 SOURCE_EQUATIONS = (
@@ -54,6 +56,12 @@ def jks_circular_roemer_delay(
     return (orbit + spin) / C_SI
 
 
+def _roemer_phase(dt, tau, f0, f1, f2, phi0, pi):
+    intrinsic = f0 * dt + f1 * dt**2 / 2 + f2 * dt**3 / 6
+    instantaneous_frequency = f0 + f1 * dt + f2 * dt**2 / 2
+    return phi0 + 2 * pi * (intrinsic + tau * instantaneous_frequency)
+
+
 def jks_2f_phase(dt, tau, f0, f1=0, f2=0, phi0=0):
     """Twice JKS Eq. (14), mapped to the carrier's GW Hz and phase origin.
 
@@ -61,9 +69,7 @@ def jks_2f_phase(dt, tau, f0, f1=0, f2=0, phi0=0):
     ``n . r_d / c`` at detector time. ``phi0`` equals twice JKS's Phi_0.
     """
     dt, tau, f0, f1, f2, phi0 = map(_m, (dt, tau, f0, f1, f2, phi0))
-    intrinsic = f0 * dt + f1 * dt**2 / 2 + f2 * dt**3 / 6
-    instantaneous_frequency = f0 + f1 * dt + f2 * dt**2 / 2
-    return phi0 + 2 * mp.pi * (intrinsic + tau * instantaneous_frequency)
+    return _roemer_phase(dt, tau, f0, f1, f2, phi0, mp.pi)
 
 
 def jks_beam_patterns(ra, dec, psi, latitude, gamma, zeta, local_sidereal):
@@ -104,31 +110,16 @@ def jks_arm_tensor_beam_patterns(ra, dec, psi, gmst, x_arm_ecef, y_arm_ecef):
     if len(x_arm) != 3 or len(y_arm) != 3:
         raise ValueError("each arm must have three ECEF components")
 
-    wave_x = (
-        mp.sin(ra) * mp.cos(psi) - mp.cos(ra) * mp.sin(dec) * mp.sin(psi),
-        -mp.cos(ra) * mp.cos(psi) - mp.sin(ra) * mp.sin(dec) * mp.sin(psi),
-        mp.cos(dec) * mp.sin(psi),
-    )
-    wave_y = (
-        -mp.sin(ra) * mp.sin(psi) - mp.cos(ra) * mp.sin(dec) * mp.cos(psi),
-        mp.cos(ra) * mp.sin(psi) - mp.sin(ra) * mp.sin(dec) * mp.cos(psi),
-        mp.cos(dec) * mp.cos(psi),
-    )
-    cg, sg = mp.cos(gmst), mp.sin(gmst)
+    sky = dict(ra=ra, dec=dec, psi=psi, gmst=gmst)
+    arms = dict(zip(("xx", "xy", "xz", "yx", "yy", "yz"), (*x_arm, *y_arm)))
+    return (numeric("antenna_plus", **sky, **arms), numeric("antenna_cross", **sky, **arms))
 
-    def earth_fixed(v):
-        return (cg * v[0] + sg * v[1], -sg * v[0] + cg * v[1], v[2])
 
-    def dot(a, b):
-        return sum((p * q for p, q in zip(a, b)), mp.mpf("0"))
-
-    wx, wy = earth_fixed(wave_x), earth_fixed(wave_y)
-    xx, xy = dot(x_arm, wx), dot(x_arm, wy)
-    yx, yy = dot(y_arm, wx), dot(y_arm, wy)
-    return ((xx**2 - xy**2 - yx**2 + yy**2) / 2, xx * xy - yx * yy)
+def _project_2f(h0, ci, cos_phase, sin_phase, fp, fx):
+    return h0 * ((1 + ci**2) * fp * cos_phase / 2 + ci * fx * sin_phase)
 
 
 def jks_2f_strain(h0, cos_iota, gw_phase, f_plus, f_cross):
     """JKS Eqs. (19)-(22) at theta=pi/2, retaining only the 2f branch."""
     h0, ci, phase, fp, fx = map(_m, (h0, cos_iota, gw_phase, f_plus, f_cross))
-    return h0 * ((1 + ci**2) * fp * mp.cos(phase) / 2 + ci * fx * mp.sin(phase))
+    return _project_2f(h0, ci, mp.cos(phase), mp.sin(phase), fp, fx)

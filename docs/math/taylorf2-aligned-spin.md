@@ -9,7 +9,8 @@
 | Scope | Aligned black-hole spin phase corrections through 3.5PN conservative dynamics and flux to infinity with restricted quadrupole amplitude. |
 | Domain and modes | `frequency`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 0 |
+| Scoped verification claims | 6 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-taylorf2-aligned-bh-spin-3-5pn-v1) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |
@@ -300,7 +301,7 @@ values at 80 decimal digits. They cover all coefficient tuple slots, selectors
 and public waveform profiles `5, 7, 8, -1` in both phase conventions. They also
 check exact zero-spin reduction, body-label exchange, spin boundaries $\pm1$,
 and first mass/spin Jacobians at zero and nonzero spins. Frequency derivatives
-compare Torch's analytic derivative and JAX autodiff with symbolic differentiation.
+compare Torch's analytic derivative and JAX autodiff with derivatives generated in Lean.
 Unit conversion uses the separate [SI/IAU constants audit](units.md).
 
 A reproducible sweep (seed `20260923`, 12 systems) draws total mass logarithmically
@@ -334,11 +335,9 @@ precision accounts for the digits lost in phase subtraction and a nearly
 edge-on cross polarization. Increasing precision checks arithmetic stability;
 it cannot detect the same incorrect expression evaluated twice.
 
-This qualification concerns the declared reference equations and sampled cases.
-It supplies neither a uniform floating-point error proof nor physical validation
-against numerical relativity. No new LAL comparison, Lean proof, or Mathematica
-cross-check is implied. Accelerator qualification is explicit and separate from
-the maintained CPU job.
+These numerical checks cover the declared CPU cases. The exact spin-coefficient
+identities have separate Lean theorems with their own source equations and
+assumptions. [Aligned-spin Lean evidence](lean-proofs.md#lean-taylorf2-aligned-bh-spin-3-5pn-v1)
 
 ### Recorded CPU qualification
 
@@ -358,22 +357,8 @@ the corrected optional SS7 term, without adding an external-reference claim.
 
 ### Reproduce and review changes
 
-Install the reference and both frontends, then run the complete qualification
-gate so inherited and new coverage execute together:
-
-```bash
-python -m pip install -e '.[reference,torch,jax,dev]'
-python -m diffgw_reference.artifacts --check
-python -m diffgw_reference.aligned_spin_artifacts --check
-python -m diffgw_reference.aligned_spin_traceability --check
-JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu python -m pytest \
-  tests/test_waveform_definitions.py tests/test_*math_reference*.py \
-  tests/test_nsbh_*reference.py tests/test_emri_*reference.py \
-  tests/test_xp_msa_remnant_boundary_policy.py \
-  tests/test_xphm_rotation_reference.py tests/test_xphm_nnlo_clean_room.py \
-  tests/test_spintaylor_reference_angle.py \
-  --require-math-reference --reference-device=cpu -ra
-```
+Run the [CPU qualification](index.md#reproduce-the-cpu-qualification) to exercise
+the inherited and aligned-spin components together.
 
 The required mode fails on missing dependencies, missing or deselected test
 modules, skips, expected failures, and unexecuted tests. The workflow's presence

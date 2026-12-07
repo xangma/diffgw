@@ -1,4 +1,4 @@
-"""Independent SymPy checks of the non-Kerr spin quadrupole TaylorF2 slice."""
+"""Paper identities, Lean values and physical gradients of non-Kerr TaylorF2 quadrupoles."""
 
 from functools import lru_cache
 
@@ -7,6 +7,9 @@ import pytest
 
 sp = pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
+
+import taylor_lean_oracle as lean
+from tests.taylor_lean_gradients import physical_derivatives
 
 from diffgw_reference import taylorf2_spin_quadrupole as ref
 from diffgw_reference.aligned_spin_traceability import frontend_terms as spin_terms
@@ -35,10 +38,10 @@ def values(case, frequency, f_ref=40.):
 
 @lru_cache(maxsize=None)
 def expressions(spin_order, use_ref, calibration=False):
-    return ref.waveform_expr(reference_frequency=use_ref,
-                             spin_terms=spin_terms(spin_order, phenom_d_calibration=calibration),
-                             tidal_terms=tidal_terms(13),
-                             quad_terms=ref.frontend_terms(spin_order, calibration))
+    return lean.waveform("quad", use_ref,
+                             spin=spin_terms(spin_order, phenom_d_calibration=calibration),
+                             tides=tidal_terms(13),
+                             quads=ref.frontend_terms(spin_order, calibration))
 
 
 def test_quadrupole_paper_identities():
@@ -72,12 +75,12 @@ def test_quadrupole_selector_and_coefficients(backend, order, calibration, selec
         ("mass1", "mass2", "chi1", "chi2", "lambda1", "lambda2",
          "quad_monopole1", "quad_monopole2")), spin_order=order,
         tidal_order=13, phenom_d_calibration=calibration)
-    expected = ref.coefficients(spin_terms=spin_terms(order, phenom_d_calibration=calibration),
-                                tidal_terms=tidal_terms(13), quad_terms=selected)
+    expected = lean.coefficients("quad", spin=spin_terms(order, phenom_d_calibration=calibration),
+                                tides=tidal_terms(13), quads=selected)
     vals = values(case, 80.)
     for index, key in ((3, "phi4"), (6, "phi6"), (8, "phi7")):
         np.testing.assert_allclose(float(host(actual[index])),
-                                   float(ref.evaluate(expected[key], vals)), rtol=3e-14, atol=3e-12)
+                                   float(lean.evaluate(expected[key], vals)), rtol=3e-14, atol=3e-12)
 
 
 @pytest.mark.parametrize("use_ref", [False, True])
@@ -97,7 +100,7 @@ def test_quadrupole_waveform_and_phase(backend, use_ref):
         expr = expressions(8, use_ref)
         for i, frequency in enumerate((20., 80., 160.)):
             bound = values(case, frequency)
-            expected = {name: ref.evaluate(item, bound) for name, item in expr.items()}
+            expected = {name: lean.evaluate(item, bound) for name, item in expr.items()}
             np.testing.assert_allclose(float(host(phase)[i]), float(expected["phase"]), rtol=5e-14, atol=2e-10)
             amplitude = float(expected["amplitude"])
             for actual, name in ((hp, "h_plus"), (hc, "h_cross")):
@@ -145,17 +148,9 @@ def test_quadrupole_ad_derivatives(backend, use_ref):
     else:
         import jax
         actual = host(jax.jacfwd(phase)(x))
-    expr = expressions(8, use_ref)["phase"]
-    bound = values(case, 80.)
-    m1, m2 = exact(case["mass1"]), exact(case["mass2"])
-    from diffgw_core.constants import MSUN_SEC
-    d_m = ref.derivative_expr(expr, ref.M_SEC)
-    d_delta = ref.derivative_expr(expr, ref.DELTA)
-    expected_exprs = [exact(MSUN_SEC)*d_m + 2*m2/(m1+m2)**2*d_delta,
-                      exact(MSUN_SEC)*d_m - 2*m1/(m1+m2)**2*d_delta,
-                      *(ref.derivative_expr(expr, symbol) for symbol in
-                        (ref.CHI1, ref.CHI2, ref.CQ1, ref.CQ2))]
-    expected = np.array([float(ref.evaluate(item, bound)) for item in expected_exprs])
+    axes = ("mass1", "mass2", "chi1", "chi2", "quad_monopole1", "quad_monopole2")
+    _, jac = physical_derivatives(case, 80., use_ref, axes, family="quad")
+    expected = [float(jac["phase"][key]) for key in axes]
     np.testing.assert_allclose(actual, expected, rtol=2e-9, atol=3e-9)
 
 
@@ -186,9 +181,9 @@ def test_quadrupole_batch_and_compilation(backend):
 def test_quadrupole_gradient_at_kerr_baseline(backend):
     name, model, array = backend
     case = CASES[1]
-    vals = values(dict(case, quad_monopole1=1., quad_monopole2=1.), 80.)
-    expression = expressions(8, False)["phase"]
-    expected = float(ref.evaluate(ref.derivative_expr(expression, ref.CQ1), vals))
+    point = dict(case, quad_monopole1=1., quad_monopole2=1.)
+    _, jac = physical_derivatives(point, 80., False, ("quad_monopole1",), family="quad")
+    expected = float(jac["phase"]["quad_monopole1"])
 
     def function(cq):
         return model.evaluate_phase(array(80.), array(case["mass1"]), array(case["mass2"]),
@@ -227,8 +222,8 @@ def test_quadrupole_frequency_derivative(backend, use_ref):
         import jax
         actual = jax.grad(lambda f: model.evaluate_phase(f, *args, **opts).reshape(()))(
             array(frequency))
-    expected_expr = ref.derivative_expr(expressions(8, use_ref)["phase"], ref.F)
-    expected = float(ref.evaluate(expected_expr, values(case, frequency)))
+    _, jac = physical_derivatives(case, frequency, use_ref, ("f",), family="quad")
+    expected = float(jac["phase"]["f"])
     np.testing.assert_allclose(float(host(actual)), expected, rtol=3e-13, atol=2e-11)
 
 

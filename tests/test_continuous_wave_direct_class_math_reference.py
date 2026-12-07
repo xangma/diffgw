@@ -8,6 +8,8 @@ import pytest
 import torch
 
 from diffgw_reference import continuous_wave_direct_class as ref
+from tests import lean_cw
+from tests.lean_values import value
 from jaxwave.approximants.continuous_wave import ContinuousWave as JaxCW
 from jaxwave.detectors.network import Detector as JaxDetector
 from torchwave.approximants.continuous_wave import ContinuousWave as TorchCW
@@ -34,7 +36,7 @@ def _scalar(t, ra, dec, f0, ci, psi, phi0, *, ellipticity=None):
     else:
         kw.update(ellipticity=ellipticity, distance=1e20, i_zz=1.2e38)
     with mp.workdps(70):
-        return float(ref.monochromatic_h1_sample(
+        return float(lean_cw.h1_sample(
             t, t0=T0, ra=ra, dec=dec, f0=f0, cos_iota=ci,
             psi=psi, phi0=phi0, **kw))
 
@@ -103,9 +105,9 @@ def test_source_site_whole_strain_error_budget(backend):
     times = [T0, T0 + 1234.0, T0 + 86400.0]
     h0 = 2e-25
     with mp.workdps(70):
-        expected = np.asarray([float(ref.survey_h1_sample(
+        expected = np.asarray([float(lean_cw.h1_sample(
             t, t0=T0, ra=ra, dec=dec, f0=f0, h0=h0,
-            cos_iota=ci, psi=psi, phi0=phi0)) for t in times])
+            cos_iota=ci, psi=psi, phi0=phi0, **ref.SURVEY_H1_SITE)) for t in times])
     kw = dict(h0=h0, cos_iota=ci, psi=psi, phi0=phi0, t0=T0)
     if backend == "torch":
         actual = TorchCW(detector="H1")(
@@ -123,7 +125,7 @@ def test_utc_clock_convention_and_measured_ut1_gap(backend):
     """IERS C49 + C04 MJD 57279 distinguish the project clock from UT1."""
     gps_midnight = 1126224017.0  # 2015-09-14 00:00:00 UTC, GPS-UTC = 17 s
     with mp.workdps(70):
-        utc = float(ref.gmst_utc_2015(gps_midnight))
+        utc = float(value("sidereal_clock", gps=gps_midnight))
         ut1 = float(ref.gmst_ut1_epoch_diagnostic())
     gmst = torch_gmst if backend == "torch" else jax_gmst
     native = float(gmst(gps_midnight))
@@ -141,12 +143,9 @@ def test_direct_class_selected_gradients(backend, parameter):
     site = dict(vertex_ecef=det.vertex.tolist(), x_arm_ecef=det.x_arm.tolist(),
                 y_arm_ecef=det.y_arm.tolist())
     with mp.workdps(70):
-        def scalar(x):
-            frequency, phase_origin = (x, phi0) if parameter == "f0" else (f0, x)
-            return ref.monochromatic_h1_sample(
-                t, t0=T0, ra=ra, dec=dec, f0=frequency, h0=h0,
-                cos_iota=ci, psi=psi, phi0=phase_origin, **site)
-        expected = float(mp.diff(scalar, mp.mpf(str(f0 if parameter == "f0" else phi0))))
+        axis = {"f0": "frequency", "phi0": "origin"}[parameter]
+        expected = float(lean_cw.h1_sample(t, t0=T0, ra=ra, dec=dec, f0=f0, h0=h0,
+                                            cos_iota=ci, psi=psi, phi0=phi0, wrt=axis, **site))
     if backend == "torch":
         x = torch.tensor(f0 if parameter == "f0" else phi0,
                          dtype=torch.float64, requires_grad=True)

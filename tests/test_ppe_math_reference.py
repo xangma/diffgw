@@ -12,7 +12,8 @@ import torch
 
 jax.config.update("jax_enable_x64", True)
 
-from diffgw_reference import ppe as ref
+from tests import lean_ppe as lean
+from tests.lean_values import number, value
 
 t_ppe = importlib.import_module("torchwave.approximants.ppe")
 j_ppe = importlib.import_module("jaxwave.approximants.ppe")
@@ -21,14 +22,14 @@ j_ppe = importlib.import_module("jaxwave.approximants.ppe")
 @pytest.mark.parametrize("z", [0.1, 0.7, 2.0])
 def test_direct_paper_cosmology_with_h0_72(z):
     with mp.workdps(70):
-        d0 = ref.cosmological_d0(z, h0_km_s_mpc=72)
-        luminosity_distance = ref.cosmological_luminosity_distance(z, h0_km_s_mpc=72)
-        from_supplied_distance = ref.d0_from_luminosity_distance(
-            luminosity_distance / mp.mpf(ref._MPC), z
+        d0 = lean.direct_distance(z, 72, "cosmology_mean_m2")
+        luminosity_distance = lean.direct_distance(z, 72, "cosmology_mean_0")
+        from_supplied_distance = lean.distance_from_luminosity(
+            luminosity_distance / value("metres_per_mpc"), z
         )
         assert mp.almosteq(d0, from_supplied_distance)
-        expected = float(ref.paper_dispersion_phase(70, d0, 1e17, z))
-    distance_mpc = float(luminosity_distance / mp.mpf(ref._MPC))
+        expected = float(lean.dispersion(70, d0, 1e17, z))
+    distance_mpc = float(luminosity_distance / value("metres_per_mpc"))
     tv = t_ppe.modified_dispersion_phase_shift(torch.tensor(70.0, dtype=torch.float64), distance_mpc, 1e17, z)
     jv = j_ppe.modified_dispersion_phase_shift(jnp.asarray(70.0), distance_mpc, 1e17, z)
     np.testing.assert_allclose([tv.item(), float(jv)], expected, rtol=4e-13, atol=0)
@@ -41,12 +42,10 @@ def test_direct_paper_cosmology_with_h0_72(z):
 ])
 def test_paper_chirp_mass_phase_and_frontend_gradients(m1, m2, beta, b, f):
     with mp.workdps(70):
-        mc = ref.chirp_mass_seconds(m1, m2) * mp.mpf("299792458")**3 / (
-            mp.mpf("6.67430e-11") * mp.mpf("1.9884098706980507e30")
-        )
-        target = float(ref.paper_ppe_phase(f, m1, m2, beta, mp.mpf(b) / 3))
-        d_beta = target / beta
-        d_f = target * b / (3 * f)
+        mc = lean.chirp_mass(m1, m2)
+        target = float(lean.phase(f, m1, m2, beta, b))
+        d_beta = float(lean.phase(f, m1, m2, beta, b, wrt="beta"))
+        d_f = float(lean.phase(f, m1, m2, beta, b, wrt="f"))
         # A total-mass variable would be detectably different for nonzero b.
         if b != 0:
             wrong_mass = beta * (math.pi * (m1 + m2) * 4.925490947e-6 * f) ** (b / 3)
@@ -73,14 +72,13 @@ def test_paper_cosmological_d0_and_dispersion_frontends(z):
     wavelength = 1e17
     frequency = 70.0
     with mp.workdps(70):
-        d0 = ref.d0_from_luminosity_distance(distance, z)
-        expected = float(ref.paper_dispersion_phase(frequency, d0, wavelength, z))
+        d0 = lean.distance_from_luminosity(distance, z)
+        expected = float(lean.dispersion(frequency, d0, wavelength, z))
         if z > 0:
             # Direct H0 form and D_L-eliminated form must be identical.
-            h0 = ((1 + mp.mpf(z)) * mp.mpf("299792458") *
-                  ref._cosmology_integral(z, 0, mp.mpf("0.3"), mp.mpf("0.7")) /
-                  (mp.mpf(1000) * mp.mpf(distance)))
-            assert mp.almosteq(ref.cosmological_d0(z, h0), d0)
+            h0 = lean.direct_distance(z, 1, "cosmology_mean_0") / (
+                number(distance) * value("metres_per_mpc"))
+            assert mp.almosteq(lean.direct_distance(z, h0, "cosmology_mean_m2"), d0)
             local_substitute = distance * 3.085677581491367e22 / (1 + z)
             assert not math.isclose(float(d0), local_substitute, rel_tol=1e-4)
 
@@ -104,8 +102,8 @@ def test_infinite_wavelength_batched_and_phase_derivatives():
     assert np.array_equal(np.asarray(jg), np.zeros(3))
     wavelengths = np.array([np.inf, 1e17, 2e17])
     with mp.workdps(70):
-        d0_02 = ref.d0_from_luminosity_distance(300, 0.2)
-        target = np.array([0.0] + [float(ref.paper_dispersion_phase(ff, d0_02, ll, 0.2))
+        d0_02 = lean.distance_from_luminosity(300, 0.2)
+        target = np.array([0.0] + [float(lean.dispersion(ff, d0_02, ll, 0.2))
                                    for ff, ll in zip(freq[1:], wavelengths[1:])])
     tb = t_ppe.modified_dispersion_phase_shift(torch.tensor(freq), distance=300,
                                                 lambda_g=torch.tensor(wavelengths), z=0.2)
@@ -114,7 +112,7 @@ def test_infinite_wavelength_batched_and_phase_derivatives():
     np.testing.assert_allclose([*tb.numpy(), *np.asarray(jb)], [*target, *target], rtol=4e-13, atol=0)
 
     # Eq. (28): d(delta Psi)/df = -delta Psi/f at fixed D0.
-    d0 = float(ref.d0_from_luminosity_distance(300, 0.5))
+    d0 = float(lean.distance_from_luminosity(300, 0.5))
     ft = torch.tensor(80.0, dtype=torch.float64, requires_grad=True)
     tv = t_ppe.modified_dispersion_phase_shift(ft, lambda_g=1e17, z=0.5, d_alpha=d0)
     td = torch.autograd.grad(tv, ft)[0]
@@ -122,17 +120,18 @@ def test_infinite_wavelength_batched_and_phase_derivatives():
         return j_ppe.modified_dispersion_phase_shift(ff, lambda_g=1e17, z=0.5, d_alpha=d0)
 
     jv, jd = jax.jit(jax.value_and_grad(jf))(jnp.asarray(80.0))
-    np.testing.assert_allclose([td.item(), float(jd)], -tv.item() / 80, rtol=2e-14)
-    np.testing.assert_allclose(float(jv), tv.item(), rtol=3e-14)
+    with mp.workdps(70):
+        expected = lean.dispersion(80, d0, 1e17, 0.5)
+        derivative = lean.dispersion(80, d0, 1e17, 0.5, wrt="f")
+    np.testing.assert_allclose([td.item(), float(jd)], float(derivative), rtol=2e-14)
+    np.testing.assert_allclose([float(jv), tv.item()], float(expected), rtol=3e-14)
 
 
 def test_redshift_and_wavelength_derivatives_against_scalar():
     with mp.workdps(70):
-        def scalar(zz, ll):
-            return ref.paper_dispersion_phase(80, ref.d0_from_luminosity_distance(300, zz), ll, zz)
-
-        z_target = float(mp.diff(lambda zz: scalar(zz, mp.mpf("1e17")), mp.mpf("0.5")))
-        l_target = float(mp.diff(lambda ll: scalar(mp.mpf("0.5"), ll), mp.mpf("1e17")))
+        z_target = float(lean.dispersion_redshift_derivative(80, 300, 1e17, 0.5))
+        d0 = lean.distance_from_luminosity(300, 0.5)
+        l_target = float(lean.dispersion(80, d0, 1e17, 0.5, wrt="wavelength"))
     zt = torch.tensor(0.5, dtype=torch.float64, requires_grad=True)
     lt = torch.tensor(1e17, dtype=torch.float64, requires_grad=True)
     tv = t_ppe.modified_dispersion_phase_shift(torch.tensor(80.0, dtype=torch.float64), 300.0, lt, zt)
@@ -155,8 +154,8 @@ def test_carrier_adapter_sign_both_polarizations_and_d0_override():
             return jnp.ones_like(kw["f"], dtype=jnp.complex128) * (2 + 1j), jnp.ones_like(kw["f"], dtype=jnp.complex128) * (-1 + 3j)
 
     frequencies = np.array([40.0, 90.0, 180.0])
-    d0 = float(ref.d0_from_luminosity_distance(300, 0.5))
-    expected = np.array([complex(ref.carrier_multiplier(f, 30, 30, 0.001, -2, d0, 1e17, 0.5))
+    d0 = float(lean.distance_from_luminosity(300, 0.5))
+    expected = np.array([complex(lean.multiplier(f, 30, 30, 0, 0, 0.001, -2, d0, 1e17, 0.5))
                          for f in frequencies])
     kwargs = dict(mass1=30.0, mass2=30.0, beta_ppe=0.001, b_ppe=-2,
                   lambda_g=1e17, distance=300.0, redshift=0.5, d_alpha=d0)

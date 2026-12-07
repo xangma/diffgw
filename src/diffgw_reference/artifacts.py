@@ -12,6 +12,7 @@ import mpmath
 import sympy as sp
 
 from . import taylorf2 as ref
+from . import taylor_gradients
 
 
 CASES = (
@@ -28,6 +29,38 @@ def _digits(value):
     return mpmath.nstr(value.real, 65)
 
 
+def _converged(low, high, key):
+    with mpmath.workdps(160):
+        scale = max(abs(high), mpmath.mpf("1e-100"))
+        if abs(low - high) > scale * mpmath.mpf("1e-65"):
+            raise ArithmeticError(f"precision did not converge: {key}")
+        return _digits(high)
+
+
+def _waveform_snapshot(family, parameters, anchored, derivatives, *,
+                       fields=("amplitude", "phase", "h_plus", "h_cross"), coefficients=None):
+    """Evaluate the Lean value and tangent expressions at both working precisions."""
+    axes = tuple(dict.fromkeys(parameter for _, parameter in derivatives.values()))
+
+    def at(dps):
+        return taylor_gradients.waveform(parameters, family=family, anchored=anchored, axes=axes, dps=dps)
+
+    (low, low_jac), (high, high_jac) = at(100), at(160)
+    values = {key: _converged(low[key], high[key], key) for key in fields}
+    gradients = {
+        key: _converged(low_jac[field][axis], high_jac[field][axis], key)
+        for key, (field, axis) in derivatives.items()
+    }
+    return values | (coefficients or {}) | gradients
+
+
+def _coefficient_snapshot(ref, expressions, parameters):
+    return {
+        key: _converged(ref.evaluate(expr, parameters, dps=100), ref.evaluate(expr, parameters, dps=160), key)
+        for key, expr in expressions.items()
+    }
+
+
 def fixtures():
     result = {
         "spec_version": ref.SPEC_VERSION,
@@ -41,19 +74,10 @@ def fixtures():
         values = dict(f=frequency, M_sec=mass, eta=eta, D_sec="10000000000000000",
                       iota=inclination, tc="0.01", phic="0.2", f_ref="40")
         for use_ref in (False, True):
-            expressions = dict(ref.waveform_expr(reference_frequency=use_ref))
-            expressions["dphase_df"] = ref.derivative_expr(expressions["phase"], ref.F)
-            expressions["dphase_deta"] = ref.derivative_expr(expressions["phase"], ref.ETA)
-            expressions["dh_plus_dM_sec"] = ref.derivative_expr(expressions["h_plus"], ref.M_SEC)
-            numbers = {}
-            for key, expr in expressions.items():
-                # Near-reference mass-ratio derivatives cancel over 20 digits.
-                low = ref.evaluate(expr, values, dps=100)
-                high = ref.evaluate(expr, values, dps=160)
-                # Require agreement much tighter than FP64 frontend thresholds.
-                if abs(low - high) > max(abs(high), high.context.mpf("1e-100")) * high.context.mpf("1e-65"):
-                    raise ArithmeticError(f"precision did not converge: {name}/{use_ref}/{key}")
-                numbers[key] = _digits(high)
+            numbers = _waveform_snapshot("circular", values, use_ref, {
+                "dphase_df": ("phase", "f"), "dphase_deta": ("phase", "eta"),
+                "dh_plus_dM_sec": ("h_plus", "M_sec"),
+            })
             result["cases"].append({"name": name, "reference_frequency": use_ref,
                                     "parameters": values, "expected": numbers})
     return result

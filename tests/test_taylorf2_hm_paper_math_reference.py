@@ -15,6 +15,8 @@ import pytest
 sp = pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
 
+import taylor_lean_oracle as lean
+
 from diffgw_reference import taylorf2_hm as ref
 
 
@@ -97,8 +99,8 @@ def paper_projection(mode):
         ref.PHI0: sp.Rational(str(CASE["phi0"])),
     }
     return tuple(
-        complex(ref.evaluate(expression, values))
-        for expression in ref.projection(*mode)
+        complex(lean.evaluate(expression, values))
+        for expression in lean.projection(*mode)
     )
 
 

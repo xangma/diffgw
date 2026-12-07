@@ -1,7 +1,6 @@
-"""Complex-polarization IMRPhenomD check against the composed scalar reference."""
+"""Complex-polarization IMRPhenomD check against portable Lean waveform and tangent vectors."""
 
 import importlib
-from functools import lru_cache
 
 import numpy as np
 import pytest
@@ -9,6 +8,7 @@ import pytest
 sp = pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
 
+from scripts import lean_phenomd_waveform_vectors as lean
 from diffgw_reference import imrphenomd_waveform as ref
 from diffgw_reference import imrphenomd_intrinsic as full_ref
 
@@ -65,12 +65,7 @@ def _numbers(value, backend_name):
 def test_complete_complex_polarizations(backend, case, convention):
     """Absolute SI normalization, both complex signs, all branches and cutoff."""
     from diffgw_core.constants import MSUN_SEC
-    from diffgw_core.fits import TABLE_V_UNROUNDED_COEFFS
-
     name, model, array = backend
-    rows = {key: tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS[key])
-            for key in set(ref.amp.FIT_NAMES) | set(ref.phase.MODEL_FIT_NAMES)}
-    spec = ref.compose(*case, 400., .09, .014, coefficient_rows=rows)
     m_sec_frontend = sum(case[:2]) * MSUN_SEC
     # Both sides of amplitude/phase joins, merger-ringdown, and the default cutoff.
     us = np.array([.010, .014-1e-6, .014+1e-6, .018-1e-6,
@@ -91,11 +86,7 @@ def test_complete_complex_polarizations(backend, case, convention):
         kwargs["f_ref"] = array(ref_frequency)
     actual = model()(**kwargs) if name == "torch" else model.evaluate(**kwargs)
     actual_plus, actual_cross, actual_phase = (_numbers(x, name) for x in actual)
-    expected = np.array([
-        spec.evaluate(f, inclination=.7, tc=.003, phic=.23,
-                      convention=convention,
-                      f_ref_hz=ref_frequency if convention == "reference_frequency" else None)
-        for f in frequencies], dtype=complex)
+    expected = np.array([lean.strain(case, "held", u, convention) for u in us], dtype=complex)
     # Comparison is direct, without phase/time alignment or amplitude rescaling.
     np.testing.assert_allclose(actual_plus, expected[:, 0], rtol=3e-8, atol=1e-31)
     np.testing.assert_allclose(actual_cross, expected[:, 1], rtol=3e-8, atol=1e-31)
@@ -122,12 +113,8 @@ def test_polarization_geometry_and_distance_scaling():
 def derivative_spec():
     """Use the declared unequal-spin binary and explicit inherited fit rows."""
     from diffgw_core.constants import MSUN_SEC
-    from diffgw_core.fits import TABLE_V_UNROUNDED_COEFFS
-
     case = CASES[1]
-    rows = {key: tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS[key])
-            for key in set(ref.amp.FIT_NAMES) | set(ref.phase.MODEL_FIT_NAMES)}
-    return case, ref.compose(*case, 400., .09, .014, coefficient_rows=rows), sum(case[:2])*MSUN_SEC
+    return case, sum(case[:2])*MSUN_SEC
 
 
 def _complex_derivative(backend, case, m_sec, u, parameter, convention):
@@ -189,24 +176,20 @@ def _assert_complex_derivative(actual, expected):
                                           (.028, "reference_frequency")))
 def test_complex_frequency_gradients(backend, derivative_spec, u, convention):
     """Compare the full complex frequency slope in all smooth branches."""
-    case, spec, m_sec = derivative_spec
+    case, m_sec = derivative_spec
     actual, frequency, f_ref = _complex_derivative(
         backend, case, m_sec, u, "frequency_hz", convention)
-    expected = spec.evaluate_derivative(
-        frequency, "frequency_hz", inclination=.7, tc=.003, phic=.23,
-        convention=convention,
-        f_ref_hz=f_ref if convention == "reference_frequency" else None)
+    expected = lean.strain(case, "smooth", u, convention, "held." + "frequency_hz")
     _assert_complex_derivative(actual, expected)
 
 
 @pytest.mark.parametrize("parameter", ("distance_mpc", "inclination", "tc", "phic"))
 def test_complex_extrinsic_gradients(backend, derivative_spec, parameter):
     """Check four independently derived polarizations/phase identities."""
-    case, spec, m_sec = derivative_spec
+    case, m_sec = derivative_spec
     actual, frequency, _ = _complex_derivative(
         backend, case, m_sec, .028, parameter, "coalescence")
-    expected = spec.evaluate_derivative(
-        frequency, parameter, inclination=.7, tc=.003, phic=.23)
+    expected = lean.strain(case, "smooth", .028, "coalescence", "held." + parameter)
     _assert_complex_derivative(actual, expected)
 
 
@@ -216,13 +199,10 @@ def test_complex_extrinsic_gradients(backend, derivative_spec, parameter):
                                           (.028, "reference_frequency")))
 def test_complex_mass_scale_gradient(backend, derivative_spec, u, convention):
     """Scale both masses together while holding eta, spins and QNMs fixed."""
-    case, spec, m_sec = derivative_spec
+    case, m_sec = derivative_spec
     actual, frequency, f_ref = _complex_derivative(
         backend, case, m_sec, u, "mass_scale", convention)
-    expected = spec.evaluate_derivative(
-        frequency, "mass_scale", inclination=.7, tc=.003, phic=.23,
-        convention=convention,
-        f_ref_hz=f_ref if convention == "reference_frequency" else None)
+    expected = lean.strain(case, "smooth", u, convention, "held." + "mass_scale")
     _assert_complex_derivative(actual, expected)
 
 
@@ -273,13 +253,11 @@ def test_full_remnant_qnm_and_tangents(backend, full_intrinsic_inputs, parameter
     """Check analytic remnant plus spline chain slopes before waveform composition."""
     case, _, options = full_intrinsic_inputs
     name, model, array = backend
-    expected = full_ref.remnant_qnm(*case, **{
-        key: options[key] for key in ("knot_spins", "cyclic_ordinates", "remnant_rows")})
+    expected = lean.datum(case, "rem")[:4]
     actual = model.remnant_properties(*(array(x) for x in case))
     np.testing.assert_allclose([float(x) for x in actual],
                                [float(x) for x in expected], rtol=3e-11, atol=2e-12)
-    tangent = full_ref.qnm_tangent(*case, parameter, **{
-        key: options[key] for key in ("knot_spins", "cyclic_ordinates", "remnant_rows")})
+    tangent = lean.datum(case, "drem." + parameter)
     total = sum(case[:2])
     q0 = case[0] / case[1]
 
@@ -316,7 +294,6 @@ def test_full_intrinsic_polarizations(backend, full_intrinsic_inputs, u, convent
     name, model, array = backend
     frequency = u / m_sec
     f_ref = .024 / m_sec
-    spec = full_ref.compose(*case, 400., **options)
     kwargs = dict(f=array([frequency]), mass1=array(case[0]), mass2=array(case[1]),
                   chi1=array(case[2]), chi2=array(case[3]), distance=array(400.),
                   inclination=array(.7), tc=array(.003), phic=array(.23),
@@ -324,9 +301,7 @@ def test_full_intrinsic_polarizations(backend, full_intrinsic_inputs, u, convent
     if convention == "reference_frequency":
         kwargs["f_ref"] = array(f_ref)
     actual = model()(**kwargs) if name == "torch" else model.evaluate(**kwargs)
-    expected = spec.evaluate(frequency, inclination=.7, tc=.003, phic=.23,
-                             convention=convention,
-                             f_ref_hz=f_ref if convention == "reference_frequency" else None)
+    expected = lean.strain(case, "smooth", u, convention)
     np.testing.assert_allclose([complex(_numbers(x[0], name)) for x in actual],
                                expected[:2], rtol=3e-8, atol=1e-31)
 
@@ -355,27 +330,19 @@ def test_high_spin_complete_complex_waveform(
         backend, high_spin_options, case, clamped, convention):
     """Exercise signed Kerr continuation, remnant cap, joins and cutoff."""
     name, model, array = backend
-    options = high_spin_options
-    raw_spin = float(full_ref.remnant_expressions(
-        *case, remnant_rows=options["remnant_rows"])[2])
+    raw_spin = lean.datum(case, "rem")[4]
     expected_spin = float(np.clip(raw_spin, -.999, .999))
     assert abs(expected_spin) > .994
     assert (abs(raw_spin) > .999) == clamped
-    expected_remnant = full_ref.remnant_qnm(*case, **{
-        key: options[key] for key in (
-            "knot_spins", "cyclic_ordinates", "remnant_rows", "generated_splines")})
+    expected_remnant = lean.datum(case, "rem")[:4]
     actual_remnant = model.remnant_properties(*(array(value) for value in case))
     np.testing.assert_allclose([float(value) for value in actual_remnant],
                                [float(value) for value in expected_remnant],
                                rtol=3e-11, atol=2e-12)
 
-    spec = full_ref.compose(*case, 400., **options)
-    joins = [float(spec.amplitude[key]) for key in ("f1", "f3")]
-    joins += [float(spec.phase[key]) for key in ("f1", "f2")]
-    us = np.array(sorted({.010, .025, .199, .201,
-                          *(join + side * 1e-5 for join in joins
-                            for side in (-1, 1))}))
-    m_sec = float(spec.m_sec)
+    from diffgw_core.constants import MSUN_SEC
+    us = np.asarray(sorted(lean.datum(case, "high.grid")))
+    m_sec = sum(case[:2]) * MSUN_SEC
     frequencies = us / m_sec
     f_ref = .024 / m_sec
     kwargs = dict(f=array(frequencies), mass1=array(case[0]),
@@ -387,11 +354,7 @@ def test_high_spin_complete_complex_waveform(
         kwargs["f_ref"] = array(f_ref)
     actual = model()(**kwargs) if name == "torch" else model.evaluate(**kwargs)
     plus, cross, phase = (_numbers(value, name) for value in actual)
-    expected = np.array([
-        spec.evaluate(f, inclination=.7, tc=.003, phic=.23,
-                      convention=convention,
-                      f_ref_hz=f_ref if convention == "reference_frequency" else None)
-        for f in frequencies], dtype=complex)
+    expected = np.asarray([lean.strain(case, "high", u, convention) for u in us])
     np.testing.assert_allclose(plus[:-1], expected[:-1, 0], rtol=3e-7, atol=1e-40)
     np.testing.assert_allclose(cross[:-1], expected[:-1, 1], rtol=3e-7, atol=1e-40)
     np.testing.assert_allclose(phase[:-1], expected[:-1, 2].real,
@@ -413,15 +376,11 @@ def test_high_spin_complex_intrinsic_derivatives(
     """Check the full complex Jacobian through both Kerr branches and the cap."""
     from diffgw_core.constants import MSUN_SEC
 
-    raw_spin = float(full_ref.remnant_expressions(
-        *case, remnant_rows=high_spin_options["remnant_rows"])[2])
+    raw_spin = lean.datum(case, "rem")[4]
     assert abs(raw_spin) > .994
     assert (abs(raw_spin) > .999) == clamped
     m_sec = sum(case[:2]) * MSUN_SEC
-    expected = full_ref.polarization_derivative(
-        *case, 400., u / m_sec, parameter, **high_spin_options,
-        inclination=.7, tc=.003, phic=.23, convention=convention,
-        f_ref_hz=.024 / m_sec if convention == "reference_frequency" else None)
+    expected = lean.strain(case, "smooth", u, convention, parameter)
     actual = _full_intrinsic_autodiff(
         backend, case, m_sec, parameter, u, convention)
     _assert_complex_derivative(actual, expected)
@@ -451,23 +410,20 @@ def test_high_spin_derivative_stencil_converges(high_spin_options, case):
         *args, step="0.0002", **kwargs)
     fine = full_ref.polarization_derivative(
         *args, step="0.0001", **kwargs)
-    scale = max(abs(z) for z in fine)
+    target = np.asarray(lean.strain(case, "smooth", .028, "coalescence", "mass_ratio")[:2])
+    scale = np.max(np.abs(target))
     np.testing.assert_allclose(np.asarray(coarse) / scale,
                                np.asarray(fine) / scale,
                                rtol=2e-7, atol=2e-7)
+    np.testing.assert_allclose(np.asarray(fine) / scale, target / scale, rtol=2e-7, atol=2e-7)
 
 
 @pytest.fixture(scope="module")
 def full_intrinsic_expected(full_intrinsic_inputs):
-    case, m_sec, options = full_intrinsic_inputs
+    case, _, _ = full_intrinsic_inputs
 
-    @lru_cache(maxsize=None)
     def expected(parameter, u, convention):
-        f_ref = .024 / m_sec
-        return full_ref.polarization_derivative(
-            *case, 400., u / m_sec, parameter, **options,
-            inclination=.7, tc=.003, phic=.23, convention=convention,
-            f_ref_hz=f_ref if convention == "reference_frequency" else None)
+        return lean.strain(case, "smooth", u, convention, parameter)
 
     return expected
 
@@ -479,7 +435,7 @@ def full_intrinsic_expected(full_intrinsic_inputs):
                                           (.028, "reference_frequency")))
 def test_full_intrinsic_derivatives(backend, full_intrinsic_inputs,
                                     full_intrinsic_expected, parameter, u, convention):
-    """Compare full-chain fourth-order scalar slopes with Torch/JAX autodiff."""
+    """Compare full-chain Lean forward jets with Torch/JAX autodiff."""
     case, m_sec, _ = full_intrinsic_inputs
     actual = _full_intrinsic_autodiff(backend, case, m_sec, parameter, u, convention)
     _assert_complex_derivative(actual, full_intrinsic_expected(parameter, u, convention))
@@ -528,8 +484,9 @@ def test_full_intrinsic_derivative_stencil_converges(full_intrinsic_inputs):
         *case, 400., .08 / m_sec, "chi1", **options, step="0.0001", **kwargs)
     fine = full_ref.polarization_derivative(
         *case, 400., .08 / m_sec, "chi1", **options, step="0.00005", **kwargs)
-    _assert_complex_derivative(np.array([fine[0].real, fine[0].imag,
-                                         fine[1].real, fine[1].imag]), coarse)
+    fine_channels = np.array([fine[0].real, fine[0].imag, fine[1].real, fine[1].imag])
+    _assert_complex_derivative(fine_channels, coarse)
+    _assert_complex_derivative(fine_channels, lean.strain(case, "smooth", .08, "coalescence", "chi1"))
 
 
 def test_full_intrinsic_explicit_knot_crossing_is_rejected(full_intrinsic_inputs):
@@ -540,28 +497,29 @@ def test_full_intrinsic_explicit_knot_crossing_is_rejected(full_intrinsic_inputs
 
 
 def test_full_intrinsic_default_step_avoids_knot(full_intrinsic_inputs):
-    case, m_sec, options = full_intrinsic_inputs
+    case, _, options = full_intrinsic_inputs
+    frequency, pr, pi, cr, ci, _ = lean.datum(case, "stencil.knot")
     near_knot = (case[0], case[1], .4485, case[3])
     final_spin = float(full_ref.remnant_expressions(
         *near_knot, remnant_rows=options["remnant_rows"])[2])
     assert .720 < final_spin < .7201
     with pytest.raises(ValueError, match="QNM spline knot"):
         full_ref.polarization_derivative(
-            *near_knot, 400., .08 / m_sec, "chi1", **options,
+            *near_knot, 400., frequency, "chi1", **options,
             step="0.0001")
     kwargs = dict(inclination=.7, tc=.003, phic=.23)
     adaptive = full_ref.polarization_derivative(
-        *near_knot, 400., .08 / m_sec, "chi1", **options, **kwargs)
+        *near_knot, 400., frequency, "chi1", **options, **kwargs)
     fine = full_ref.polarization_derivative(
-        *near_knot, 400., .08 / m_sec, "chi1", **options,
+        *near_knot, 400., frequency, "chi1", **options,
         step="0.0000125", **kwargs)
     np.testing.assert_allclose(adaptive, fine, rtol=1e-10, atol=1e-31)
+    np.testing.assert_allclose(fine, [complex(pr, pi), complex(cr, ci)], rtol=1e-10, atol=1e-31)
 
 
 def test_full_intrinsic_moving_join_step_policy(full_intrinsic_inputs):
     case, _, options = full_intrinsic_inputs
-    spec = full_ref.compose(*case, 400., **options)
-    frequency = (float(spec.amplitude["f3"]) + 1e-7) / float(spec.m_sec)
+    frequency, pr, pi, cr, ci, _ = lean.datum(case, "stencil.join")
     kwargs = dict(inclination=.7, tc=.003, phic=.23)
     with pytest.raises(ValueError, match="waveform branch"):
         full_ref.polarization_derivative(
@@ -573,6 +531,7 @@ def test_full_intrinsic_moving_join_step_policy(full_intrinsic_inputs):
         *case, 400., frequency, "chi2", **options,
         step="0.00000625", **kwargs)
     np.testing.assert_allclose(adaptive, fine, rtol=1e-9, atol=1e-31)
+    np.testing.assert_allclose(fine, [complex(pr, pi), complex(cr, ci)], rtol=1e-9, atol=1e-31)
 
 
 @pytest.mark.parametrize("case", ((30., 30., .35, -.2),
@@ -585,9 +544,7 @@ def test_full_intrinsic_derivative_grid(backend, full_intrinsic_inputs,
 
     _, _, options = full_intrinsic_inputs
     m_sec = sum(case[:2]) * MSUN_SEC
-    expected = full_ref.polarization_derivative(
-        *case, 400., .028 / m_sec, parameter, **options,
-        inclination=.7, tc=.003, phic=.23)
+    expected = lean.strain(case, "smooth", .028, "coalescence", parameter)
     actual = _full_intrinsic_autodiff(backend, case, m_sec, parameter, .028)
     _assert_complex_derivative(actual, expected)
 
@@ -598,12 +555,9 @@ def test_full_intrinsic_derivative_near_moving_join(
         backend, full_intrinsic_inputs, join, side):
     """Check both sides of the amplitude peak and ringdown phase join."""
     case, m_sec, options = full_intrinsic_inputs
-    spec = full_ref.compose(*case, 400., **options)
-    u = float(spec.amplitude["f3"] if join == "amplitude"
-              else spec.phase["f2"]) + side * .0002
-    expected = full_ref.polarization_derivative(
-        *case, 400., u / m_sec, "chi1", **options,
-        inclination=.7, tc=.003, phic=.23)
+    joins = lean.datum(case, "joins")
+    u = joins[1 if join == "amplitude" else 3] + side*.0002
+    expected = lean.strain(case, "near", u, "coalescence", "chi1")
     actual = _full_intrinsic_autodiff(backend, case, m_sec, "chi1", u)
     _assert_complex_derivative(actual, expected)
 

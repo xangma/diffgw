@@ -53,6 +53,12 @@ gen = jaxwave.WaveformGenerator(
 hp, hc = gen.generate_fd_waveform(mass1=30.0, mass2=25.0, chi1=0.1, chi2=0.0)
 ```
 
+With `use_jit=True`, masses and `f_ref` can vary on the configured grid.
+Overriding that grid or a static model option at call time uses eager dispatch
+for that call. In both frontends, keyword arguments override the parameter
+mapping, which overrides constructor defaults. This order also applies to aliases
+such as `distance` and `luminosity_distance`.
+
 ### Just-In-Time Compilation (`@jax.jit`)
 The following IMRPhenomD path supports JAX tracing and XLA compilation. Transformation support is model- and option-dependent; external-data callbacks and numerical solvers require separate checks:
 

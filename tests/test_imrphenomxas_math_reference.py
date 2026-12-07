@@ -7,10 +7,14 @@ import numpy as np
 import pytest
 
 sp = pytest.importorskip("sympy")
-pytest.importorskip("mpmath")
+mp = pytest.importorskip("mpmath")
 
 from diffgw_reference import imrphenomxas_intermediate as ref
 from diffgw_reference import imrphenomxas_fifth_order as fifth
+from diffgw_reference.lean_expressions import formula, formula_partial
+from scripts.lean_phenomxas_expressions import exact_value
+from scripts.phenomxas_waveform_oracle import compose
+from tests import lean_xas_collocation as lean
 
 # Magnitudes from the pinned LALSuite 7.21 / LALSimulation 5.3.1 binary via
 # SimInspiralChooseFDWaveform(IMRPhenomXAS), default options, CPU FP64:
@@ -24,8 +28,9 @@ LAL_XAS_AMPLITUDE_FIXTURE = (
 )
 
 
-def exact(value):
-    return sp.Rational(str(value))
+def _amplitude_jet(name, f, lo, hi, k, coefficients):
+    inputs = dict(f=f, lo=lo, hi=hi, k=k, **{f"c{i}": c for i, c in enumerate(coefficients)})
+    return formula(name, **inputs), formula_partial(name, "f", **inputs)
 
 
 @pytest.fixture(params=("torch", "jax"))
@@ -61,8 +66,7 @@ def test_paper_quartic_and_physical_slope_constraints():
     """Recover a known quartic from physical A and A' at Table-2 nodes."""
     f1, f3, k = sp.Rational(1, 50), sp.Rational(1, 10), sp.Rational(3, 2)
     original = tuple(map(sp.Rational, (1, 2, -1, 3, 2)))
-    amplitude = ref.paper_amplitude(f1=f1, f3=f3, k=k, coefficients=original)
-    slope = sp.diff(amplitude, ref.F)
+    amplitude, slope = _amplitude_jet("xas_quartic", ref.F, f1, f3, k, original)
     f2 = (f1 + f3) / 2
     fitted = ref.physical_collocation_coefficients(
         f1, f3, amplitude.subs(ref.F, f1), slope.subs(ref.F, f1),
@@ -82,8 +86,7 @@ def test_paper_fifth_order_and_physical_slope_constraints():
     f1, f2, f3, f4 = nodes
     k = sp.Rational(3, 2)
     original = tuple(map(sp.Rational, (1, 2, -1, 3, 2, -2)))
-    amplitude = fifth.paper_amplitude(f1=f1, f4=f4, k=k, coefficients=original)
-    slope = sp.diff(amplitude, fifth.F)
+    amplitude, slope = _amplitude_jet("xas_quintic", fifth.F, f1, f4, k, original)
     values = tuple(amplitude.subs(fifth.F, node) for node in nodes)
     d1, d4 = slope.subs(fifth.F, f1), slope.subs(fifth.F, f4)
     fitted = fifth.physical_collocation_coefficients(
@@ -116,10 +119,11 @@ def test_fifth_order_reference_only_evidence():
 def test_observed_quartic_and_normalization_distinction():
     f1, f3, k = sp.Rational(1, 50), sp.Rational(1, 10), sp.Rational(3, 2)
     original = tuple(map(sp.Rational, (1, 2, -1, 3, 2)))
-    observed = ref.observed_amplitude(f1=f1, f3=f3, k=k, coefficients=original)
+    observed, slope = _amplitude_jet("xas_carrier", ref.F, f1, f3, k, original)
+    candidate = ref.observed_amplitude(f1=f1, f3=f3, k=k, coefficients=original)
+    assert sp.simplify(candidate - observed) == 0
     paper = ref.paper_amplitude(f1=f1, f3=f3, k=k, coefficients=original)
     assert sp.simplify(paper / observed - ref.F ** -sp.Rational(7, 6)) == 0
-    slope = sp.diff(observed, ref.F)
     midpoint = (f1 + f3) / 2
     fitted = ref.observed_collocation_coefficients(
         f1, f3, observed.subs(ref.F, f1), slope.subs(ref.F, f1),
@@ -154,21 +158,12 @@ def test_full_frontend_intermediate_amplitude_shape(backend, m1, m2, chi1, chi2)
         actual = np.abs(hp.detach().cpu().numpy())
     else:
         actual = np.abs(np.asarray(hp))
-    coefficients = tuple(float(getattr(state, f"c{i}_amp")) for i in range(5))
-    expected = np.asarray([
-        float(ref.observed_amplitude(
-            exact(f), exact(f1), exact(f3), 1, tuple(map(exact, coefficients))
-        ).evalf(40))
-        for f in mf
-    ])
+    lo, hi, *coefficients = compose(m1, m2, chi1, chi2, 500).amplitude[1].parameters
+    with mp.workdps(50):
+        expected = np.asarray([float(lean.amplitude(coefficients, f, lo, hi)) for f in mf])
+        printed = np.asarray([float(lean.amplitude(coefficients, f, lo, hi, "xas_quartic")) for f in mf])
     np.testing.assert_allclose(actual / actual[2], expected / expected[2],
                                rtol=3e-12, atol=3e-12)
-    printed = np.asarray([
-        float(ref.paper_amplitude(
-            exact(f), exact(f1), exact(f3), 1, tuple(map(exact, coefficients))
-        ).evalf(40))
-        for f in mf
-    ])
     assert np.max(np.abs(actual / actual[2] - printed / printed[2])) > 0.1
 
 
@@ -197,21 +192,31 @@ def test_full_frontend_intermediate_boundary_construction(
         state.f_damp, state.width_rd / state.f_damp, state.lam, state.a_r,
         midpoint,
     )
-    scalar = lambda value: sp.Float(str(float(value)), 40)
+    def scalar(value):
+        return sp.Float(str(float(value)), 40)
     scalars = tuple(
         tuple(scalar(x) for x in value) if isinstance(value, tuple)
         else scalar(value)
         for value in arguments
     )
-    f1, f3 = scalars[:2]
+    f1, f3, eta, spin1, spin2, delta, rho, rd, damp, sigma, lam, height, mid = scalars
     assert 0 < f1 < f3
-    expected = ref.carrier_boundary_coefficients(*scalars)
+    scalar_fit = ref.carrier_boundary_coefficients(*scalars)
+    expected = compose(m1, m2, chi1, chi2, 500).amplitude[1].parameters[2:]
     actual = [float(getattr(state, f"c{i}_amp")) for i in range(5)]
-    np.testing.assert_allclose(actual, [float(sp.N(x, 35)) for x in expected],
-                               rtol=3e-10, atol=3e-9)
-    boundary = ref.carrier_boundary_conditions(*scalars)
+    for fit in (actual, [float(x) for x in scalar_fit]):
+        np.testing.assert_allclose(fit, expected, rtol=3e-10, atol=3e-9)
+    # The same supplied decimal calibration feeds both sides of this local
+    # construction. Lean supplies the inspiral/ringdown shapes and their Mf
+    # derivatives, including the frequency-dependent physical normalization.
+    left = (f1, eta, delta, spin1, spin2, *rho)
+    right = (f3, rd, damp, sigma, lam, height)
+    boundary = (exact_value("inspiralBoundary", *left), exact_value("inspiralBoundary", *left, derivative="f"),
+                mid, exact_value("ringBoundary", *right), exact_value("ringBoundary", *right, derivative="f"))
+    for i, (actual, target) in enumerate(zip(ref.carrier_boundary_conditions(*scalars), boundary, strict=True)):
+        assert abs(float(actual - target)) < (1e-23 if i in (1, 4) else 1e-25)
     polynomial = ref.observed_amplitude(
-        f1=f1, f3=f3, k=1, coefficients=expected
+        f1=f1, f3=f3, k=1, coefficients=scalar_fit
     )
     derivative = sp.diff(polynomial, ref.F)
     for frequency, value in ((f1, boundary[0]), ((f1 + f3) / 2, boundary[2]),
@@ -248,43 +253,54 @@ def test_frontend_quartic_against_scalar_matrix_solve(
     _, solve, array = backend
     v1, v2, v3 = values
     d1, d3 = slopes
-    expected = ref.collocation_coefficients(*map(exact, (f1, f3, v1, d1, v2, v3, d3)))
+    with mp.workdps(50):
+        expected = lean.coefficients(f1, f3, v1, d1, v2, v3, d3)
+        for f, v in ((f1, v1), ((f1 + f3) / 2, v2), (f3, v3)):
+            np.testing.assert_allclose(float(lean.amplitude(expected, f, f1, f3)), v, rtol=2e-13, atol=2e-13)
+        for f, d in ((f1, d1), (f3, d3)):
+            slope = lean.amplitude(expected, f, f1, f3, derivative="f")
+            np.testing.assert_allclose(float(slope), d, rtol=2e-12, atol=2e-12)
     actual = solve(*map(array, (f1, f3, v1, d1, v2, v3, d3)))
     np.testing.assert_allclose([float(x) for x in actual], [float(x) for x in expected],
                                rtol=2e-13, atol=2e-13)
-    amp = ref.normalized_amplitude(f1=exact(f1), f3=exact(f3), coefficients=expected)
-    slope = sp.diff(amp, ref.F)
-    for f, v in ((f1, v1), ((f1 + f3) / 2, v2), (f3, v3)):
-        np.testing.assert_allclose(float(sp.N(amp.subs(ref.F, exact(f)), 40)), v,
-                                   rtol=2e-13, atol=2e-13)
-    for f, d in ((f1, d1), (f3, d3)):
-        np.testing.assert_allclose(float(sp.N(slope.subs(ref.F, exact(f)), 40)), d,
-                                   rtol=2e-12, atol=2e-12)
 
 
 def test_midpoint_coefficient_derivative(backend):
     """Differentiate the independent matrix solve and each native helper."""
     name, solve, array = backend
-    v2 = sp.Symbol("v2", positive=True)
-    coefficient = ref.collocation_coefficients(
-        exact(.014), exact(.08), exact(1.25), exact(1.2), v2,
-        exact(.92), exact(-.7)
-    )[2]
-    expected = float(sp.N(sp.diff(coefficient, v2).subs(v2, exact(1.4)), 40))
+    with mp.workdps(50):
+        expected = np.array(lean.midpoint_sensitivity(.014, .08, "1.4"), dtype=float)
+    # Independent Hermite control: the polynomial with midpoint value 1
+    # and double zeros at both endpoints is 16 t²(1-t)².
+    np.testing.assert_allclose(expected, np.array([0, 0, -16, 32, -16]) / 1.4**2,
+                               rtol=2e-15, atol=0)
     arguments = tuple(map(array, (.014, .08, 1.25, 1.2, 1.4, .92, -.7)))
     if name == "torch":
         import torch
 
-        variable = arguments[4].clone().requires_grad_()
-        actual = torch.autograd.grad(solve(*arguments[:4], variable, *arguments[5:])[2],
-                                     variable)[0]
+        actual = torch.autograd.functional.jacobian(
+            lambda v: torch.stack(solve(*arguments[:4], v, *arguments[5:])), arguments[4]
+        ).detach().cpu().numpy()
     else:
         import jax
 
-        actual = jax.grad(lambda value: solve(*arguments[:4], value, *arguments[5:])[2])(
-            arguments[4]
-        )
-    np.testing.assert_allclose(float(actual), expected, rtol=2e-12, atol=2e-12)
+        actual = np.asarray(jax.jacfwd(lambda v: solve(*arguments[:4], v, *arguments[5:]))(arguments[4]))
+    np.testing.assert_allclose(actual, expected, rtol=2e-12, atol=2e-12)
+
+
+def test_endpoint_and_midpoint_tangents_use_exported_derivatives(monkeypatch):
+    def unexpected_diff(*args, **kwargs):
+        pytest.fail("the derivative must come from the checked Lean export")
+
+    monkeypatch.setattr(sp, "diff", unexpected_diff)
+    monkeypatch.setattr(mp, "diff", unexpected_diff)
+    _, slope = _amplitude_jet("xas_carrier", 2, 1, 3, 1, (1, 2, 0, 0, 0))
+    assert slope == -sp.Rational(1, 4)
+    # The physical normalization remains frequency dependent even when the
+    # normalized ringdown shape is stationary at its center.
+    assert exact_value("ringBoundary", 1, 1, 1, 1, 0, 1, derivative="f") == -sp.Rational(7, 6)
+    with mp.workdps(50):
+        assert lean.midpoint_sensitivity(1, 3, 2) == (0, 0, -4, 8, -4)
 
 
 def test_batched_quartic_and_jax_jit(backend):
@@ -300,7 +316,7 @@ def test_batched_quartic_and_jax_jit(backend):
         solve = jax.jit(solve)
     actual = np.asarray([np.asarray(value) for value in solve(*columns)]).T
     expected = np.asarray([
-        [float(value) for value in ref.collocation_coefficients(*map(exact, case))]
+        [float(value) for value in lean.coefficients(*case)]
         for case in cases
     ])
     np.testing.assert_allclose(actual, expected, rtol=2e-13, atol=2e-13)

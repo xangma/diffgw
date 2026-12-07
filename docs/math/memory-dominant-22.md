@@ -98,7 +98,7 @@ normalization constant.
 The maintained gate checks the Favata projection integral at 70 digits, exact
 full-pattern reconstruction at four inclinations, the 4-sample nonuniform-grid
 linear-mode $h_{20}$ and $h_+$ values, Torch/JAX slope and inclination
-autodiff against scalar analytic/mpmath derivatives, and JAX `jit` at CPU
+autodiff against Lean derivatives of the sampled flux and angular projection, and JAX `jit` at CPU
 float64. The thresholds are relative `5e-13`, absolute `1e-35` for strain,
 and zero absolute tolerance for the nonzero slope derivative. A separate strict
 expected failure records the legacy mode-sum coefficient mismatch. These are sampled

@@ -24,6 +24,7 @@ from jaxwave.conversions import (
     tidal_combinations,
     kerr_isco_frequency,
 )
+from diffgw_core.waveform_grid import on_frequency_grid
 from diffgw_core.windowing import jax_planck_taper
 
 
@@ -294,8 +295,8 @@ class TaylorF2:
 
         psi_raw = -(PI / 4.0) + (3.0 / (128.0 * eta * v5)) * pn_sum
 
-        t_c_t = expand_if_needed(as_array(tc, dtype=f.dtype))
-        phi_c_t = expand_if_needed(as_array(phic, dtype=f.dtype))
+        t_c_t = on_frequency_grid(as_array(tc, dtype=f.dtype), f)
+        phi_c_t = on_frequency_grid(as_array(phic, dtype=f.dtype), f)
 
         conv = reference_frame if reference_frame is not None else (
             phasing_convention if phasing_convention is not None else ("reference_frequency" if f_ref is not None else "coalescence")
@@ -320,8 +321,8 @@ class TaylorF2:
                 chi2=chi2,
                 lambda1=lambda1,
                 lambda2=lambda2,
-                tc=jnp.zeros_like(t_c_t),
-                phic=jnp.zeros_like(phi_c_t),
+                tc=0.0,
+                phic=0.0,
                 f_ref=None,
                 quad_monopole1=quad_monopole1,
                 quad_monopole2=quad_monopole2,
@@ -349,27 +350,15 @@ class TaylorF2:
         total_mass = mass1 + mass2
         eta = component_masses_to_eta(mass1, mass2)
 
-        m_sec = total_mass * MSUN_SEC
-        d_sec = (distance * MPC_SI) / C_SI
+        m_sec = on_frequency_grid(total_mass * MSUN_SEC, f)
+        eta = on_frequency_grid(eta, f)
+        d_sec = on_frequency_grid((distance * MPC_SI) / C_SI, f)
 
-        is_batched = total_mass.ndim >= 1
-        if f.ndim == 1 and is_batched:
-            f_eval = jnp.expand_dims(f, 0)
-            m_sec = jnp.expand_dims(m_sec, -1)
-            eta = jnp.expand_dims(eta, -1)
-            d_sec = jnp.expand_dims(d_sec, -1)
-        else:
-            f_eval = f
-            if m_sec.ndim >= 1 and f_eval.ndim > m_sec.ndim:
-                m_sec = jnp.expand_dims(m_sec, -1)
-                eta = jnp.expand_dims(eta, -1)
-                d_sec = jnp.expand_dims(d_sec, -1)
-
-        f_eval_safe = jnp.maximum(f_eval, 1e-8)
+        f_eval_safe = jnp.maximum(f, 1e-8)
         prefactor = jnp.sqrt(5.0 * eta / 24.0) / (PI ** (2.0 / 3.0) * d_sec)
         a0 = prefactor * (m_sec ** (5.0 / 6.0))
         amp = a0 * (f_eval_safe ** (-7.0 / 6.0))
-        amp = jnp.where(f_eval > 0.0, amp, jnp.zeros_like(amp))
+        amp = jnp.where(f > 0.0, amp, jnp.zeros_like(amp))
         return amp
 
     @staticmethod
@@ -446,19 +435,14 @@ class TaylorF2:
             distance=dist,
         )
 
-        cos_i = jnp.cos(inc)
+        cos_i = on_frequency_grid(jnp.cos(inc), f)
         plus_factor = 0.5 * (1.0 + cos_i * cos_i)
         cross_factor = cos_i
 
-        f_eval = jnp.expand_dims(f, 0) if (m1.ndim >= 1 and f.ndim == 1) else f
-
-        if (m1.ndim >= 1) and (f_eval.ndim > m1.ndim):
-            plus_factor = jnp.expand_dims(plus_factor, -1)
-            cross_factor = jnp.expand_dims(cross_factor, -1)
-
-        # Cutoff frequency
+        # Cutoff frequency, broadcast over the frequency axis for each binary.
         if f_isco_cutoff:
             total_mass = m1 + m2
+            f_eval = jnp.expand_dims(f, 0) if total_mass.ndim >= 1 and f.ndim == 1 else f
             if isco_type.lower() == "kerr":
                 chi_eff = (m1 * s1 + m2 * s2) / total_mass
                 f_isco = kerr_isco_frequency(total_mass, chi_eff)
@@ -466,7 +450,7 @@ class TaylorF2:
                 m_sec = total_mass * MSUN_SEC
                 f_isco = 1.0 / (6.0 * jnp.sqrt(6.0) * PI * m_sec)
 
-            if m1.ndim >= 1 and f_eval.ndim > m1.ndim:
+            if total_mass.ndim >= 1 and f_eval.ndim > total_mass.ndim:
                 f_isco = jnp.expand_dims(f_isco, -1)
 
             f_start = (1.0 - roll_off_delta) * f_isco

@@ -9,7 +9,8 @@
 | Scope | Bounded independent mathematical composition for published D calibration and named source PN variants; inherited defaults remain separate. |
 | Domain and modes | `frequency`; `(2, 2)`, `(2, 1)`, `(3, 3)`, `(3, 2)`, `(4, 4)`, `(4, 3)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 22 |
+| Scoped verification claims | 23 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-imrphenomhm) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |

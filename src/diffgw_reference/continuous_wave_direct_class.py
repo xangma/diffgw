@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import mpmath as mp
 
+from .lean_expressions import authority, numeric
 from .continuous_wave_quadrupole import h0_from_gw_frequency
 from .continuous_wave_phase_response import (
     jks_arm_tensor_beam_patterns, jks_circular_roemer_delay, jks_2f_phase,
@@ -36,11 +37,7 @@ YEAR_DAYS = "365.256363004"
 # LIGO T980044-10 Table 4, Earth-fixed coordinates in m and arm unit vectors.
 # Preserve the publication's decimal precision; these are not the inherited
 # higher-precision native coordinates.
-SURVEY_H1_SITE = {
-    "vertex_ecef": ("-2161414.9", "-3834695.2", "4600350.2"),
-    "x_arm_ecef": ("-0.223892", "0.799831", "0.556905"),
-    "y_arm_ecef": ("-0.913978", "0.0260945", "-0.404923"),
-}
+SURVEY_H1_SITE = {k: tuple(v) for k, v in authority()["h1_survey"].items()}
 # IERS EOP 14 C04 (IAU1980), MJD 57279 at 0h UTC. Diagnostic only.
 UT1_MINUS_UTC_2015_09_14_0H = mp.mpf("0.2553711")
 
@@ -55,15 +52,7 @@ def survey_h1_ecef_from_geodetic():
     Section 2.1 specifies WGS-84 a=6378137 m and b=6356752.314 m.
     The returned arithmetic precision exceeds the source's angular precision.
     """
-    latitude = (mp.mpf(46) + mp.mpf(27) / 60 + mp.mpf("18.528") / 3600) * mp.pi / 180
-    longitude = -(mp.mpf(119) + mp.mpf(24) / 60 + mp.mpf("27.5657") / 3600) * mp.pi / 180
-    height = mp.mpf("142.554")
-    a, b = mp.mpf("6378137"), mp.mpf("6356752.314")
-    sin_lat = mp.sin(latitude)
-    radius = a / mp.sqrt(1 - (1 - (b / a)**2) * sin_lat**2)
-    return ((radius + height) * mp.cos(latitude) * mp.cos(longitude),
-            (radius + height) * mp.cos(latitude) * mp.sin(longitude),
-            (radius * (b / a)**2 + height) * sin_lat)
+    return tuple(numeric(f"geodetic_{axis}") for axis in "xyz")
 
 
 def gmst_utc_2015(t_gps):
@@ -71,15 +60,7 @@ def gmst_utc_2015(t_gps):
     gps = _m(t_gps)
     if not (mp.mpf("1119744017") <= gps < mp.mpf("1167264018")):
         raise ValueError("fixed 17-second GPS-UTC offset applies only in 2015-07 to 2016-12")
-    utc = gps - 17
-    day = mp.floor(utc / 86400)
-    ut = utc - 86400 * day
-    centuries = (day - mp.mpf("7300.5")) / 36525
-    at_midnight = (mp.mpf("24110.54841") + mp.mpf("8640184.812866") * centuries
-                   + mp.mpf("0.093104") * centuries**2 - mp.mpf("0.0000062") * centuries**3)
-    rate = (mp.mpf("1.002737909350795") + mp.mpf("5.9006e-11") * centuries
-            - mp.mpf("5.9e-15") * centuries**2)
-    return mp.fmod(at_midnight + ut * rate, 86400) * 2 * mp.pi / 86400
+    return numeric("sidereal_clock", gps=gps)
 
 
 def gmst_ut1_epoch_diagnostic():
@@ -92,8 +73,7 @@ def gmst_ut1_epoch_diagnostic():
     utc_angle = gmst_utc_2015(gps_midnight)
     day = mp.floor((gps_midnight - 17) / 86400)
     centuries = (day - mp.mpf("7300.5")) / 36525
-    rate = (mp.mpf("1.002737909350795") + mp.mpf("5.9006e-11") * centuries
-            - mp.mpf("5.9e-15") * centuries**2)
+    rate = numeric("sidereal_rate", t=centuries)
     return mp.fmod(utc_angle + UT1_MINUS_UTC_2015_09_14_0H * rate
                    * 2 * mp.pi / 86400, 2 * mp.pi)
 

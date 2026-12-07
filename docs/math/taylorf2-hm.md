@@ -9,7 +9,8 @@
 | Scope | Eight leading nonspinning SPA mode amplitudes with inherited aligned-spin TaylorF2 phase and negative-m polarization projection. |
 | Domain and modes | `frequency`; `(2, 2)`, `(2, 1)`, `(3, 1)`, `(3, 2)`, `(3, 3)`, `(4, 2)`, `(4, 3)`, `(4, 4)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 0 |
+| Scoped verification claims | 15 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-taylorf2-hm) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |
@@ -165,7 +166,8 @@ The evidence is intentionally separated:
 
 | Evidence layer | Maintained check | Establishes | Does not establish |
 | --- | --- | --- | --- |
-| Author-supplement composition | `test_taylorf2_hm_author_supplement_math_reference.py` | Checksum-pinned leading $|h_{\ell m}/h_{22}|$, signed absolute raw modes, direct complex per-mode and eight-mode-summed polarizations, and sampled angular derivatives of both sums in Torch and JAX, for the nonspinning unwindowed `f_ref=None` slice | An independently published numerical series, aligned-spin composition, `f_ref` subtraction, cutoffs, or physical accuracy |
+| Author-supplement composition | `test_taylorf2_hm_author_supplement_math_reference.py` | Checksum-pinned leading $\lvert h_{\ell m}/h_{22}\rvert$, signed raw modes, per-mode and summed complex polarizations, and angular slopes reconstructed from projected values on a nine-point grid | An independently published numerical series, aligned-spin composition, `f_ref` subtraction, cutoffs, or physical accuracy |
+| Lean angular derivatives | `test_taylorf2_hm_author_supplement_math_reference.py` | Torch and JAX derivatives of both summed polarizations against the eight full Lean mode Jacobians at the supplemental binaries and orientations | Intrinsic derivatives or aligned-spin options on that grid |
 | Paper fidelity | `test_taylorf2_hm_paper_math_reference.py` | All-eight native $h_{\ell,-m}$ reconstruction, Eqs. (8)–(9), the $2f/m$ map, SPA constant, and $t_c/\phi_c$ signs | An independent executable waveform |
 | Scalar-reference agreement | `test_taylorf2_hm_math_reference.py` | All-eight leading amplitudes, composed aligned-spin phase, complex polarizations, selected derivatives and hard cutoffs | External parity or physical accuracy |
 | Torch/JAX parity | `tests/parity/test_hm_parity.py` | Cross-backend values, individual modes, JIT and autodiff at sampled points | Independence from shared equations |
@@ -218,14 +220,20 @@ This is a source-composed symbolic check restricted to positive-frequency,
 leading nonspinning, unwindowed modes with `f_ref=None`. The projection comes
 from García-Quirós et al., not from the author supplement.
 
-For each of the three binaries, at its predeclared middle frequency and both
-orientations, the same source-composed modes are multiplied by analytic
-inclination and azimuth derivatives of García-Quirós et al. Eqs. (8)–(9).
-The eight contributions are summed before comparison with Torch and JAX
-autodiff of the public complex $h_+$ and $h_\times$. Errors divided by the
-sum of the magnitudes of the derivative contributions are below
-$8\times10^{-10}$. These sampled angular derivatives do not qualify intrinsic
-parameter derivatives or the full aligned-spin option set.
+The native angular derivative check uses all three frequencies for each of the
+three binaries, with both orientations, zero spins and `f_ref=None`.
+It evaluates the complete Lean Jacobian of each projected mode from the
+physical inputs and sums the eight inclination or azimuth derivatives for
+each complex polarization. The error between that sum and Torch or JAX
+autodiff, divided by the sum of the absolute mode contributions, is below
+$8\times10^{-10}$.
+
+A separate holdout checks those Lean derivatives against the angular variation
+of the author-derived complex values. Each retained Wigner projection is a
+trigonometric polynomial of degree at most four in either angle. Nine equally
+spaced samples therefore determine its Fourier series. Differentiating that
+series at each test orientation supplies a second complex slope for each
+polarization at the same tolerance.
 
 Exact all-mode external numerical parity remains unprovable from the available
 public sources. The supplement is symbolic author input parsed by this

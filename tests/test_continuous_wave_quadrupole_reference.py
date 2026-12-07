@@ -10,6 +10,7 @@ import pytest
 import torch
 
 from diffgw_reference import continuous_wave_quadrupole as ref
+from tests import lean_cw
 from jaxwave.approximants import continuous_wave as j_cw
 from torchwave.approximants import continuous_wave as t_cw
 
@@ -33,13 +34,14 @@ def test_jks_si_benchmark_and_frequency_convention():
 ])
 def test_h0_and_frequency_derivative_against_independent_scalar(f0, eps, distance, inertia):
     with mp.workdps(60):
-        target = float(ref.h0_from_gw_frequency(f0, eps, distance, inertia))
-        target_grad = float(ref.dh0_df0(f0, eps, distance, inertia))
+        target = float(lean_cw.h0_from_gw_frequency(f0, eps, distance, inertia))
+        target_grad = float(lean_cw.h0_from_gw_frequency(f0, eps, distance, inertia, wrt="frequency"))
 
     ft = torch.tensor(f0, dtype=torch.float64, requires_grad=True)
     tv = t_cw.continuous_wave_h0(ft, eps, distance, i_zz=inertia)
     tg = torch.autograd.grad(tv, ft)[0]
-    jf = lambda freq: j_cw.continuous_wave_h0(freq, eps, distance, i_zz=inertia)
+    def jf(freq):
+        return j_cw.continuous_wave_h0(freq, eps, distance, i_zz=inertia)
     jv, jg = jax.jit(jax.value_and_grad(jf))(jnp.asarray(f0, dtype=jnp.float64))
     np.testing.assert_allclose([tv.item(), float(jv)], target, rtol=1e-13, atol=0)
     np.testing.assert_allclose([tg.item(), float(jg)], target_grad, rtol=1e-13, atol=0)
@@ -51,7 +53,7 @@ def test_nondefault_inertia_reaches_both_class_wrappers():
               distance=1e20, cos_iota=0.6, psi=0.3, phi0=0.2)
     inertia = 1.7e38
     with mp.workdps(60):
-        h0 = float(ref.h0_from_gw_frequency(kw["f0"], kw["ellipticity"], kw["distance"], inertia))
+        h0 = float(lean_cw.h0_from_gw_frequency(kw["f0"], kw["ellipticity"], kw["distance"], inertia))
     direct_kw = {key: value for key, value in kw.items() if key not in ("ellipticity", "distance")}
     for module, samples in ((t_cw, torch.from_numpy(t)), (j_cw, jnp.asarray(t))):
         via_inertia = module.ContinuousWave(i_zz=inertia)(samples, **kw)

@@ -1,2 +1,8 @@
 # Development branches may carry unqualified research outside src.
 prune dev
+include formal/*.lean formal/lean-toolchain formal/lakefile.toml
+include scripts/check_taylorf2_lean.py scripts/check_waveform_lean.py scripts/check_waveform_authority.py scripts/lean_*.py
+include scripts/check_lean_test_vectors.py scripts/phenom_test_vectors.py scripts/phenomxas_*.py scripts/verify_xas_author_fits.py
+include tests/data/lean_taylor_carriers.json
+include src/diffgw_reference/taylor_gradient_equations.json
+include tests/data/lean_phenom/*.json tests/data/lean_phenom/*.lean
