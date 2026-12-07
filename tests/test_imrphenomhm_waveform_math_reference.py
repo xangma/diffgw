@@ -1,7 +1,6 @@
 """Full HM qualification with no frontend-derived reference inputs."""
 
 import ast
-from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +9,7 @@ import pytest
 mp = pytest.importorskip("mpmath")
 pytest.importorskip("sympy")
 
+from scripts import lean_phenomhm_waveform_vectors as lean
 from diffgw_reference import imrphenomhm_waveform as ref
 from diffgw_reference.imrphenomhm_frequency_map import eq8_phase_frequency_map, outer_map_cutoffs
 
@@ -53,34 +53,6 @@ def _assert_close(actual, expected, rtol=3e-8):
     np.testing.assert_allclose(actual, expected, rtol=rtol, atol=scale * 2e-10)
 
 
-def _branch_samples(spec, mode, transition):
-    """Outer joins and inverse images of D amplitude/phase joins, in Mf."""
-    ell, m = mode
-    fr, _ = spec.hm_qnm[mode]
-    fr22 = spec.hm_qnm[(2, 2)][0]
-    f0a, f0p = outer_map_cutoffs(transition, fr, fr22)
-    joins = {f0a, f0p, fr}
-    if mode == (2, 2):
-        joins.update(spec.amplitude_joins + spec.phase_joins)
-    else:
-        for is_phase, f0, carrier_joins in (
-                (False, f0a, spec.amplitude_joins),
-                (True, f0p, spec.phase_joins)):
-            low_endpoint = 2 * f0 / m
-            for g in carrier_joins:
-                if g <= low_endpoint:
-                    joins.add(m * g / 2)
-                elif g <= fr22:
-                    joins.add(f0 + (g - low_endpoint) * (fr - f0) / (fr22 - low_endpoint))
-                else:
-                    joins.add(g * fr / fr22 if is_phase else g + fr - fr22)
-    points = {mp.mpf(".005"), mp.mpf(".035"), mp.mpf(".12")}
-    for join in joins:
-        for factor in (mp.mpf(".999999"), mp.mpf(1), mp.mpf("1.000001")):
-            points.add(join * factor)
-    return np.array(sorted(float(point) for point in points))
-
-
 def test_independent_reference_import_boundary():
     """The complete oracle may share data, never production evaluators/fits."""
     tree = ast.parse(Path(ref.__file__).read_text())
@@ -109,77 +81,36 @@ def test_published_complete_modes_and_projection(backend, case, transition, refe
 def _complete_modes_and_projection(backend, case, transition, reference_frequency, phase,
                                    convention="legacy", inclination=None):
     _, native, array = backend
-    spec = ref.compose(*case)
+    inc = EXTRINSIC["inclination"] if inclination is None else inclination
     arguments = _arguments(case, transition, reference_frequency) | dict(
-        hm_reference_phase=phase, hm_phase_convention=convention)
-    extrinsic = EXTRINSIC | ({} if inclination is None else dict(inclination=inclination))
-    arguments.update(extrinsic)
-    options = dict(transition=transition, f_ref_hz=reference_frequency,
-                   hm_reference_phase=phase, hm_phase_convention=convention, **extrinsic)
-    for mode in MODES:
-        with mp.workdps(50):
-            frequencies = _branch_samples(spec, mode, transition) / float(spec.m_sec)
-            expected = [spec.evaluate(str(f), modes=(mode,), **options) for f in frequencies]
-        hp, hc, modes = native(f=array(frequencies), modes=(mode,), **arguments)
-        _assert_close(modes[mode], [complex(row[2][mode]) for row in expected])
-        _assert_close(hp, [complex(row[0]) for row in expected])
-        _assert_close(hc, [complex(row[1]) for row in expected])
-    # A combined six-mode call separately checks the sum and mode dictionary.
-    frequencies = np.array((.005, .035, .12)) / float(spec.m_sec)
-    hp, hc, modes = native(f=array(frequencies), modes=MODES, **arguments)
-    expected = [spec.evaluate(str(f), **options) for f in frequencies]
-    _assert_close(hp, [complex(row[0]) for row in expected])
-    _assert_close(hc, [complex(row[1]) for row in expected])
-    assert set(modes) == set(MODES)
+        hm_reference_phase=phase, hm_phase_convention=convention, inclination=inc)
+    choice = lean.OPTIONS.index((phase, convention, inc))
+    records = lean.records()
+    for group, modes in enumerate([*( (m,) for m in MODES), MODES]):
+        label = lean.key(case, transition, reference_frequency, group)
+        frequencies = records[label + ".grid"]
+        expected = np.array([lean.strain(records[f"{label}.{j}.{choice}"])
+                             for j in range(len(frequencies))])
+        hp, hc, raw = native(f=array(frequencies), modes=modes, **arguments)
+        _assert_close(hp, expected[:,0])
+        _assert_close(hc, expected[:,1])
+        assert set(raw) == set(modes)
+        for i, mode in enumerate(modes):
+            _assert_close(raw[mode], expected[:, 2+i])
 
 
 def test_published_symmetry_zeros(backend):
     _, native, array = backend
     case = (30., 30., .2, .2)
-    spec = ref.compose(*case)
     frequencies = np.array((20., 100., 400.))
     hp, hc, modes = native(f=array(frequencies), modes=MODES,
                           **_arguments(case, "london_2018", 40.))
-    expected = [spec.evaluate(str(f), transition="london_2018", f_ref_hz=40.,
-                              **EXTRINSIC) for f in frequencies]
+    expected = np.asarray([lean.strain(lean.records()[f"symmetric.{i}"]) for i in range(3)])
     for mode in ((2, 1), (3, 3), (4, 3)):
         assert np.array_equal(np.asarray(modes[mode]), np.zeros(3))
-        assert all(row[2][mode] == 0 for row in expected)
-    _assert_close(hp, [complex(row[0]) for row in expected])
-    _assert_close(hc, [complex(row[1]) for row in expected])
-
-
-def _reference_vector(spec, values, transition, convention="legacy"):
-    frequency, inclination, phi0, phic, tc, distance = values
-    hp, hc, modes = spec.evaluate(
-        frequency, transition=transition, f_ref_hz=40., inclination=inclination,
-        phi0=phi0, phic=phic, tc=tc, hm_phase_convention=convention)
-    # Exact distance scaling avoids rebuilding unchanged symbolic fits.
-    scale = 100 / distance
-    values = (hp, hc, *(modes[lm] for lm in MODES))
-    return tuple(scale * part for value in values for part in (value.real, value.imag))
-
-
-def _reference_jacobian(spec, values, transition, convention="legacy"):
-    """Converged fourth-order differences, retaining 50-digit arithmetic."""
-    with mp.workdps(50):
-        values = tuple(mp.mpf(str(value)) for value in values)
-        columns = []
-        for index, center in enumerate(values):
-            step = mp.mpf(".00001") * max(abs(center), mp.mpf(".01"))
-            def estimate(h):
-                rows = []
-                for offset in (-2, -1, 1, 2):
-                    point = list(values)
-                    point[index] += offset * h
-                    rows.append(_reference_vector(spec, point, transition, convention))
-                return tuple((rows[0][i] - 8 * rows[1][i] + 8 * rows[2][i] - rows[3][i])
-                             / (12 * h) for i in range(len(rows[0])))
-            coarse, fine = estimate(step), estimate(step / 2)
-            scale = max(abs(value) for value in fine)
-            assert max(abs(a - b) for a, b in zip(coarse, fine)) < scale * mp.mpf("1e-7")
-            columns.append([float(value) for value in fine])
-        return np.asarray(columns).T
+        assert np.all(expected[:,2+MODES.index(mode)] == 0)
+    _assert_close(hp, expected[:,0])
+    _assert_close(hc, expected[:,1])
 
 
 @pytest.mark.parametrize("geometric_frequency", (.005, .035, .12))
@@ -191,8 +122,7 @@ def test_published_smooth_derivatives(backend, geometric_frequency, transition):
 def _smooth_derivatives(backend, geometric_frequency, transition, convention="legacy"):
     name, native, array = backend
     case = CASES[0]
-    spec = ref.compose(*case)
-    point = [geometric_frequency / float(spec.m_sec), EXTRINSIC["inclination"],
+    point = [geometric_frequency / lean.records()["0.secs"][0], EXTRINSIC["inclination"],
              EXTRINSIC["phi0"], EXTRINSIC["phic"], EXTRINSIC["tc"], 100.]
     arguments = _arguments(case, transition, 40.) | dict(hm_phase_convention=convention)
     for key in ("inclination", "phi0", "phic", "tc", "distance"):
@@ -218,7 +148,8 @@ def _smooth_derivatives(backend, geometric_frequency, transition, convention="le
                                       *(modes[lm].reshape(-1) for lm in MODES)))
             return jnp.stack((values.real, values.imag), axis=-1).reshape(-1)
         actual = np.asarray(jax.jacfwd(function)(array(point)))
-    expected = _reference_jacobian(spec, point, transition, convention)
+    label = f"smooth.{lean.TRANSITIONS.index(transition)}.{(.005,.035,.12).index(geometric_frequency)}.{int(convention != 'legacy')}"
+    expected = np.asarray([lean.records()[f"{label}.{i}"] for i in range(6)]).T
     # Scale each physical derivative separately; tiny components near zero
     # must not inherit the much larger time-derivative absolute tolerance.
     for index in range(len(point)):
@@ -253,7 +184,9 @@ def test_orbital_reference_covariance(backend, transition):
             outputs[frequency] = native(f=array(frequencies), modes=MODES, **arguments)
         for before, after in ((None, 30.), (None, 40.), (30., 40.)):
             with mp.workdps(50):
-                delta = spec.reference_phase_offset(after) - spec.reference_phase_offset(before)
+                ci = lean.CASES.index(case)
+                refs = (None,30.,40.)
+                delta = lean.records()[f"{ci}.offset.{refs.index(after)}"][0] - lean.records()[f"{ci}.offset.{refs.index(before)}"][0]
                 factors = {lm: complex(mp.exp(-mp.j * lm[1] * delta / 2)) for lm in MODES}
             for mode in MODES:
                 _assert_close(outputs[after][2][mode],
@@ -300,41 +233,6 @@ def test_reference_phase_reductions(backend, calibration):
         spec.evaluate(90., hm_reference_phase="unknown")
 
 
-def _real_reference_values(spec, frequency, fref, convention="legacy"):
-    hp, hc, modes = spec.evaluate(frequency, transition="london_2018", f_ref_hz=fref,
-                                 hm_reference_phase="orbital",
-                                 hm_phase_convention=convention, **EXTRINSIC)
-    return tuple(part for value in (hp, hc, *(modes[lm] for lm in MODES))
-                 for part in (value.real, value.imag))
-
-
-@lru_cache(maxsize=2)
-def _orbital_derivative_reference(convention="legacy"):
-    """Scalar fourth-order derivatives in f_ref and primary mass, converged twice."""
-    case = CASES[0]
-    frequency = 130.
-    columns = []
-    with mp.workdps(50):
-        for key, center in (("fref", mp.mpf(40)), ("mass1", mp.mpf(str(case[0])))):
-            def estimate(step):
-                rows = []
-                for offset in (-2, -1, 1, 2):
-                    value = center + offset * step
-                    spec = (ref.compose(value, *case[1:]) if key == "mass1"
-                            else ref.compose(*case))
-                    rows.append(_real_reference_values(spec, frequency,
-                                                        value if key == "fref" else 40,
-                                                        convention))
-                return tuple((rows[0][i] - 8 * rows[1][i] + 8 * rows[2][i] - rows[3][i])
-                             / (12 * step) for i in range(len(rows[0])))
-            step = center * mp.mpf("1e-5")
-            coarse, fine = estimate(step), estimate(step / 2)
-            scale = max(abs(value) for value in fine)
-            assert max(abs(a - b) for a, b in zip(coarse, fine)) < scale * mp.mpf("1e-7")
-            columns.append(tuple(float(value) for value in fine))
-    return np.asarray(columns).T
-
-
 def test_orbital_reference_derivatives(backend):
     """Independent intrinsic and reference-frequency derivatives of all outputs."""
     _orbital_reference_derivatives(backend)
@@ -365,7 +263,7 @@ def _orbital_reference_derivatives(backend, convention="legacy"):
                                       *(modes[lm].reshape(-1) for lm in MODES)))
             return jnp.stack((values.real, values.imag), axis=-1).reshape(-1)
         actual = np.asarray(jax.jacfwd(function)(array((40., CASES[0][0]))))
-    expected = _orbital_derivative_reference(convention)
+    expected = np.asarray([lean.records()[f"ref.{int(convention != 'legacy')}.{j}"] for j in (6,7)]).T
     for index in range(2):
         _assert_close(actual[:, index], expected[:, index], rtol=3e-6)
 
@@ -395,13 +293,11 @@ def test_orbital_batched_reference_and_dispatch(backend, convention):
     for mode in MODES:
         _assert_close(dispatched[2][mode], actual[2][mode], rtol=2e-10)
     for batch, (case, fref) in enumerate(zip(CASES, (30., 40.))):
-        expected = [ref.compose(*case).evaluate(
-            f, transition="london_2018", f_ref_hz=fref,
-            hm_reference_phase="orbital", hm_phase_convention=convention, **EXTRINSIC) for f in (20., 90., 210.)]
-        for index in (0, 1):
-            _assert_close(actual[index][batch], [complex(row[index]) for row in expected])
-        for mode in MODES:
-            _assert_close(actual[2][mode][batch], [complex(row[2][mode]) for row in expected])
+        expected = np.asarray([lean.strain(lean.records()[f"{batch}.batch.{batch}.{j}.{int(convention != 'legacy')}"]) for j in range(3)])
+        for i in (0, 1):
+            _assert_close(actual[i][batch], expected[:,i])
+        for j, mode in enumerate(MODES):
+            _assert_close(actual[2][mode][batch], expected[:,2+j])
 
 
 def test_orbital_carrier_phase_alias_policy(backend):
@@ -533,12 +429,9 @@ def test_spa_reductions_projection_and_masks(backend, phase, calibration):
     spec = ref.compose(*CASES[0])
     if calibration == "published":
         for mode in MODES:
-            expected = [spec.evaluate(f, transition="london_2018", f_ref_hz=40.,
-                                     hm_reference_phase=phase, hm_phase_convention="spa_sxs_v1",
-                                     modes=(mode,), **EXTRINSIC) for f in (20., 90., 210.)]
+            expected = np.asarray([lean.strain(lean.records()[f"spaMode.{MODES.index(mode)}.{j}.{int(phase == 'orbital')}"]) for j in range(3)])
             for index in (0, 1):
-                _assert_close(np.asarray(projected[2][mode][index])[2:],
-                              [complex(row[index]) for row in expected])
+                _assert_close(np.asarray(projected[2][mode][index])[2:], expected[:,index])
     with pytest.raises(ValueError, match="HM phase convention"):
         native(f=frequencies, hm_phase_convention="unknown", **arguments)
     with pytest.raises(ValueError, match="hm_phase_convention"):

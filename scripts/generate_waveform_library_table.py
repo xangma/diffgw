@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from difflib import unified_diff
+from functools import cache
 from pathlib import Path
+import re
 
 from diffgw.waveforms import list_waveforms
 
@@ -15,6 +18,10 @@ START = "<!-- BEGIN GENERATED WAVEFORM TABLE -->"
 END = "<!-- END GENERATED WAVEFORM TABLE -->"
 SPEC_START = "<!-- BEGIN GENERATED WAVEFORM DEFINITION -->"
 SPEC_END = "<!-- END GENERATED WAVEFORM DEFINITION -->"
+LEAN_PAGE = ROOT / "docs" / "math" / "lean-proofs.md"
+LEAN_START = "<!-- BEGIN GENERATED LEAN THEOREMS -->"
+LEAN_END = "<!-- END GENERATED LEAN THEOREMS -->"
+REPOSITORY = "https://github.com/xangma/diffgw/blob/main/"
 SPEC_SECTIONS = (
     "Scope and status", "Inputs, conventions, and options",
     "Mathematics and components", "Implementation mapping",
@@ -28,6 +35,66 @@ def _escape(value: str) -> str:
 
 def _format_choices(choices: tuple[str, ...]) -> str:
     return ", ".join(f"`{choice}`" for choice in choices) or "None"
+
+
+def _lean_anchor(model_id):
+    return "lean-" + re.sub(r"[^a-z0-9]+", "-", model_id.lower()).strip("-")
+
+
+@cache
+def _declaration_lines(path):
+    """Locate ordinary top-level declarations for links into the checked-in source."""
+    declarations = {}
+    pattern = re.compile(r"^(?:(?:private|protected|noncomputable)\s+)*(?:def|abbrev|theorem|structure|inductive)\s+([\w.']+)")
+    for line, text in enumerate(path.read_text().splitlines(), 1):
+        match = pattern.match(text)
+        if match:
+            declarations.setdefault(match[1], []).append(line)
+    return declarations
+
+
+def _definition_link(component):
+    name = component.lean_definition
+    source = component.lean_source_path
+    locations = _declaration_lines(ROOT / source)
+    lines = locations.get(name) or locations.get(name.rsplit(".", 1)[-1], [])
+    anchor = f"#L{lines[0]}" if len(lines) == 1 else ""
+    return f"[`{name}`]({REPOSITORY}{source}{anchor})"
+
+
+def _lean_tables():
+    sections = []
+    for model in list_waveforms():
+        proofs = [claim for claim in model.claims if claim.theorem]
+        exact_counts = Counter(component for claim in proofs for component in claim.component_ids)
+        anchor = _lean_anchor(model.id)
+        sections.extend([
+            f'<a id="{anchor}"></a>', "", f"## {model.name}", "",
+            f"[Model specification]({Path(model.spec_page).name})", "",
+            "| Component ID | Lean declaration | Exact relations |", "| --- | --- | --- |",
+        ])
+        for component in model.components:
+            count = exact_counts[component.id]
+            exact = f"[{count}](#{anchor}-theorems)" if count else "—"
+            sections.append(f"| `{component.id}` | {_definition_link(component)} | {exact} |")
+        sections.append("")
+        if not proofs:
+            continue
+        specifications = dict.fromkeys(claim.specification_path for claim in proofs if claim.specification_path)
+        references = [f"[{Path(path).name}]({REPOSITORY}{path})" for path in specifications]
+        sections.extend([
+            f'<a id="{anchor}-theorems"></a>', "", "### Exact theorems", "",
+            " · ".join(references), "",
+            "| Theorem and components | Proved relation | Domain and assumptions |",
+            "| --- | --- | --- |",
+        ])
+        for claim in proofs:
+            source = REPOSITORY + claim.evidence_path
+            label = f"[`{claim.theorem}`]({source})"
+            ids = ", ".join(f"`{component}`" for component in claim.component_ids)
+            sections.append(f"| {label}<br>{ids} | {_escape(claim.scope)} | {_escape(claim.domain)} |")
+        sections.append("")
+    return "\n".join(sections).strip()
 
 
 def _between_markers(current: str, start: str, end: str, replacement: str) -> str:
@@ -51,6 +118,7 @@ def _spec_header(model) -> str:
         f"| Domain and modes | `{model.domain}`; {modes} |",
         f"| Native backends | {backends or 'None'} |",
         f"| Scoped verification claims | {len(model.claims)} |",
+        f"| Lean specification | [Component declarations and exact theorems](lean-proofs.md#{_lean_anchor(model.id)}) |",
         "",
         "| Option | Default | Native choices | Reference-only choices |",
         "| --- | --- | --- | --- |",
@@ -99,13 +167,14 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="fail if the table is stale")
     args = parser.parse_args()
     documents = {DOCUMENT: updated_document(DOCUMENT.read_text())}
+    documents[LEAN_PAGE] = _between_markers(LEAN_PAGE.read_text(), LEAN_START, LEAN_END, _lean_tables())
     for model in list_waveforms():
         path = ROOT / "docs" / model.spec_page
         current = path.read_text()
         documents[path] = _between_markers(current, SPEC_START, SPEC_END,
                                            _spec_header(model))
     for path in sorted((ROOT / "docs" / "math").glob("*.md")):
-        if path.name in {"index.md", "units.md"} \
+        if path.name in {"index.md", "units.md", LEAN_PAGE.name} \
                 or path.name.endswith("-coefficients.md"):
             continue
         _validate_spec_outline(path, path.read_text())

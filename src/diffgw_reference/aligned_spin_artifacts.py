@@ -11,7 +11,7 @@ from pathlib import Path
 import sympy as sp
 
 from . import taylorf2_aligned_spin as ref
-from .artifacts import _digits
+from .artifacts import _waveform_snapshot
 
 
 CASES = (
@@ -38,26 +38,16 @@ def fixtures():
         ),
         "cases": [],
     }
-    expressions_by_mode = {}
-    for use_ref in (False, True):
-        expressions = dict(ref.waveform_expr(reference_frequency=use_ref))
-        for key, variable in (("df", ref.F), ("dchi1", ref.CHI1), ("dchi2", ref.CHI2)):
-            expressions[f"dphase_{key}"] = ref.derivative_expr(expressions["phase"], variable)
-        expressions["dh_plus_dchi1"] = ref.derivative_expr(expressions["h_plus"], ref.CHI1)
-        expressions["dh_cross_dchi2"] = ref.derivative_expr(expressions["h_cross"], ref.CHI2)
-        expressions_by_mode[use_ref] = expressions
     for name, frequency, mass, delta, chi1, chi2, inclination in CASES:
         values = dict(f=frequency, M_sec=mass, delta=delta, chi1=chi1, chi2=chi2,
                       D_sec="10000000000000000", iota=inclination,
                       tc="0.01", phic="0.2", f_ref="40")
-        for use_ref, expressions in expressions_by_mode.items():
-            numbers = {}
-            for key, expr in expressions.items():
-                low = ref.evaluate(expr, values, dps=100)
-                high = ref.evaluate(expr, values, dps=160)
-                if abs(low - high) > max(abs(high), high.context.mpf("1e-100")) * high.context.mpf("1e-65"):
-                    raise ArithmeticError(f"precision did not converge: {name}/{use_ref}/{key}")
-                numbers[key] = _digits(high)
+        for use_ref in (False, True):
+            numbers = _waveform_snapshot("spin", values, use_ref, {
+                "dphase_df": ("phase", "f"), "dphase_dchi1": ("phase", "chi1"),
+                "dphase_dchi2": ("phase", "chi2"), "dh_plus_dchi1": ("h_plus", "chi1"),
+                "dh_cross_dchi2": ("h_cross", "chi2"),
+            })
             result["cases"].append({"name": name, "reference_frequency": use_ref,
                                     "parameters": values, "expected": numbers})
     return result

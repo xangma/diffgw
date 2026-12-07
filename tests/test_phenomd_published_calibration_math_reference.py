@@ -54,24 +54,21 @@ def _call(backend, model_name, **options):
 
 
 def test_published_data_matches_independent_printed_transcription():
-    """Compare every printed digit; do not obtain expected rows from runtime."""
-    pytest.importorskip("sympy")
-    from diffgw_core import phenomd_published_fits as data
-    from diffgw_reference import imrphenomd_amplitude as amplitude
-    from diffgw_reference import imrphenomd_phase as phase
-    from diffgw_reference import imrphenomd_remnant as remnant
+    """Compare the runtime calibration with the printed rows exported by Lean."""
+    from fractions import Fraction
 
-    rows = {**amplitude.PUBLISHED_ROWS, **phase.PUBLISHED_ROWS}
+    from diffgw_core import phenomd_published_fits as data
+    from scripts.phenom_test_vectors import read
+
+    oracle = read("phenomd")
     assert data.TABLE_V_COEFFS == {
-        name: tuple(float(value) for value in row) for name, row in rows.items()}
-    assert data.FINAL_SPIN_ETA_POLY == (
-        2 * math.sqrt(3), *map(float, remnant.SPIN_ETA_PRINTED[1:]))
-    assert data.FINAL_SPIN_S_COEFFS == tuple(zip(
-        map(float, remnant.SPIN_S_ETA_PRINTED),
-        map(float, remnant.SPIN_S_ETA2_PRINTED)))
-    assert data.ERAD_ETA_NUMERATOR == tuple(map(float, remnant.ENERGY_NS_PRINTED))
-    assert data.ERAD_S_NUMERATOR == tuple(map(float, remnant.ENERGY_NUM_PRINTED))
-    assert data.ERAD_S_DENOMINATOR == tuple(map(float, remnant.ENERGY_DEN_PRINTED))
+        name: tuple(float(Fraction(x)) for x in row) for name, row in oracle["printed_rows"].items()}
+    assert data.FINAL_SPIN_ETA_POLY == (2*math.sqrt(3), *oracle["calibration.spinEta"])
+    assert data.FINAL_SPIN_S_COEFFS == tuple(zip(oracle["calibration.spinLinear"],
+                                                 oracle["calibration.spinQuadratic"], strict=True))
+    assert data.ERAD_ETA_NUMERATOR == tuple(oracle["calibration.energyNS"])
+    assert data.ERAD_S_NUMERATOR == tuple(oracle["calibration.energyNum"])
+    assert data.ERAD_S_DENOMINATOR == tuple(oracle["calibration.energyDen"])
 
 
 @pytest.mark.parametrize("model_name", ("IMRPhenomD", "IMRPhenomHM"))

@@ -18,6 +18,10 @@ C_SI = "299792458"
 G_SI = "6.67430e-11"
 
 
+def _amplitude(f_rot, eps, dist, inertia, pi, g, c):
+    return 16 * pi**2 * g * inertia * eps * f_rot**2 / (c**4 * dist)
+
+
 def h0_from_rotation_frequency(f_rot, ellipticity, distance_m, i_zz=1.0e38):
     """Paper-literal strain amplitude; f_rot in Hz, d in m, Izz in kg m²."""
     f_rot, eps, dist, inertia = (
@@ -25,7 +29,7 @@ def h0_from_rotation_frequency(f_rot, ellipticity, distance_m, i_zz=1.0e38):
     )
     if f_rot < 0 or dist <= 0 or inertia <= 0:
         raise ValueError("frequency must be nonnegative; distance and inertia must be positive")
-    return 16 * mp.pi**2 * mp.mpf(G_SI) * inertia * eps * f_rot**2 / (mp.mpf(C_SI)**4 * dist)
+    return _amplitude(f_rot, eps, dist, inertia, mp.pi, mp.mpf(G_SI), mp.mpf(C_SI))
 
 
 def h0_from_gw_frequency(f0, ellipticity, distance_m, i_zz=1.0e38):

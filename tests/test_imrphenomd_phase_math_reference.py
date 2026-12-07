@@ -9,6 +9,7 @@ sp = pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
 
 from diffgw_reference import imrphenomd_phase as ref
+from scripts import lean_phenomd_component_vectors as lean
 from diffgw.waveforms import get_waveform
 
 
@@ -79,25 +80,6 @@ def backend(request, reference_device):
         jax.config.update("jax_enable_x64", previous)
 
 
-def _coordinates(case):
-    return ref.spin_coordinates(*(ref.exact(x) for x in case))
-
-
-def _pieces(case):
-    from diffgw_core.fits import TABLE_V_UNROUNDED_COEFFS
-    eta, delta, chi_s, chi_a, chi_pn = _coordinates(case)
-    fits = {name: ref.fit_expr(name, eta, chi_pn,
-            coefficients=tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS[name]))
-            for name in ref.MODEL_FIT_NAMES}
-    f_rd, f_damp = ref.exact(.09), ref.exact(.014)
-    pieces = ref.phase_pieces(eta=eta,delta=delta,chi_s=chi_s,chi_a=chi_a,
-                              f_rd=f_rd,f_damp=f_damp,
-                              **{name: fits[name] for name in
-                                 ("sigma1","sigma2","sigma3","sigma4","beta2","beta3",
-                                  "alpha2","alpha3","alpha4","alpha5")})
-    return pieces, fits, (eta, f_rd, f_damp)
-
-
 def test_published_phase_rows_are_pinned_to_table_5():
     from torchwave.phenomd_published_fits import PARAMETER_NAMES, TABLE_V_ROWS
     rows = dict(zip((x.replace("_", "") for x in PARAMETER_NAMES), TABLE_V_ROWS))
@@ -110,9 +92,7 @@ def test_published_phase_rows_are_pinned_to_table_5():
 @pytest.mark.parametrize("case", CASES)
 def test_paper_pn_coefficients_against_both_frontends(backend, case):
     _, _, TaylorF2, array = backend
-    eta, delta, chi_s, chi_a, _ = _coordinates(case)
-    expected = [float(ref.evaluate(x)) for x in
-                ref.pn_phase_coefficients(eta,delta,chi_s,chi_a)]
+    expected = lean.datum(case, "phasePN")
     actual = TaylorF2.phase_coefficients(*(array(x) for x in case),
                                           phenom_d_calibration=True)[:9]
     np.testing.assert_allclose([float(x) for x in actual], expected,
@@ -121,12 +101,10 @@ def test_paper_pn_coefficients_against_both_frontends(backend, case):
 
 @pytest.mark.parametrize("case", CASES)
 def test_phase_fits_match_both_frontends_with_explicit_inherited_rows(backend, case):
-    from diffgw_core.fits import TABLE_V_UNROUNDED_COEFFS
     _, model, _, array = backend
-    eta, _, _, _, chi_pn = _coordinates(case)
+    eta, _, _, _, chi_pn = lean.datum(case, "coords")
     for name in ref.MODEL_FIT_NAMES:
-        expected = float(ref.evaluate(ref.fit_expr(name,eta,chi_pn,
-            coefficients=tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS[name]))))
+        expected = lean.datum(case, name)[0]
         actual = float(model.eval_table_v(name,array(float(eta)),array(float(chi_pn))))
         np.testing.assert_allclose(actual,expected,rtol=3e-11,atol=3e-11,
                                    err_msg=name)
@@ -159,12 +137,9 @@ def test_integrated_branches_and_c1_matching():
 @pytest.mark.parametrize("case", CASES)
 def test_unwrapped_coalescence_phase_across_regions(backend, case):
     from diffgw_core.constants import MSUN_SEC
-    from diffgw_core.fits import TABLE_V_UNROUNDED_COEFFS
     name, model, _, array = backend
-    pieces, fits, (eta, f_rd, f_damp) = _pieces(case)
-    f1, f2 = float(pieces["f1"]), float(pieces["f2"])
-    us = np.array([.01, f1-1e-7, f1, f1+1e-7,
-                   (f1+f2)/2, f2-1e-7, f2, f2+1e-7, .07, .10])
+    f_rd, f_damp = .09, .014
+    us = np.asarray(lean.datum(case, "phaseGrid"))
     m_sec = sum(case[:2])*MSUN_SEC
     def remnant_provider(*_):
         return array(sum(case[:2])),array(0),array(float(f_rd)),array(float(f_damp))
@@ -174,33 +149,16 @@ def test_unwrapped_coalescence_phase_across_regions(backend, case):
                   phasing_convention="coalescence",return_phase=True)
     phase = model()(**kwargs)[2] if name == "torch" else model.evaluate(**kwargs)[2]
     actual = np.asarray(phase.detach().cpu() if name == "torch" else phase)
-    from diffgw_reference import imrphenomd_amplitude as amp
-    gamma2 = amp.fit_expr("gamma2",eta,_coordinates(case)[-1],
-                         coefficients=tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS["gamma2"]))
-    gamma3 = amp.fit_expr("gamma3",eta,_coordinates(case)[-1],
-                         coefficients=tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS["gamma3"]))
-    peak = amp.peak_compatibility(f_rd,f_damp,gamma2,gamma3)
-    gauge = ref.peak_gauge_slope(eta=eta,alpha1_raw=fits["alpha1"],
-        alpha2=fits["alpha2"],alpha3=fits["alpha3"],alpha4=fits["alpha4"],
-        alpha5=fits["alpha5"],f_peak=peak,f_rd=f_rd,f_damp=f_damp)
-    expected = []
-    for u in us:
-        branch = ("inspiral" if u <= f1 else
-                  "intermediate" if u <= f2 else "merger_ringdown")
-        expression = -sp.pi/4+pieces[branch]-gauge*ref.U
-        expected.append(float(ref.evaluate(expression,{ref.U:u})))
+    expected = lean.datum(case, "phase")
     np.testing.assert_allclose(actual,expected,rtol=2e-10,atol=2e-8)
 
 
 @pytest.mark.parametrize("case", CASES)
 def test_reference_frequency_phase_anchor(backend, case):
     from diffgw_core.constants import MSUN_SEC
-    from diffgw_core.fits import TABLE_V_UNROUNDED_COEFFS
-    from diffgw_reference import imrphenomd_amplitude as amp
 
     name, model, _, array = backend
-    pieces, fits, (eta, f_rd, f_damp) = _pieces(case)
-    f1, f2 = float(pieces["f1"]), float(pieces["f2"])
+    f_rd, f_damp = .09, .014
     us = np.array([.01, .024, .045, .08])
     u_ref = .024
     m_sec = sum(case[:2])*MSUN_SEC
@@ -212,24 +170,7 @@ def test_reference_frequency_phase_anchor(backend, case):
                   f_ref=array(u_ref/m_sec),return_phase=True)
     phase = model()(**kwargs)[2] if name == "torch" else model.evaluate(**kwargs)[2]
     actual = np.asarray(phase.detach().cpu() if name == "torch" else phase)
-    chi_pn = _coordinates(case)[-1]
-    gamma2 = amp.fit_expr("gamma2",eta,chi_pn,
-        coefficients=tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS["gamma2"]))
-    gamma3 = amp.fit_expr("gamma3",eta,chi_pn,
-        coefficients=tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS["gamma3"]))
-    peak = amp.peak_compatibility(f_rd,f_damp,gamma2,gamma3)
-    gauge = ref.peak_gauge_slope(eta=eta,alpha1_raw=fits["alpha1"],
-        alpha2=fits["alpha2"],alpha3=fits["alpha3"],alpha4=fits["alpha4"],
-        alpha5=fits["alpha5"],f_peak=peak,f_rd=f_rd,f_damp=f_damp)
-    ref_branch = ("inspiral" if u_ref <= f1 else
-                  "intermediate" if u_ref <= f2 else "merger_ringdown")
-    expected = []
-    for u in us:
-        branch = ("inspiral" if u <= f1 else
-                  "intermediate" if u <= f2 else "merger_ringdown")
-        expression = (pieces[branch].subs(ref.U,u)
-                      -pieces[ref_branch].subs(ref.U,u_ref)-gauge*(u-u_ref))
-        expected.append(float(ref.evaluate(expression)))
+    expected = lean.datum(case, "phaseRef")
     np.testing.assert_allclose(actual,expected,rtol=2e-10,atol=2e-8)
     assert abs(actual[1]) < 2e-8
 
@@ -237,21 +178,9 @@ def test_reference_frequency_phase_anchor(backend, case):
 @pytest.mark.parametrize("case", CASES)
 def test_phase_frequency_gradient_across_regions(backend, case):
     from diffgw_core.constants import MSUN_SEC
-    from diffgw_core.fits import TABLE_V_UNROUNDED_COEFFS
-    from diffgw_reference import imrphenomd_amplitude as amp
 
     name, model, _, array = backend
-    pieces, fits, (eta, f_rd, f_damp) = _pieces(case)
-    f1, f2 = float(pieces["f1"]), float(pieces["f2"])
-    chi_pn = _coordinates(case)[-1]
-    gamma2 = amp.fit_expr("gamma2",eta,chi_pn,
-        coefficients=tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS["gamma2"]))
-    gamma3 = amp.fit_expr("gamma3",eta,chi_pn,
-        coefficients=tuple(str(x) for x in TABLE_V_UNROUNDED_COEFFS["gamma3"]))
-    peak = amp.peak_compatibility(f_rd,f_damp,gamma2,gamma3)
-    gauge = ref.peak_gauge_slope(eta=eta,alpha1_raw=fits["alpha1"],
-        alpha2=fits["alpha2"],alpha3=fits["alpha3"],alpha4=fits["alpha4"],
-        alpha5=fits["alpha5"],f_peak=peak,f_rd=f_rd,f_damp=f_damp)
+    f1, f2, f_rd, f_damp = .018, .045, .09, .014
     m_sec = sum(case[:2])*MSUN_SEC
     def remnant_provider(*_):
         return array(sum(case[:2])),array(0),array(float(f_rd)),array(float(f_damp))
@@ -259,7 +188,7 @@ def test_phase_frequency_gradient_across_regions(backend, case):
                   chi1=array(case[2]),chi2=array(case[3]),distance=array(400),
                   inclination=array(.7),remnant_provider=remnant_provider,
                   phasing_convention="coalescence",return_phase=True)
-    for u, branch in ((.012,"inspiral"),(.028,"intermediate"),(.08,"merger_ringdown")):
+    for j,(u, branch) in enumerate(((.012,"inspiral"),(.028,"intermediate"),(.08,"merger_ringdown"))):
         assert (u <= f1 if branch == "inspiral" else
                 f1 < u <= f2 if branch == "intermediate" else u > f2)
         if name == "torch":
@@ -272,6 +201,5 @@ def test_phase_frequency_gradient_across_regions(backend, case):
             import jax.numpy as jnp
             actual = float(jax.grad(lambda frequency: model.evaluate(
                 f=jnp.expand_dims(frequency,0),**kwargs)[2].sum())(array(u/m_sec)))
-        expected = float(ref.evaluate(
-            m_sec*(sp.diff(pieces[branch],ref.U)-gauge),{ref.U:u}))
+        expected = lean.datum(case, "phaseSlopes")[j]
         np.testing.assert_allclose(actual,expected,rtol=2e-9,atol=2e-7)

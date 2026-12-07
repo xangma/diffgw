@@ -4,6 +4,7 @@ These subprocess checks use the real conftest, rather than duplicating its gate
 logic. Optional local installations can skip this module; required CI cannot.
 """
 
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 import pytest
@@ -13,13 +14,18 @@ for dependency in ("sympy", "mpmath", "torch", "jax"):
 
 pytest_plugins = ["pytester"]
 CONFTEST = Path(__file__).with_name("conftest.py").read_text()
+MANIFEST = Path(__file__).with_name("math_reference_files.txt").read_text()
 
 
-def prepare(pytester, body, extra_conftest=""):
+def prepare(pytester, body, extra_conftest="", extra_filename=None):
     pytester.makeconftest(CONFTEST + "\n" + extra_conftest)
     directory = pytester.path / "tests"
     directory.mkdir()
-    (directory / "test_probe_math_reference.py").write_text(body)
+    probe = "test_probe_math_reference.py"
+    (directory / probe).write_text(body)
+    names = [f"tests/{name}" for name in (probe, extra_filename) if name]
+    patterns = [p for p in MANIFEST.split() if p == "[lean]" or any(fnmatchcase(name, p) for name in names)]
+    (directory / "math_reference_files.txt").write_text("\n".join(patterns) + "\n")
 
 
 @pytest.mark.parametrize("body,args,summary", [
@@ -52,13 +58,44 @@ def test_gate_rejects_missing_reference_module(pytester):
     assert "Required math reference modules were not collected" in result.stderr.str()
 
 
+def test_gate_requires_formal_modules_only_with_lean(pytester):
+    filename = "test_lean_probe.py"
+    prepare(pytester, "def test_probe(): pass", extra_filename=filename)
+    (pytester.path / "tests" / filename).write_text("def test_formal(): pass")
+    args = ("tests/test_probe_math_reference.py", "--require-math-reference", "-q")
+    numerical = pytester.runpytest_subprocess(*args)
+    numerical.assert_outcomes(passed=1)
+    assert numerical.ret == 0
+    both = pytester.runpytest_subprocess(*args, "--with-lean")
+    assert both.ret != 0
+    assert filename in both.stderr.str()
+
+
+def test_formal_fixture_waits_for_explicit_opt_in(pytester):
+    prepare(pytester, "def test_probe(lean_toolchain): assert False")
+    result = pytester.runpytest_subprocess("-q", "-rs")
+    result.assert_outcomes(skipped=1)
+    assert "opt in to formal verification with --with-lean" in result.stdout.str()
+
+
+def test_formal_gate_rejects_empty_lean_inventory(pytester):
+    prepare(pytester, "def test_probe(): pass")
+    result = pytester.runpytest_subprocess("--require-math-reference", "--with-lean", "-q")
+    assert result.ret != 0
+    assert "Empty Lean test inventory" in result.stderr.str()
+
+
 @pytest.mark.parametrize("filename", (
     "test_nsbh_probe_reference.py",
     "test_emri_newtonian_quadrupole_reference.py",
     "test_xp_msa_remnant_boundary_policy.py",
+    "test_waveform_definitions.py",
+    "test_xphm_rotation_reference.py",
+    "test_xphm_nnlo_clean_room.py",
+    "test_spintaylor_reference_angle.py",
 ))
 def test_gate_requires_named_reference_module(pytester, filename):
-    prepare(pytester, "def test_probe(): pass")
+    prepare(pytester, "def test_probe(): pass", extra_filename=filename)
     (pytester.path / "tests" / filename).write_text(
         "import pytest\ndef test_reference(): pytest.skip('missing evidence')"
     )
@@ -72,7 +109,7 @@ def test_gate_requires_named_reference_module(pytester, filename):
     "test_xp_msa_remnant_boundary_policy.py",
 ))
 def test_gate_rejects_omitted_named_reference_module(pytester, filename):
-    prepare(pytester, "def test_probe(): pass")
+    prepare(pytester, "def test_probe(): pass", extra_filename=filename)
     (pytester.path / "tests" / filename).write_text("def test_reference(): pass")
     result = pytester.runpytest_subprocess(
         "tests/test_probe_math_reference.py", "--require-math-reference", "-q"

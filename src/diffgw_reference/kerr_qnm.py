@@ -9,7 +9,28 @@ checked by callers.
 
 import mpmath as mp
 
-from diffgw_reference.kerr_angular import spherical_harmonic
+from diffgw_reference.kerr_angular import angular_entry, angular_moments, spheroidal_coefficient_derivative
+from diffgw_reference.lean_expressions import numeric, numeric_direction
+
+
+def _radial_fraction(inputs, depth, directions):
+    """Evaluate the zero-tail fraction and its requested Lean differentials."""
+    coefficients = {f"d{k}": numeric(f"radial_d{k}", **inputs) for k in range(5)}
+    coefficient_slopes = [
+        {key: numeric_direction("radial_" + key, inputs, seed) for key in coefficients}
+        for seed in directions
+    ]
+    ratio = mp.mpc(0)
+    slopes = [mp.mpc(0)] * len(directions)
+    for n in range(depth, 0, -1):
+        step = dict(coefficients, n=n, ratio=ratio)
+        slopes = [numeric_direction("radial_step", step, dict(seed, ratio=slope))
+                  for seed, slope in zip(coefficient_slopes, slopes)]
+        ratio = numeric("radial_step", **step)
+    final = dict(coefficients, ratio=ratio)
+    return numeric("radial_finish", **final), tuple(
+        numeric_direction("radial_finish", final, dict(seed, ratio=slope))
+        for seed, slope in zip(coefficient_slopes, slopes))
 
 
 class ScalarQNM220:
@@ -22,67 +43,64 @@ class ScalarQNM220:
         self.order = order
         self.dps = dps
         with mp.workdps(dps):
-            nodes, weights = mp.gauss_quadrature(order, "legendre")
-            degrees = range(2, ell_max + 1)
-            basis = [[spherical_harmonic(j, 2, mp.acos(x)) for j in degrees]
-                     for x in nodes]
-            size = len(degrees)
-            self.x1 = mp.matrix(size)
-            self.x2 = mp.matrix(size)
-            for i in range(size):
-                for j in range(size):
-                    self.x1[i, j] = 2 * mp.pi * sum(
-                        weights[k] * nodes[k] * mp.conj(basis[k][i]) * basis[k][j]
-                        for k in range(order))
-                    self.x2[i, j] = 2 * mp.pi * sum(
-                        weights[k] * nodes[k] ** 2 * mp.conj(basis[k][i]) * basis[k][j]
-                        for k in range(order))
+            x1, x2 = angular_moments(2, ell_max, order, mp.mp.prec)
+            self.x1, self.x2 = x1.copy(), x2.copy()
+
+    def _angular(self, c, *, with_slope):
+        if c == 0 and not with_slope:
+            return mp.mpc(4), None
+        size = self.ell_max - 1
+        matrix = mp.matrix(size)
+        for i in range(size):
+            for j in range(size):
+                matrix[i, j] = angular_entry(i + 2, i == j, c, self.x1[i, j], self.x2[i, j])
+        if with_slope:
+            values, vectors = mp.eig(matrix, left=False, right=True)
+        else:
+            values = mp.eig(matrix, left=False, right=False)
+        index = min(range(size), key=lambda k: abs(values[k] - 4))
+        if not with_slope:
+            return values[index], None
+        b = vectors[:, index]
+        b = b * (mp.conj(b[0]) / (abs(b[0]) * mp.norm(b)))
+        slope, _ = spheroidal_coefficient_derivative(2, 2, c, values[index], list(b), order=self.order)
+        return values[index], slope
 
     def angular_eigenvalue(self, c):
         """Return A(c), selected by proximity to the isolated A(0)=4 branch."""
         with mp.workdps(self.dps):
-            if c == 0:
-                return mp.mpc(4)
-            size = self.ell_max - 1
-            matrix = mp.matrix(size)
-            for i in range(size):
-                for j in range(size):
-                    matrix[i, j] = ((i + 2) * (i + 3) - 2 if i == j else 0)
-                    matrix[i, j] -= 4 * c * self.x1[i, j] + c * c * self.x2[i, j]
-            return min(mp.eig(matrix, left=False, right=False), key=lambda z: abs(z - 4))
+            return self._angular(c, with_slope=False)[0]
 
-    def radial_residual(self, spin, omega, *, depth=400):
-        """Evaluate Eq. 42 using Eq. 39 backward from the zero tail at depth."""
+    def _radial(self, spin, omega, depth, *, with_slopes):
         if not 0 <= spin < 1 or depth < 20:
             raise ValueError("Require 0 <= spin < 1 and depth >= 20")
         with mp.workdps(self.dps):
-            a, w = mp.mpf(spin), mp.mpc(omega)
-            b = mp.sqrt(1 - a * a)
-            sigma_plus = (2 * w * (1 + b) - 2 * a) / (2 * b)
-            sigma_minus = (2 * w * (1 - b) - 2 * a) / (2 * b)
-            xi, eta = 2 - 1j * sigma_plus, 2 + 1j * sigma_minus
-            p = 1j * b * w
-            alpha = 1 - 4j * w
-            gamma, delta = -1 + 2 * eta, -1 + 2 * xi
-            angular = self.angular_eigenvalue(a * w)
-            sigma = (angular + a * a * w * w - 8 * w * w
-                     + p * (2 * alpha + gamma - delta)
-                     + (-1 - (gamma + delta) / 2)
-                     * (-2 + (gamma + delta) / 2))
-            d0 = delta
-            d1 = 4 * p - 2 * alpha + gamma - delta - 2
-            d2 = 2 * alpha - gamma + 2
-            d3 = alpha * (4 * p - delta) - sigma
-            d4 = alpha * (alpha - gamma + 1)
+            point = dict(a=mp.mpf(spin), omega=mp.mpc(omega))
+            c = numeric("kerr_oblateness", **point)
+            angular, angular_c = self._angular(c, with_slope=with_slopes)
+            directions = []
+            if with_slopes:
+                # The simple eigenvalue is locally holomorphic, even though b's
+                # unit-norm, positive-anchor gauge is real. A_c therefore acts on complex dc.
+                for axis in ("a", "omega"):
+                    dc = numeric_direction("kerr_oblateness", point, {axis: 1})
+                    d_angular = numeric("kerr_angular_change", angularC=angular_c, dc=dc)
+                    directions.append({axis: 1, "angular": d_angular})
+            return _radial_fraction(dict(point, angular=angular), depth, directions)
 
-            ratio = mp.mpc(0)
-            for n in range(depth - 1, -1, -1):
-                k = n + 1
-                ak = (k + 1) * (k + d0)
-                bk = -2 * k * k + (d1 + 2) * k + d3
-                gk = k * k + (d2 - 3) * k + d4 - d2 + 2
-                ratio = -gk / (bk + ak * ratio)
-            return d3 + d0 * ratio
+    def radial_residual(self, spin, omega, *, depth=400):
+        """Evaluate Eq. 42 using Eq. 39 backward from the zero tail at depth."""
+        return self._radial(spin, omega, depth, with_slopes=False)[0]
+
+    def radial_partials(self, spin, omega, *, depth=400):
+        """Return (R_a, R_omega), including the angular response through c=a omega."""
+        return self._radial(spin, omega, depth, with_slopes=True)[1]
+
+    def spin_derivative(self, spin, omega, *, depth=400):
+        """Return dω/da at the supplied simple zero of the finite radial residual."""
+        with mp.workdps(self.dps):
+            radial_a, radial_w = self.radial_partials(spin, omega, depth=depth)
+            return numeric("kerr_root_slope", residualSpin=radial_a, residualOmega=radial_w)
 
     def root(self, spin, *, depth=400, seed=0.4-0.09j):
         """Find the 220 root near a continued fundamental-mode seed."""
@@ -91,4 +109,5 @@ class ScalarQNM220:
                 lambda w: self.radial_residual(spin, w, depth=depth),
                 (mp.mpc(seed), mp.mpc(seed) + mp.mpc('0.002', '-0.001')),
                 tol=mp.mpf('1e-25'), maxsteps=35)
-            return solution, self.angular_eigenvalue(mp.mpf(spin) * solution)
+            c = numeric("kerr_oblateness", a=mp.mpf(spin), omega=solution)
+            return solution, self.angular_eigenvalue(c)

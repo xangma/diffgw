@@ -11,7 +11,8 @@ This file separates the checked Newtonian eccentric source strain from the older
 | Scope | Weak-field, leading-quadrupole Newtonian eccentric EMRI polarizations at a fixed observer with adiabatic Peters p,e evolution. |
 | Domain and modes | `time`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 0 |
+| Scoped verification claims | 3 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-emri-newtonian-eccentric-quadrupole-v1) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |
@@ -86,7 +87,15 @@ For capability context, [FastEMRIWaveforms (FEW) v2.1.1 waveform documentation](
 
 ## Evidence and limitations
 
-`tests/test_emri_newtonian_quadrupole_reference.py` checks the exact circular limit and absence of non-2 harmonics at `e=0`; both native strains against the scalar reference at `e=0,0.2,0.55`, several observer angles and times; independent five-point high-precision derivatives for `p0,e0,iota,gamma`; batch values and JAX `jit`; grid stability; and `N=8,e=0.6` near the bounded edge. Value tolerances are relative `3e-12` and absolute `2e-34`; derivative tolerance is relative `4e-10` and absolute `1e-34`. The tests do not establish physical accuracy against a relativistic EMRI, long-time phase accuracy, a rigorous RK4 error bound, uniform accuracy across the full parameter box, JIT runtime domain rejection, or a detector response. The full harmonic sum beyond `N=8` and generic inclination/precession remain open. See the dated EMRI evidence receipt in `docs/validation/` for the executed environment and results.
+At `e=0`, the tests check that only the second harmonic survives. Both native
+strains are compared at `e=0,0.2,0.55` over several observer angles and times.
+The tests also cover batching, JAX `jit`, grid stability and the `N=8,e=0.6` case.
+Lean propagates the derivatives for `p0,e0,iota,gamma` through all four Runge–Kutta
+stages, the harmonic moments and the observer projection. The relative and absolute
+tolerances are `3e-12` and `2e-34` for strain and `4e-10` and `1e-34` for its
+derivatives. The tests do not establish physical accuracy against a relativistic EMRI, long-time phase accuracy, a rigorous RK4 error bound, uniform accuracy across the full parameter box, JIT runtime domain rejection, or a detector response. The full harmonic sum beyond `N=8` and generic inclination/precession remain open. See the dated EMRI evidence receipt in `docs/validation/` for the executed environment and results.
+
+Lean differentiates the orbital rates and each harmonic at the requested test point. The Bessel derivative uses the adjacent orders, which also gives the limit at circular eccentricity. Python evaluates the Bessel values and the exported arithmetic at 70-digit precision. [NIST DLMF, Eq. 10.6.1](https://dlmf.nist.gov/10.6.E1)
 
 The existing `tests/test_emri_peters_flux_math_reference.py` also proves the exact `A` to `p` conversion and checks native `dot p,dot e` and derivatives at `(p,e)=(8,0),(8,0.3),(14,0.7)` and another `e` derivative at `(11,0.2)`, for `M=10^6`, `mu=10` solar masses on CPU float64. It checks only the unclamped flux interior. The wrong historical `604/48` eccentricity coefficient was corrected to `304/15` in that component; this new model inherits the checked expression.
 

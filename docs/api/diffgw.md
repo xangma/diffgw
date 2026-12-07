@@ -23,14 +23,13 @@ For source-backed model and component relationships, see the
 
 ## Waveform library metadata
 
-`diffgw.waveforms` describes the versioned mathematical-reference scope for
-`TaylorF2`, `IMRPhenomD`, and `IMRPhenomXAS`. These functions inspect model
-metadata; generation still uses `get_fd_waveform` or `get_td_waveform` above.
-The optional `diffgw_reference` SymPy package is not needed to browse the
-catalog. A model entry does not claim that every model variant or physical
-parameter is independently validated. The TaylorF2 entry currently describes
-its nonspinning reference; its separately versioned spin, tidal, and quadrupole
-references are linked from the [TaylorF2 specification](../math/taylorf2.md).
+`diffgw.waveforms` describes the models, components and versioned scopes in the
+[waveform library](../waveforms/index.md). Use `list_waveforms()` to inspect the
+catalog with a base installation. Each definition links to the equations,
+options and evidence for its scope. For example, the [TaylorF2 specification](../math/taylorf2.md)
+covers the nonspinning reference and links to its spin, tidal and quadrupole
+extensions. The [dispatch inventory](../waveforms/coverage.md) gives the public
+route for each model or extension.
 
 ```python
 from diffgw.waveforms import describe_waveform, get_waveform, list_waveforms

@@ -49,6 +49,8 @@ pip install -e ".[jax]"
 pip install -e ".[all,dev,docs]"
 ```
 
+The package ships the definitions exported from Lean, so PyTorch and JAX waveforms run without a local Lean installation. To check the proofs, run `python -m scripts.check_waveform_lean` from the repository root after completing the [optional Lean setup](docs/installation.md#optional-lean-verification).
+
 ---
 
 ## Quickstart
@@ -104,7 +106,7 @@ print(f"Gradients: d||hp||^2/dm1 = {m1_param.grad:.4e}, d||hp||^2/dm2 = {m2_para
 
 ### 2. JAX Frontend (`jaxwave`)
 
-This FP64 IMRPhenomD example uses `@jax.jit`, `jax.vmap`, and `jax.grad`. Compatibility with these transformations depends on the model and parameter path:
+This FP64 IMRPhenomD example batches three binaries and differentiates waveform power at fixed mass ratio. The [runnable quickstart](examples/01_quickstart_and_parity.py) checks the batch against scalar generation and the derivative against a centered finite difference.
 
 ```python
 import jax
@@ -125,25 +127,24 @@ hp, hc = generator.generate_fd_waveform(
 )
 print("JAX polarization shape:", hp.shape)  # (1969,)
 
-# Vectorized generation across batches with jax.vmap
-m1_vec = jnp.array([20.0, 30.0, 40.0])
-m2_vec = jnp.array([15.0, 30.0, 35.0])
-chi1_vec = jnp.array([0.1, 0.2, -0.3])
-chi2_vec = jnp.array([-0.1, 0.0, 0.2])
+# vmap takes one binary from each named array along its leading axis.
+systems = {
+    "mass1": jnp.array([30.0, 40.0, 20.0]),
+    "mass2": jnp.array([25.0, 35.0, 15.0]),
+    "chi1": jnp.array([0.2, -0.3, 0.1]),
+    "chi2": jnp.array([-0.1, 0.2, -0.1]),
+}
+hp_batch, hc_batch = jax.vmap(generator.generate_fd_waveform)(systems)
+print("JAX vmap shape:", hp_batch.shape)  # (3, 1969)
 
-vmapped_wf = jax.vmap(generator.generate_fd_waveform, in_axes=(0, 0, 0, 0))
-hp_vmapped, hc_vmapped = vmapped_wf(m1_vec, m2_vec, chi1_vec, chi2_vec)
-print("JAX vmap shape:", hp_vmapped.shape)  # (3, 1969)
+def power(chirp_mass):
+    q = 0.8  # m2 / m1
+    mass1 = chirp_mass * (1 + q) ** (1 / 5) / q ** (3 / 5)
+    hp, _ = generator(mass1=mass1, mass2=q * mass1)
+    return jnp.sum(jnp.abs(hp) ** 2)
 
-# Automatic differentiation with respect to chirp mass
-@jax.jit
-@jax.grad
-def mc_loss(mc):
-    hp_val, _ = generator(chirp_mass=mc, mass_ratio=1.0)
-    return jnp.sum(jnp.abs(hp_val) ** 2)
-
-grad = mc_loss(26.1)
-print(f"d(Power)/d(M_c) = {grad:.4e}")
+gradient = jax.jit(jax.grad(power))(26.1)
+print(f"d(Power)/d(M_c) = {gradient:.4e}")
 ```
 
 ### 3. Unified Dispatch (`diffgw`)

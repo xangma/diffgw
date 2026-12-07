@@ -11,7 +11,8 @@ Specification ID: `kerr-ringdown-220-energy-direct-class/v1`.
 | Scope | Direct Torch/JAX KerrRingdown class only: one physical-energy spheroidal (2,2,0) mode with independent QNM; selected FP64 inputs. |
 | Domain and modes | `time_frequency`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 1 |
+| Scoped verification claims | 3 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-kerrringdown220direct) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |
@@ -134,11 +135,11 @@ CPU FP64 whole-polarization relative L2 errors are below `5.2e-14` TD and
 is `2e-10` relative L2, allowing numerical implementation variation while
 remaining well above observed reference truncation.
 
-Distance and positive-energy derivatives follow exactly from the amplitude:
-`d h/d distance=-h/distance` and
-`d h/d epsilon=h/(2 epsilon)` away from zero energy. Selected Torch/JAX
-autodiff checks cover these extrinsic derivatives in TD and FD; angular
-component tests cover selected angle derivatives separately. JAX's spectral
+Lean differentiates the time- and frequency-domain polarizations with respect to
+distance and positive energy fraction at fixed mode and angular projection.
+The results satisfy `d h/d distance=-h/distance` and
+`d h/d epsilon=h/(2 epsilon)`. The tests compare Torch and JAX autodiff
+against the exported derivatives in both domains. JAX's spectral
 eigenvector solver uses a pure differentiable inverse-iteration and Rayleigh quotient
 algorithm without `pure_callback`, enabling native reverse-mode autodiff through Kerr
 spin $a$ and complex oblateness $c$ via `jax.grad` (`tests/test_differentiable_solvers_and_nsbh.py`).

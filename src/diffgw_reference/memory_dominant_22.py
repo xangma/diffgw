@@ -35,13 +35,17 @@ def spin_minus_two_y20(inclination):
     return mp.sqrt(15 / (32 * mp.pi)) * (1 - x * x)
 
 
+def _h20_coefficient(pi, sqrt):
+    return sqrt(5 / (6 * pi)) / 7
+
+
 def h20_coefficient():
     """Project Favata's full angular pattern onto normalized _{-2}Y_20.
 
     h20 = (R/c) * coefficient * integral |dot h22|² dt.
     The projection integral is 2π/(192π) ∫Y20(1-x²)(17+x²) dx.
     """
-    return mp.sqrt(5 / (6 * mp.pi)) / 7
+    return _h20_coefficient(mp.pi, mp.sqrt)
 
 
 def h20_coefficient_by_projection():
@@ -80,10 +84,18 @@ def plus_from_h20(h20, inclination):
     return _mp(h20) * spin_minus_two_y20(inclination) * mp.mpf(7) * (17 + x * x) / 120
 
 
+def _plus_from_flux(flux_integral, distance, x, pi, c):
+    return distance * flux_integral * (1 - x * x) * (17 + x * x) / (192 * pi * c)
+
+
 def plus_from_flux_integral(flux_integral, distance_m, inclination):
     """Favata Eq. (21) evaluated directly, independently of h20 projection."""
     x = mp.cos(_mp(inclination))
-    return _mp(distance_m) * _mp(flux_integral) * (1 - x * x) * (17 + x * x) / (192 * mp.pi * C_SI)
+    return _plus_from_flux(_mp(flux_integral), _mp(distance_m), x, mp.pi, C_SI)
+
+
+def _interior_slope(left, right, left_secant, right_secant):
+    return (right * left_secant + left * right_secant) / (left + right)
 
 
 def sampled_h20(times, h22, distance_m):
@@ -103,7 +115,7 @@ def sampled_h20(times, h22, distance_m):
     slopes = [secants[0]]
     for i in range(1, len(t) - 1):
         left, right = t[i] - t[i - 1], t[i + 1] - t[i]
-        slopes.append((right * secants[i - 1] + left * secants[i]) / (left + right))
+        slopes.append(_interior_slope(left, right, secants[i - 1], secants[i]))
     slopes.append(secants[-1])
     flux = tuple(abs(slope) ** 2 for slope in slopes)
     result = [mp.mpf(0)]

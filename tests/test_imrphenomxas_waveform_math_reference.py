@@ -1,26 +1,23 @@
-"""Absolute XAS complex-strain checks against the composed scalar reference."""
+"""Absolute XAS complex-strain checks against the portable Lean specification."""
 
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-sp = pytest.importorskip("sympy")
-pytest.importorskip("mpmath")
-
-from diffgw_reference import imrphenomxas_waveform as ref
+from scripts.phenomxas_waveform_oracle import compose as lean_compose
+from scripts.phenomxas_waveform_oracle import sampled_intrinsic
 
 
-PARAMETERS = (
-    "f_rd", "f_damp", "width_rd", "lam", "a_r", "f1_col", "f4_col",
-    "f_trans_amp", "f_peak", "f_trans_phase", "f_join_rd", "tshift_sec",
-    "dt_rd", "dphi_rd", "c_rd_val", "c1_val", "c2_val", "c4_val", "c0_val",
-    *(f"rho{i}" for i in range(1, 4)),
-    *(f"c{i}_amp" for i in range(5)),
-    *(f"sig{i}" for i in range(5)),
-    *(f"b{i}_val" for i in range(5)),
-)
 CASES = ((30., 30., 0., 0.), (50., 10., .5, -.3))
+
+
+@pytest.fixture(scope="module")
+def symbolic_reference():
+    sp = pytest.importorskip("sympy")
+    from diffgw_reference import imrphenomxas_waveform
+
+    return sp, imrphenomxas_waveform
 
 
 @pytest.fixture(params=("torch", "jax"))
@@ -51,30 +48,23 @@ def as_numpy(value, name):
     return np.asarray(value.detach().cpu() if name == "torch" else value)
 
 
-def snapshot(state):
-    """Boundary adapter: calibrated outputs are data, never imported by ref."""
-    return {name: str(float(getattr(state, name))) for name in PARAMETERS}
-
-
 @pytest.mark.parametrize("case", CASES)
 @pytest.mark.parametrize("reference_region", (None, "inspiral", "intermediate", "ringdown"))
 def test_full_complex_polarizations(backend, case, reference_region):
     name, carrier, array = backend
-    probe = carrier(*case[:2], chi1=case[2], chi2=case[3])
-    m_sec = float(probe.m_sec)
-    p0, p1 = float(probe.f_trans_phase), float(probe.f_join_rd)
+    spec = lean_compose(*case, 470.)
+    m_sec = spec.m_sec
+    p0, p1 = spec.phase_joins
     f_ref = {None: None, "inspiral": .6*p0/m_sec,
              "intermediate": (p0+p1)/(2*m_sec),
              "ringdown": 1.1*p1/m_sec}[reference_region]
     state = carrier(*case[:2], chi1=case[2], chi2=case[3], f_ref=f_ref)
-    spec = ref.compose(*case, 470., snapshot(state))
-    a0, a1 = map(float, spec.amp_joins)
-    p0, p1 = map(float, spec.phase_joins)
+    a0, a1 = spec.amp_joins
     mf = np.array(sorted({
         .008, .8*a0, .999*a0, 1.001*a0,
         .999*a1, 1.001*a1, .999*p0, 1.001*p0,
-        .999*p1, 1.001*p1, float(state.f_rd),
-        1.2*float(state.f_rd), .2,
+        .999*p1, 1.001*p1, spec.f_rd,
+        1.2*spec.f_rd, .2,
     }))
     frequencies = mf / m_sec
     hp, hc, phase = state.eval_waveform(
@@ -95,7 +85,8 @@ def test_full_complex_polarizations(backend, case, reference_region):
     assert spec.evaluate(0.)[:2] == (0j, 0j)
 
 
-def test_polarization_and_extrinsic_algebra():
+def test_polarization_and_extrinsic_algebra(symbolic_reference):
+    sp, ref = symbolic_reference
     a, psi, f, d, t = sp.symbols("a psi f d t", positive=True)
     hp, hc = ref.polarizations(a, psi, 0)
     assert sp.simplify(hc + sp.I*hp) == 0
@@ -123,19 +114,16 @@ def test_native_extrinsic_gradients(backend, mf_branch, parameter):
     name, carrier, array = backend
     case = CASES[1]
     state = carrier(*case[:2], chi1=case[2], chi2=case[3])
-    spec = ref.compose(*case, 470., snapshot(state))
+    spec = lean_compose(*case, 470.)
     mf = (.6*float(state.f_trans_amp) if mf_branch == "inspiral"
           else 1.2*float(state.f_peak))
     frequency = mf / float(state.m_sec)
     values = {"distance_mpc": 470., "inclination": .7, "tc": .003,
               "phic": .23}
-    hp, hc, _ = spec.expressions(
+    hp, hc, _ = spec.evaluate(
         frequency, inclination=.7, tc=.003, phic=.23)
-    expected = ref.extrinsic_derivatives(
-        hp, hc, ref.exact(frequency), ref.exact(470.), parameter,
-        inclination=ref.exact(.7))
-    expected = np.array([complex(sp.N(x, 45)) for x in expected])
-    reference = np.array([complex(sp.N(x, 45)) for x in (hp, hc)])
+    expected = np.asarray(spec.extrinsic(parameter, frequency, inclination=.7, tc=.003, phic=.23))
+    reference = np.asarray((hp, hc))
 
     def output(x):
         args = {key: array(x if key == parameter else value)
@@ -175,18 +163,15 @@ def test_native_complex_frequency_gradient(backend, mf_branch):
     probe = carrier(*case[:2], chi1=case[2], chi2=case[3])
     f_ref = 1.1*float(probe.f_trans_phase)/float(probe.m_sec)
     state = carrier(*case[:2], chi1=case[2], chi2=case[3], f_ref=f_ref)
-    spec = ref.compose(*case, 470., snapshot(state))
+    spec = lean_compose(*case, 470.)
     a0, a1 = map(float, spec.amp_joins)
     mf = {"inspiral": .6*a0, "intermediate": (a0+a1)/2,
           "ringdown": 1.2*a1}[mf_branch]
     frequency = mf/float(state.m_sec)
-    expected = np.array([complex(sp.N(x, 45)) for x in
-                         spec.frequency_derivatives(
-                             frequency, inclination=.7, tc=.003, phic=.23,
-                             f_ref_hz=f_ref)])
-    reference = np.array([complex(sp.N(x, 45)) for x in
-                          spec.expressions(frequency, inclination=.7, tc=.003,
-                                           phic=.23, f_ref_hz=f_ref)[:2]])
+    expected = np.asarray(spec.frequency_derivatives(
+        frequency, inclination=.7, tc=.003, phic=.23, f_ref_hz=f_ref))
+    reference = np.asarray(spec.evaluate(frequency, inclination=.7, tc=.003,
+                                         phic=.23, f_ref_hz=f_ref)[:2])
 
     def output(f):
         hp, hc = state.eval_waveform(
@@ -216,7 +201,8 @@ def test_native_complex_frequency_gradient(backend, mf_branch):
                                rtol=2e-7, atol=2e-7)
 
 
-def test_component_evidence_and_links():
+def test_component_evidence_and_links(symbolic_reference):
+    _, ref = symbolic_reference
     assert set(ref.COMPONENT_IDS.values()) == set(ref.COMPONENT_SOURCES)
     assert ref.COMPONENT_VERSIONS[:4] == (
         ref.amp.SPEC_VERSION, ref.middle.SPEC_VERSION,
@@ -239,7 +225,7 @@ def test_total_mass_similarity(backend, case, use_reference):
     f_ref = ((float(probe.f_trans_phase) + float(probe.f_join_rd))
              / (2*m_sec)) if use_reference else None
     state = carrier(*case[:2], chi1=case[2], chi2=case[3], f_ref=f_ref)
-    spec = ref.compose(*case, 470., snapshot(state))
+    spec = lean_compose(*case, 470.)
     factor = 1.3
     scaled = carrier(factor*case[0], factor*case[1],
                      chi1=case[2], chi2=case[3],
@@ -291,12 +277,11 @@ def test_native_log_total_mass_gradient(backend, reference_region,
           "intermediate": .5*(a0+a1),
           "ringdown": 1.2*max(a1, p1)}[frequency_region]
     f = mf/m_sec
-    state = carrier(*case[:2], chi1=case[2], chi2=case[3], f_ref=f_ref)
-    spec = ref.compose(*case, 470., snapshot(state))
+    spec = lean_compose(*case, 470.)
     expected = spec.log_total_mass_derivatives(
         f, inclination=.7, tc=.003, phic=.23, f_ref_hz=f_ref)
-    expected_h = np.array([complex(sp.N(x, 45)) for x in expected[:2]])
-    expected_phase = float(sp.N(expected[2], 45))
+    expected_h = np.asarray(expected[:2])
+    expected_phase = expected[2]
     base_h = np.array(spec.evaluate(f, inclination=.7, tc=.003,
                                     phic=.23, f_ref_hz=f_ref)[:2])
 
@@ -334,52 +319,41 @@ def test_native_log_total_mass_gradient(backend, reference_region,
 @pytest.mark.parametrize("parameter", ("q", "chi1", "chi2"))
 @pytest.mark.parametrize("frequency_region", ("inspiral", "intermediate", "ringdown"))
 def test_intrinsic_composition_derivatives(backend, parameter, frequency_region):
-    """Check native intrinsic AD against scalar composition at shifted inputs.
+    """Check native intrinsic AD against the Lean tangent at shifted fit inputs.
 
-    Fit/collocation outputs are supplied through the explicit boundary adapter;
-    the separate opt-in author-fit check validates fit values and derivatives.
+    Shifted fit inputs come from the SHA-pinned author deposit. Lean branch
+    equations transport them through the calibrated physical waveform.
     """
     name, carrier, array = backend
     q0, chi10, chi20 = 5., .5, -.3
     total_mass = 60.
 
-    def build(q, chi1, chi2):
-        m1, m2 = total_mass*q/(1+q), total_mass/(1+q)
-        return (m1, m2, chi1, chi2), carrier(
-            m1, m2, chi1=chi1, chi2=chi2, f_ref=f_ref)
-
-    m1, m2 = total_mass*q0/(1+q0), total_mass/(1+q0)
-    probe = carrier(m1, m2, chi1=chi10, chi2=chi20)
-    m_sec = float(probe.m_sec)
-    a0, a1 = float(probe.f_trans_amp), float(probe.f_peak)
-    p0, p1 = float(probe.f_trans_phase), float(probe.f_join_rd)
-    f_ref = .5*(p0+p1)/m_sec
+    values = {"q": q0, "chi1": chi10, "chi2": chi20}
+    step = 2e-5
+    models = []
+    for sign in (-1, 0, 1):
+        point = dict(values)
+        point[parameter] += sign*step
+        q = point["q"]
+        models.append(lean_compose(total_mass*q/(1+q), total_mass/(1+q),
+                                   point["chi1"], point["chi2"], 470.))
+    middle = models[1]
+    a0, a1 = middle.amp_joins
+    p0, p1 = middle.phase_joins
+    f_ref = .5*(p0+p1)/middle.m_sec
     mf = {"inspiral": .7*min(a0, p0),
           "intermediate": .5*(a0+a1),
           "ringdown": 1.2*max(a1, p1)}[frequency_region]
-    frequency = mf/m_sec
-
-    def scalar_outputs(values):
-        case, state = build(*values)
-        spec = ref.compose(*case, 470., snapshot(state))
-        return spec.evaluate(frequency, inclination=.7, tc=.003,
-                             phic=.23, f_ref_hz=f_ref)
-
-    values = {"q": q0, "chi1": chi10, "chi2": chi20}
-    step = 2e-5
-    shifted = []
-    for sign in (1, -1):
-        point = dict(values)
-        point[parameter] += sign*step
-        shifted.append(scalar_outputs((point["q"], point["chi1"], point["chi2"])))
-    expected_hp = (shifted[0][0]-shifted[1][0])/(2*step)
-    expected_hc = (shifted[0][1]-shifted[1][1])/(2*step)
-    expected_phase = (shifted[0][2]-shifted[1][2])/(2*step)
+    frequency = mf/middle.m_sec
+    expected_hp, expected_hc, expected_phase = sampled_intrinsic(
+        models, step, frequency, f_ref, .7, .003, .23)
 
     def native_outputs(variable):
         point = dict(values)
         point[parameter] = variable
-        _, state = build(point["q"], point["chi1"], point["chi2"])
+        q = point["q"]
+        state = carrier(total_mass*q/(1+q), total_mass/(1+q),
+                        chi1=point["chi1"], chi2=point["chi2"], f_ref=f_ref)
         hp, hc, phase = state.eval_waveform(
             array([frequency]), distance=array(470.),
             inclination=array(.7), t_c=array(.003), phi_c=array(.23),
@@ -402,7 +376,7 @@ def test_intrinsic_composition_derivatives(backend, parameter, frequency_region)
             return jnp.stack((hp.real, hp.imag, hc.real, hc.imag, phase))
         derivative = np.asarray(jax.jacfwd(real_outputs)(array(values[parameter])))
 
-    baseline = scalar_outputs((q0, chi10, chi20))
+    baseline = middle.evaluate(frequency, inclination=.7, tc=.003, phic=.23, f_ref_hz=f_ref)
     amplitude = abs(baseline[0])
     actual_hp = complex(*derivative[:2])
     actual_hc = complex(*derivative[2:4])
@@ -414,8 +388,9 @@ def test_intrinsic_composition_derivatives(backend, parameter, frequency_region)
                                rtol=3e-5, atol=3e-5)
 
 
-def test_mass_phase_tangent_cancels_at_reference():
+def test_mass_phase_tangent_cancels_at_reference(symbolic_reference):
     """At f=f_ref the intrinsic/reference and time-shift tangents cancel."""
+    sp, ref = symbolic_reference
     branch = {name: ref.U**2 + ref.U for name in
               ("inspiral", "intermediate", "merger_ringdown")}
     spec = ref.WaveformSpec(sp.Rational(1, 100), sp.Rational(1, 4),
@@ -435,8 +410,7 @@ def test_native_mass_phase_tangent_cancels_at_reference(backend):
     case = CASES[1]
     probe = carrier(*case[:2], chi1=case[2], chi2=case[3])
     f = .5*(float(probe.f_trans_phase)+float(probe.f_join_rd))/float(probe.m_sec)
-    state = carrier(*case[:2], chi1=case[2], chi2=case[3], f_ref=f)
-    spec = ref.compose(*case, 470., snapshot(state))
+    spec = lean_compose(*case, 470.)
     assert spec.log_total_mass_derivatives(f, f_ref_hz=f)[2] == 0
 
     def phase(scale):

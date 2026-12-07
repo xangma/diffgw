@@ -72,6 +72,8 @@ class ComponentDefinition:
     source_refs: tuple[SourceRef, ...]
     reference_module: str
     caveats: tuple[str, ...] = ()
+    lean_definition: str | None = None
+    lean_source_path: str | None = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,8 @@ class VerificationClaim:
     category: str
     status: str
     evidence_path: str
+    theorem: str | None = None
+    specification_path: str | None = None
 
 
 @dataclass(frozen=True)
@@ -196,6 +200,10 @@ def validate_catalog(definitions: Iterable[WaveformDefinition]) -> None:
                 raise ValueError(f"incomplete verification claim in {model.id}")
             if not claim.backends or not set(claim.backends) <= {"torch", "jax", "scalar_reference", "lal", "nr"}:
                 raise ValueError(f"invalid verification backends in {model.id}")
+            native_result = bool({"torch", "jax"}.intersection(claim.backends)) and claim.status not in {"incomplete", "failed"}
             for name, value in claim.options:
-                if name not in known_options or value not in known_options[name].choices:
+                option = known_options.get(name)
+                if option is None or value not in option.choices:
                     raise ValueError(f"unresolved claim option in {model.id}: {name}={value}")
+                if native_result and option.native_choices is not None and value not in option.native_choices:
+                    raise ValueError(f"reference-only claim option for a native backend in {model.id}: {name}={value}")

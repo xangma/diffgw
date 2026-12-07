@@ -14,37 +14,19 @@ import sympy as sp
 import torch
 
 from diffgw_reference import ppe_equations as eq
+from diffgw_reference.lean_expressions import formula_partial
+from tests import lean_ppe as lean
 
 
 torch_ppe = importlib.import_module("torchwave.approximants.ppe")
 jax_ppe = importlib.import_module("jaxwave.approximants.ppe")
 
 
-def _integrals(z):
-    z = mp.mpf(str(z))
-
-    def e(x):
-        return mp.sqrt(mp.mpf("0.3") * (1 + x)**3 + mp.mpf("0.7"))
-
-    if z == 0:
-        return mp.mpf(1), mp.mpf(1)  # The ratio has this continuous limit.
-    return (mp.quad(lambda x: (1 + x)**-2 / e(x), [0, z]),
-            mp.quad(lambda x: 1 / e(x), [0, z]))
-
-
-_multiplier = sp.lambdify(
-    (eq.f, eq.m1, eq.m2, eq.alpha, eq.a, eq.beta, eq.n, eq.d0,
-     eq.wavelength, eq.z), eq.FULL_MULTIPLIER, modules="mpmath"
-)
-
-
 def _oracle(f, m1, m2, alpha, a, beta, n, distance, wavelength, z, d0=None):
     with mp.workdps(70):
         if d0 is None:
-            i_minus2, i_zero = _integrals(z)
-            d0 = mp.mpf(str(distance)) * mp.mpf(str(eq.MPC)) * i_minus2 / i_zero
-        values = (f, m1, m2, alpha, a, beta, n, d0, wavelength, z)
-        return complex(_multiplier(*(mp.mpf(str(v)) for v in values)))
+            d0 = lean.distance_from_luminosity(distance, z)
+        return complex(lean.multiplier(f, m1, m2, alpha, a, beta, n, d0, wavelength, z))
 
 
 def test_versioned_source_to_equations_map():
@@ -53,14 +35,27 @@ def test_versioned_source_to_equations_map():
     assert all(row.source for row in eq.EQUATIONS.values())
     assert sp.simplify(eq.D0_DIRECT / eq.DL_DIRECT - eq.i_minus2 / eq.i_zero) == 0
     assert sp.simplify(eq.FULL_MULTIPLIER / eq.PHASE_ONLY - eq.AMPLITUDE) == 0
-    assert sp.simplify(sp.diff(eq.AMPLITUDE, eq.alpha) - eq.U**eq.a) == 0
-    assert sp.simplify(sp.diff(eq.PAPER_PHASE, eq.beta) - eq.U**(eq.n / 3)) == 0
-    assert sp.simplify(sp.diff(eq.DISPERSION, eq.f) + eq.DISPERSION / eq.f) == 0
+    inputs = dict(f=eq.f, mass1=eq.m1, mass2=eq.m2, alpha=eq.alpha, a=eq.a,
+                  beta=eq.beta, n=eq.n, d0=eq.d0, wavelength=eq.wavelength, redshift=eq.z)
+    for kernel, parameter, candidate in (("ppe_amplitude", "alpha", eq.AMPLITUDE),
+                                         ("ppe_phase", "beta", eq.PAPER_PHASE),
+                                         ("dispersion_at", "f", eq.DISPERSION)):
+        expected = formula_partial(kernel, parameter, **inputs)
+        assert sp.simplify(sp.diff(candidate, inputs[parameter]) - expected) == 0
     assert sp.limit(eq.DISPERSION, eq.wavelength, sp.oo) == 0
     for pn, native in [(-1, -7), (0, -5), (1.5, -2), (2.5, 0), (3.5, 2)]:
         assert eq.PN_TO_NATIVE_EXPONENT.subs(eq.pn_order, sp.Rational(str(pn))) == native
         assert torch_ppe.PPE_PN_MAPPING[pn] == native
         assert jax_ppe.PPE_PN_MAPPING[pn] == native
+
+
+def test_symbolic_multiplier_matches_lean():
+    terms = (eq.f, eq.m1, eq.m2, eq.alpha, eq.a, eq.beta, eq.n, eq.d0, eq.wavelength, eq.z)
+    inputs = (55, 30, 20, 0.4, 0.5, 0.001, -2, 1e24, 1e17, 0.2)
+    actual = complex(eq.FULL_MULTIPLIER.evalf(50, subs=dict(zip(terms, inputs))))
+    with mp.workdps(70):
+        expected = complex(lean.multiplier(*inputs))
+    np.testing.assert_allclose(actual, expected, rtol=5e-15, atol=0)
 
 
 @pytest.mark.parametrize("carrier_name", eq.SUPPORTED_CARRIERS)
@@ -82,7 +77,7 @@ def test_real_carrier_selector_ratio_and_gr_limit(carrier_name, supplied_d0):
     options = dict(alpha_ppe=0.4, a_ppe=0.5, beta_ppe=0.001, b_ppe=-2,
                    lambda_g=1e17, redshift=0.2)
     with mp.workdps(70):
-        d0 = mp.mpf(200) * mp.mpf(str(eq.MPC)) * _integrals("0.2")[0] / _integrals("0.2")[1]
+        d0 = lean.distance_from_luminosity(200, "0.2")
     if supplied_d0:
         options["d_alpha"] = float(d0)
     expected = np.array([_oracle(f, 25, 25, 0.4, 0.5, 0.001, -2,
@@ -148,15 +143,13 @@ def test_full_multiplier_parameter_derivatives_and_transforms():
             return (jnp.ones_like(kw["f"], dtype=jnp.complex128) * (2 + 1j),
                     jnp.ones_like(kw["f"], dtype=jnp.complex128) * (-1 + 3j))
 
-    symbols = (eq.m1, eq.m2, eq.alpha, eq.a, eq.beta, eq.n, eq.d0, eq.wavelength)
     values = (30., 20., 0.4, 0.5, 0.001, -2., 1e24, 1e17)
     with mp.workdps(70):
-        expected = complex(_multiplier(55, *values[:6], values[6], values[7], 0.2))
-        derivative = sp.lambdify((eq.f, *symbols, eq.z),
-                                 [sp.diff(eq.FULL_MULTIPLIER, symbol) for symbol in symbols],
-                                 modules="mpmath")
-        expected_derivatives = np.array([complex(x) for x in derivative(
-            mp.mpf(55), *(mp.mpf(str(v)) for v in values), mp.mpf("0.2"))])
+        expected = complex(lean.multiplier(55, *values, "0.2"))
+        expected_derivatives = np.array([
+            complex(lean.multiplier(55, *values, "0.2", wrt=axis))
+            for axis in ("mass1", "mass2", "alpha", "a", "beta", "n", "d0", "wavelength")
+        ])
 
     def t_ratio(*parameters):
         m1, m2, alpha, a, beta, n, d0, wavelength = parameters

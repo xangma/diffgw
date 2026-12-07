@@ -1,7 +1,7 @@
 """London Eq. (1) and positive-frequency Fourier mode-pair projection gate.
 
-The oracle builds spin -2 harmonics from Wigner matrices and takes only public
-unprojected modes as carrier inputs. It does not assess intrinsic mode physics.
+Lean's spin −2 mode weights project the supplied public unprojected modes.
+The scalar Wigner and pole identities provide separate normalization controls.
 """
 
 import cmath
@@ -9,9 +9,7 @@ import math
 
 import pytest
 
-pytest.importorskip("sympy")
-
-from diffgw_reference import imrphenomhm_projection as ref
+from scripts import lean_phenomhm_component_vectors as lean
 
 
 FREQUENCIES = (35.0, 145.0, 290.0)
@@ -63,6 +61,9 @@ def _close(actual, expected, scale):
 
 
 def test_scalar_wigner_normalization_selection_and_odd_ell_sign():
+    pytest.importorskip("sympy")
+    from diffgw_reference import imrphenomhm_projection as ref
+
     inclination, phi0 = ANGLES[2]
     c = math.cos(inclination)
     y22 = math.sqrt(5 / (64 * math.pi)) * cmath.exp(2j * phi0)
@@ -91,14 +92,14 @@ def test_each_public_mode_and_six_mode_sum(backend, inclination, phi0):
                   phic=0.23, tc=0.013)
     hp, hc, projected = backend(**kwargs, return_modes=True)
     _, _, carrier = backend(**kwargs, return_unprojected_modes=True)
-    assert tuple(projected) == ref.MODES
-    assert tuple(carrier) == ref.MODES
+    assert tuple(projected) == lean.MODES
+    assert tuple(carrier) == lean.MODES
 
     expected_plus = [0j] * len(FREQUENCIES)
     expected_cross = [0j] * len(FREQUENCIES)
     total_scale = [0.0] * len(FREQUENCIES)
-    for l, m in ref.MODES:
-        d_plus, d_cross = ref.evaluate(l, m, inclination, phi0)
+    for l, m in lean.MODES:
+        d_plus, d_cross = lean.projection((l, m), inclination, phi0)
         for index in range(len(FREQUENCIES)):
             mode_value = complex(carrier[(l, m)][index])
             scale = abs(mode_value)
@@ -122,8 +123,8 @@ def test_azimuth_orbital_phase_and_time_covariance(backend):
                           phic=0.23, tc=0.013)
     _, _, shifted_carrier = backend(**shifted_kwargs, return_unprojected_modes=True)
     _, _, shifted_projection = backend(**shifted_kwargs, return_modes=True)
-    for l, m in ref.MODES:
-        d_plus, d_cross = ref.evaluate(l, m, 0.83, 0.0)
+    for l, m in lean.MODES:
+        d_plus, d_cross = lean.projection((l, m), 0.83, 0.0)
         for index, frequency in enumerate(FREQUENCIES):
             original = complex(base[(l, m)][index])
             factor = cmath.exp(1j * (m * 0.23 - 2 * math.pi * frequency * 0.013))
@@ -142,7 +143,7 @@ def test_odd_m_exchange_and_symmetric_zero(backend):
                    mass2=PARAMETERS["mass1"], chi1=PARAMETERS["chi2"],
                    chi2=PARAMETERS["chi1"])
     _, _, second = backend(**swapped, return_unprojected_modes=True)
-    for l, m in ref.MODES:
+    for l, m in lean.MODES:
         for index in range(len(FREQUENCIES)):
             value = complex(first[(l, m)][index])
             _close(second[(l, m)][index], (-1) ** m * value, abs(value))

@@ -16,6 +16,9 @@ import pytest
 sp = pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
 
+import taylor_lean_oracle as lean
+from tests.taylor_lean_gradients import physical_derivatives, real_jacobian
+
 from diffgw_core.constants import MSUN_SEC
 from diffgw_reference import taylorf2_aligned_spin as aligned
 from diffgw_reference import taylorf2_tidal as ref
@@ -50,13 +53,13 @@ def reference_values(case, frequency, f_ref=40.):
 
 @lru_cache(maxsize=None)
 def expressions(order, use_ref, spin_order=8):
-    return ref.waveform_expr(reference_frequency=use_ref, spin_terms=spin_terms(spin_order),
-                             tidal_terms=tidal_terms(order))
+    return lean.waveform("tidal", use_ref, spin=spin_terms(spin_order),
+                             tides=tidal_terms(order))
 
 
 def check_sample(actual, case, frequency, *, order=13, use_ref=False, f_ref=40., spin_order=8):
     values = reference_values(case, frequency, f_ref)
-    expected = {key: ref.evaluate(expr, values, dps=80)
+    expected = {key: lean.evaluate(expr, values, dps=80)
                 for key, expr in expressions(order, use_ref, spin_order).items()}
     amplitude = float(expected["amplitude"])
     np.testing.assert_allclose(float(actual[0])/amplitude, 1, rtol=5e-14, atol=0)
@@ -116,7 +119,7 @@ def test_tidal_combinations_against_reference(backend):
         actual = conversion(*(array(case[key]) for key in ("mass1", "mass2", "lambda1", "lambda2")))
         values = reference_values(case, 40.)
         for value, key in zip(actual, ("lambda_tilde", "delta_lambda_tilde")):
-            expected = ref.evaluate(ref.tidal_parameters()[key], values)
+            expected = lean.evaluate(lean.corrections()[key], values)
             # The antisymmetric combination can cancel; its absolute budget
             # accounts for roundoff in lambda values of order 10^3.
             np.testing.assert_allclose(float(value), float(expected), rtol=2e-14, atol=2e-12)
@@ -131,10 +134,10 @@ def test_tidal_coefficients_against_reference(backend, order, terms):
                                                 ("mass1", "mass2", "chi1", "chi2", "lambda1", "lambda2")),
                                               spin_order=spin_order, tidal_order=order)
             assert len(actual) == len(PHASE_COEFFICIENT_ORDER)
-            expected = ref.coefficients(spin_terms=spin_terms(spin_order), tidal_terms=terms)
+            expected = lean.coefficients("tidal", spin=spin_terms(spin_order), tides=terms)
             values = reference_values(case, 40.)
             for index, key in enumerate(PHASE_COEFFICIENT_ORDER):
-                np.testing.assert_allclose(float(actual[index]), float(ref.evaluate(expected[COEFFICIENT_KEYS[key]], values)),
+                np.testing.assert_allclose(float(actual[index]), float(lean.evaluate(expected[COEFFICIENT_KEYS[key]], values)),
                                            rtol=2e-14, atol=2e-13, err_msg=f"{key}, {case}, order={order}")
 
 
@@ -165,10 +168,10 @@ def test_tidal_default_and_missing_arguments(backend, use_ref):
     check_sample(tuple(value[0] for value in negative), case, 80., order=13, use_ref=use_ref)
     coefficients = model.phase_coefficients(*(array(case[key]) for key in
                                               ("mass1", "mass2", "chi1", "chi2", "lambda1", "lambda2")))
-    expected = ref.coefficients(spin_terms=spin_terms(7), tidal_terms=("T10", "T12"))
+    expected = lean.coefficients("tidal", spin=spin_terms(7), tides=("T10", "T12"))
     for index, key in enumerate(PHASE_COEFFICIENT_ORDER):
         np.testing.assert_allclose(float(coefficients[index]),
-                                   float(ref.evaluate(expected[COEFFICIENT_KEYS[key]], reference_values(case, 80.))),
+                                   float(lean.evaluate(expected[COEFFICIENT_KEYS[key]], reference_values(case, 80.))),
                                    rtol=2e-14, atol=2e-13)
     for lambda1, lambda2 in ((None, 800.), (200., None), (None, None), (0., 0.)):
         omitted = dict(case, lambda1=lambda1, lambda2=lambda2)
@@ -181,13 +184,6 @@ def test_tidal_default_and_missing_arguments(backend, use_ref):
                                                  lambda2=array(lambda2) if lambda2 is not None else None,
                                                  tidal_order=13)
         assert all(float(value) == 0 for value in coefficients[-3:])
-
-
-@lru_cache(maxsize=None)
-def derivatives(use_ref):
-    return {key: {symbol: ref.derivative_expr(expr, symbol)
-                  for symbol in (ref.M_SEC, ref.DELTA, ref.LAMBDA1, ref.LAMBDA2)}
-            for key, expr in expressions(13, use_ref).items()}
 
 
 def jacobian_function(backend, case, frequency, use_ref):
@@ -215,19 +211,10 @@ def jacobian_function(backend, case, frequency, use_ref):
 
 
 def check_jacobian(actual, case, frequency, use_ref):
-    values = reference_values(case, frequency)
-    m1, m2 = exact(case["mass1"]), exact(case["mass2"])
-    expected = []
-    for key, partials in derivatives(use_ref).items():
-        # Signed delta keeps both body labels and remains smooth at equal mass.
-        expressions_dm = [
-            exact(MSUN_SEC)*partials[ref.M_SEC] + 2*m2/(m1+m2)**2*partials[ref.DELTA],
-            exact(MSUN_SEC)*partials[ref.M_SEC] - 2*m1/(m1+m2)**2*partials[ref.DELTA],
-            partials[ref.LAMBDA1], partials[ref.LAMBDA2],
-        ]
-        row = np.array([complex(ref.evaluate(expr, values)) for expr in expressions_dm])
-        expected.extend([row.real, row.imag] if key in ("h_plus", "h_cross") else [row.real])
-    amplitude = float(ref.evaluate(expressions(13, use_ref)["amplitude"], values))
+    axes = ("mass1", "mass2", "lambda1", "lambda2")
+    values, jac = physical_derivatives(case, frequency, use_ref, axes, family="tidal")
+    expected = real_jacobian(jac, axes)
+    amplitude = float(values["amplitude"])
     scales = np.array([amplitude, 1., amplitude, amplitude, amplitude, amplitude])[:, None]
     # Lambda derivatives are small in single-unit coordinates. Compare changes
     # per 1000 units (a fixed scale, including at lambda=0), making the absolute
@@ -271,8 +258,8 @@ def test_tidal_frequency_derivative(backend, use_ref):
         jacobian = host(jax.jacfwd(lambda f: model.evaluate_phase(f, *args, **opts))(array(frequencies)))
         actual = np.diag(jacobian)
         np.testing.assert_array_equal(jacobian-np.diag(actual), 0)
-    derivative = ref.derivative_expr(expressions(13, use_ref)["phase"], ref.F)
-    expected = [float(ref.evaluate(derivative, reference_values(case, f))) for f in frequencies]
+    expected = [float(physical_derivatives(case, f, use_ref, ("f",), family="tidal")[1]["phase"]["f"])
+                for f in frequencies]
     np.testing.assert_allclose(actual, expected, rtol=2e-13, atol=2e-12)
 
 
@@ -295,7 +282,7 @@ def test_tidal_zero_reduction_and_exchange():
                      + parameters["delta_lambda_tilde"]) == 0
     for use_ref in (False, True):
         baseline = aligned.waveform_expr(reference_frequency=use_ref)
-        for key, expression in expressions(13, use_ref).items():
+        for key, expression in ref.waveform_expr(reference_frequency=use_ref, spin_terms=spin_terms(8), tidal_terms=tidal_terms(13)).items():
             assert sp.simplify(expression.subs(zero)-baseline[key]) == 0
             no_tides = ref.waveform_expr(reference_frequency=use_ref, tidal_terms=())[key]
             assert sp.simplify(no_tides-baseline[key]) == 0
@@ -368,14 +355,14 @@ def test_tidal_transformed_jacobian(backend):
 
 def test_tidal_reference_domains_and_convergence():
     values = reference_values(CASES[1], "40.0000000000000000000001")
-    for expression in expressions(13, True).values():
+    for expression in ref.waveform_expr(reference_frequency=True, spin_terms=spin_terms(8), tidal_terms=tidal_terms(13)).values():
         low, high = ref.evaluate(expression, values, dps=100), ref.evaluate(expression, values, dps=160)
         assert abs(low-high) <= abs(high)*sp.Rational(1, 10**65)
     for symbol, value in ((ref.LAMBDA1, -1), (ref.LAMBDA2, "nan"), (ref.LAMBDA1, "inf")):
         invalid = dict(values)
         invalid[symbol] = value
         with pytest.raises(ValueError):
-            ref.evaluate(expressions(13, True)["h_plus"], invalid)
+            ref.evaluate(ref.waveform_expr(reference_frequency=True, spin_terms=spin_terms(8), tidal_terms=tidal_terms(13))["h_plus"], invalid)
 
 
 def test_tidal_reference_artifacts_are_current():

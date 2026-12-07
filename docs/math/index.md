@@ -1,16 +1,16 @@
 # Mathematical component specifications
 
-DiffGW's mathematical reference lays out each covered waveform as small, exact,
-literature-evidenced expressions. These expressions can be read, differentiated,
-and evaluated independently of the Torch and JAX implementations.
-For concise model summaries and public metadata, start with the
-[waveform library](../waveforms/index.md).
-Contributors can start from the [canonical model specification template](waveform-spec-template.md),
-which also records how to describe research components that are not yet
-qualified for the public catalog.
-Every handwritten waveform model, component, and extension page follows its
-six-section outline; the documentation generator checks this structure and
-fills the cataloged model pages' identity and option tables.
+Every component in the versioned waveform catalog has a named Lean definition.
+Look up a component ID in the model's definition table to find its equation
+and any exact theorem that names it. The model pages give the conventions,
+native backend support, numerical checks and physical validation evidence.
+This index also lists research components outside the versioned catalog.
+[Lean definitions and exact theorems](lean-proofs.md) · [Waveform library](../waveforms/index.md)
+
+The specification template describes the six sections used for each model,
+component or extension. The documentation generator fills the cataloged
+model pages' identity, Lean links and option tables.
+[Model specification template](waveform-spec-template.md)
 
 | Model specification | Covered | Pending |
 | --- | --- | --- |
@@ -51,11 +51,11 @@ fills the cataloged model pages' identity and option tables.
 | [IMRPhenomHM complex intrinsic modes, `hm.intrinsic.complex-assembly.eq3.v1`](imrphenomhm-intrinsic-modes.md) | London amplitude and phase composition; six full complex scalar modes agree conditionally with public Torch/JAX on one asymmetric binary, two transition settings and `f_ref=None` or `40 Hz` | Independently calibrated D/HM fits, broader parameter domain and physical NR accuracy |
 | [IMRPhenomHM–SXS conventions, `hm.conventions.sxs-bridge.v1`](imrphenomhm-sxs-conventions.md) | Paper-derived Fourier mode pair, frequency reversal, strain and orbital/time gauges, checked symbolically and by sampled transforms; finite-reference public adapter checked conditionally | No source-justified constant HM–SXS phase correction or qualified red NR holdouts |
 | [IMRPhenomHM leading (3,3) amplitude ratio, `hm.amp.beta33.leading.eq4.v1`](imrphenomhm-amplitude-ratio.md) | London and Mishra leading (3,3)/(2,2) ratio on a supplied amplitude map, checked against scalar and public Torch/JAX modes | Higher PN orders, other modes, fit inputs, full HM waveform and physical validation |
-| [IMRPhenomHM leading (4,4) amplitude ratio, `hm.amp.beta44.leading.eq4.v1`](imrphenomhm-amplitude-ratio-44.md) | London and Mishra leading (4,4)/(2,2) ratio on a supplied amplitude map; independent SymPy/mpmath and public Torch/JAX CPU FP64 value and one-sided slope gate | Higher PN terms, other modes, QNM and D carrier inputs, phase, projection, complete HM waveform and physical validation |
-| [IMRPhenomHM (2,1) 1.5PN amplitude ratio, `hm.amp.beta21.1p5pn.eq4.v1`](imrphenomhm-amplitude-ratio-21.md) | London Eq. (4) with Mishra's printed complex (2,1) polynomial through $V_1^4$; independent SymPy/mpmath and public Torch/JAX CPU FP64 value, join-slope, and symmetric-zero gates for explicit `mishra_eq12b` option | Default binary-compatible (2,1) coefficient is a distinct claim; higher PN terms, QNM and D carrier inputs, phase, projection, complete HM waveform and physical validation |
-| [IMRPhenomHM (3,2) 1.5PN amplitude ratio, `hm.amp.beta32.1p5pn.eq4.v1`](imrphenomhm-amplitude-ratio-32.md) | London Eq. (4) with Mishra's printed spin-dependent (3,2) polynomial through $V_2^3$; independent SymPy/mpmath and public Torch/JAX CPU FP64 value and join-slope gates for explicit `mishra_eq12d` option | Default binary-compatible (3,2) leading term is a distinct claim; higher PN terms, QNM and D carrier inputs, phase, projection, complete HM waveform and physical validation |
-| [IMRPhenomHM (4,3) 1.5PN amplitude ratio, `hm.amp.beta43.1p5pn.eq4.v1`](imrphenomhm-amplitude-ratio-43.md) | London Eq. (4) with Mishra's printed spin-dependent (4,3) polynomial through $V_3^4$; independent SymPy/mpmath and public Torch/JAX CPU FP64 value, join-slope, and symmetric-zero gates for explicit `mishra_eq12g` option | Default binary-compatible (4,3) leading term is a distinct claim; higher PN terms, QNM and D carrier inputs, phase, projection, complete HM waveform and physical validation |
-| [IMRPhenomHM six-mode projection, `hm.projection.london-eq1.v1`](imrphenomhm-projection.md) | London spin -2 expansion and explicit positive-frequency mode-pair adapter; independent Wigner/SymPy/mpmath coefficients, public Torch/JAX per-mode and six-mode complex plus/cross at pole, edge and generic angles, phase/time/azimuth and odd-mode symmetry | Intrinsic carrier, QNM and fit inputs, negative-frequency reconstruction, complete HM waveform and physical validation; research-only component |
+| [IMRPhenomHM leading (4,4) amplitude ratio, `hm.amp.beta44.leading.eq4.v1`](imrphenomhm-amplitude-ratio-44.md) | London and Mishra leading (4,4)/(2,2) ratio on a supplied amplitude map; Lean expectations for public Torch/JAX CPU FP64 value and one-sided slope gate | Higher PN terms, other modes, QNM and D carrier inputs, phase, projection, complete HM waveform and physical validation |
+| [IMRPhenomHM (2,1) 1.5PN amplitude ratio, `hm.amp.beta21.1p5pn.eq4.v1`](imrphenomhm-amplitude-ratio-21.md) | London Eq. (4) with Mishra's printed complex (2,1) polynomial through $V_1^4$; Lean expectations for public Torch/JAX CPU FP64 value, join-slope, and symmetric-zero gates for explicit `mishra_eq12b` option | Default binary-compatible (2,1) coefficient is a distinct claim; higher PN terms, QNM and D carrier inputs, phase, projection, complete HM waveform and physical validation |
+| [IMRPhenomHM (3,2) 1.5PN amplitude ratio, `hm.amp.beta32.1p5pn.eq4.v1`](imrphenomhm-amplitude-ratio-32.md) | London Eq. (4) with Mishra's printed spin-dependent (3,2) polynomial through $V_2^3$; Lean expectations for public Torch/JAX CPU FP64 value and join-slope gates for explicit `mishra_eq12d` option | Default binary-compatible (3,2) leading term is a distinct claim; higher PN terms, QNM and D carrier inputs, phase, projection, complete HM waveform and physical validation |
+| [IMRPhenomHM (4,3) 1.5PN amplitude ratio, `hm.amp.beta43.1p5pn.eq4.v1`](imrphenomhm-amplitude-ratio-43.md) | London Eq. (4) with Mishra's printed spin-dependent (4,3) polynomial through $V_3^4$; Lean expectations for public Torch/JAX CPU FP64 value, join-slope, and symmetric-zero gates for explicit `mishra_eq12g` option | Default binary-compatible (4,3) leading term is a distinct claim; higher PN terms, QNM and D carrier inputs, phase, projection, complete HM waveform and physical validation |
+| [IMRPhenomHM six-mode projection, `hm.projection.london-eq1.v1`](imrphenomhm-projection.md) | London spin -2 expansion and explicit positive-frequency mode-pair adapter; Lean projection coefficients, public Torch/JAX per-mode and six-mode complex plus/cross at pole, edge and generic angles, phase/time/azimuth and odd-mode symmetry | Intrinsic carrier, QNM and fit inputs, negative-frequency reconstruction, complete HM waveform and physical validation; research-only component |
 | [IMRPhenomT TaylorT3 PN kernel, `T-PN-T3-v1`](phenomt-taylor-t3.md) | Estellés/THM 3.5PN frequency coefficients and integrated phase for the dominant carrier; paper-literal and documented author-corrected variants checked against Torch/JAX | Calibrated t0 and collocation fits, full inspiral, other modes, and physical validation |
 | [IMRPhenomT inspiral fit inputs, `T-PN-FIT-INPUT-v1`](phenomt-inspiral-fit-inputs.md) | Pinned MIT author-source t0 and five collocation-frequency outputs on a frozen grid, checked against shared fits and Torch/JAX carrier assembly on len | Independent calibration/NR targets, full inspiral, other modes, and physical validation |
 | [IMRPhenomT dominant ringdown frequency and phase, `T-RD-22-FREQ-PHASE-C4ZERO-v1`](phenomt-ringdown-frequency.md) | Peak-matched, zero-`c4` THM ringdown frequency, phase increment, and slope against scalar math through production Torch/JAX on supplied inputs; printed Eq. (25)/(27a) sign conflict documented | QNM and calibrated fit provenance, amplitude, other modes, whole waveform, physical validation |
@@ -89,15 +89,17 @@ convention. Project choices and calibrated data must be identified separately
 from published analytic results. Corrections that change numerical meaning need
 a new specification version and an explanation of the difference.
 
-The canonical expressions live in the optional `diffgw_reference` package.
-SymPy keeps rational coefficients exact and produces symbolic derivatives;
-mpmath evaluates the small scalar expression tree at a chosen precision. The
-reference imports no production waveform functions, constants, or numerical
-helpers. The frontend tests provide explicit unit conversions at the boundary.
-The displayed coefficient table is generated from the canonical expressions.
-The [component traceability map](taylorf2.md#component-traceability) records source
-locations, reference functions, both frontend functions, and maintained test
-names for every component, including explicitly reference-only expressions.
+The Lean declaration gives the versioned component's mathematical definition.
+The frontend tests take their expected values and derivatives from Lean-exported
+equations or checked-in Lean evaluations. The CPU run also compares
+independent scalar implementations and external data where available.
+Lean differentiates the TaylorF2 equations and exports the arithmetic for their
+parameter and frequency derivatives. The Python tests evaluate those derivatives
+at the requested precision. SymPy also checks identities in the scalar implementations. Research-only models
+outside the versioned catalog retain their documented reference tests.
+TaylorF2's coefficient table is generated from the scalar
+reference. Its traceability map links paper equations, reference functions,
+frontend functions and maintained tests. [Component traceability](taylorf2.md#component-traceability)
 Structural tests detect missing IDs, dangling links, coefficient-order drift,
 and stale rendered documentation without importing either frontend.
 The [aligned-spin map](taylorf2-aligned-spin.md#component-traceability) retains
@@ -112,30 +114,29 @@ earlier versions and traces each non-Kerr correction to pinned paper equations.
 
 ## What the evidence establishes
 
-Three questions remain distinct:
+- **Source fidelity** depends on the paper revision, equation transcription,
+  model conventions and provenance of fitted data.
+- **Exact verification** proves a particular mathematical relation over its
+  stated domain. Each theorem records its assumptions, including supplied
+  values such as a ringdown frequency.
+- **Sampled verification** compares implementation outputs, derivatives or
+  residuals against independent expectations at specified inputs and precision.
+  A frozen fixture records the generating reference's output at its test point.
+- **Physical validation** compares predictions against separate physical data,
+  such as numerical-relativity waveforms, over a stated parameter range.
 
-1. **Literature fidelity:** do the recorded expressions and conventions represent
-   the specified publications? Equation-level citations and transcription review
-   address this. A numerical test cannot establish it by itself.
-2. **Implementation verification:** do Torch/JAX implement those expressions?
-   Component, value, and derivative comparisons address this on declared cases.
-3. **Physical validation:** does the model describe the physical system accurately?
-   This requires separate physical references and an appropriate parameter domain.
-
-The reference is reviewable and versioned, rather than infallible. High precision
-reduces numerical error; it does not fix a wrong equation. Frozen fixtures are
-snapshots from the same reference, not a second independent derivation. No Lean
-proof or Mathematica cross-check is claimed for this first version. Those can be
-added as separate evidence without replacing the source and convention audit.
+For example, the XAS intermediate-amplitude theorems constrain both endpoint slopes
+and all supplied collocation values. Their fitted values enter as inputs. Accuracy
+against a numerical-relativity waveform is a separate measurement.
+[XAS component definitions and theorem assumptions](lean-proofs.md#lean-imrphenomxas)
 
 ## Development workflow
 
-Install `python -m pip install -e '.[reference,torch,jax,dev]'`. For each added
-component, first document its source and assumptions, then build the independent
-expression and converged examples, then compare each frontend against it.
-Avoid using frontend results to define the expected coefficients or fixtures.
-Record disagreements before deciding whether they are transcription errors,
-numerical errors, or documented model choices.
+For each new versioned component, record the paper equation, units,
+assumptions and project conventions in its Lean definition, then add its ID
+to the standalone registry. Test the implementation against a relation or
+example derived from those sources. Record disagreements before deciding
+whether they are transcription errors, numerical errors or model choices.
 
 Review changes to sources, formulas, conventions, and calibration inputs against
 the affected component IDs. A change in mathematical meaning requires a new
@@ -143,13 +144,28 @@ specification version, an explanation of the difference, updated traces and
 coverage, and reviewed regenerated artifacts. Numerical comparisons must not be
 used to choose source equations simply because they match existing code.
 
-The maintained CPU CI job runs the complete mathematical-reference test set in
-`--require-math-reference` mode: both frontends and reference dependencies must
-be present, every selected reference module must execute fully, and skips or
-expected failures fail the gate. Normal optional-dependency runs remain useful
-for local development but do not supply this complete qualification. The job
-also reports dependency versions and checks the maintained equation/fixture
-artifacts; the test set checks the generated component map.
+### Reproduce the CPU qualification
+
+From the checkout, install the Python dependencies and run the numerical checks.
+They use the packaged Lean export and run without a Lean installation.
+
+```sh
+python -m pip install -e '.[reference,torch,jax,dev]'
+python -m scripts.run_math_reference_ci
+```
+
+The command checks the generated artifacts, the public quickstart and the
+numerical reference tests. To also rebuild the definitions, check the packaged equations and test data
+against fresh Lean output and run the proofs, install the pinned toolchain with
+elan and add `--with-lean`. CI runs this combined check. [Optional Lean setup](../installation.md#optional-lean-verification)
+
+```sh
+elan toolchain install "$(cat formal/lean-toolchain)"
+python -m scripts.run_math_reference_ci --with-lean
+```
+
+Both modes require every test in their inventory to execute and pass. Ordinary
+local `pytest` skips the toolchain-dependent tests unless you pass `--with-lean`.
 
 A separate CPU CI job installs current LALSuite and PyCBC releases, then runs
 maintained focused LAL tests and frozen strict binary-oracle comparisons. This includes

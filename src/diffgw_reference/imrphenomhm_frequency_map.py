@@ -59,12 +59,19 @@ def outer_map_cutoffs(variant: str, f_rd_lm, f_rd_22):
     return mp.mpf(amp) * ratio, mp.mpf(phase) * ratio
 
 
+def _map_branch(branch, f, f0, fr, f22, m, phase_d_carrier):
+    """One source of branch arithmetic for symbolic and mpmath reference inputs."""
+    if branch == 0:
+        return 2 * f / m
+    if branch == 1:
+        start = 2 * f0 / m
+        return start + (f22 - start) * (f - f0) / (fr - f0)
+    return f22 * f / fr if phase_d_carrier else f - (fr - f22)
+
+
 def branch_expressions(*, phase_d_carrier: bool = False) -> tuple[sp.Expr, ...]:
     """Return the three exact affine branches of Eq. (5) or Eq. (8)."""
-    low = 2 * F / M
-    middle = (F22 - 2 * F0 / M) * (F - F0) / (FR - F0) + 2 * F0 / M
-    high = F22 * F / FR if phase_d_carrier else F - (FR - F22)
-    return low, middle, high
+    return tuple(_map_branch(i, F, F0, FR, F22, M, phase_d_carrier) for i in range(3))
 
 
 def symbolic_frequency_map(*, phase_d_carrier: bool = False) -> sp.Piecewise:
@@ -82,22 +89,20 @@ def _checked_inputs(f, f0, f_rd_lm, f_rd_22, m):
     return f, f0, fr, f22
 
 
+def _numeric_map(f, f0, f_rd_lm, f_rd_22, m, *, phase_d_carrier):
+    f, f0, fr, f22 = _checked_inputs(f, f0, f_rd_lm, f_rd_22, m)
+    branch = 0 if f <= f0 else 1 if f <= fr else 2
+    return _map_branch(branch, f, f0, fr, f22, m, phase_d_carrier)
+
+
 def eq5_frequency_map(f, f0, f_rd_lm, f_rd_22, m: int) -> mp.mpf:
     """Evaluate Eq. (5) with arbitrary precision and explicit QNM inputs."""
-    f, f0, fr, f22 = _checked_inputs(f, f0, f_rd_lm, f_rd_22, m)
-    if f <= f0:
-        return 2 * f / m
-    if f <= fr:
-        return 2 * f0 / m + (f22 - 2 * f0 / m) * (f - f0) / (fr - f0)
-    return f - (fr - f22)
+    return _numeric_map(f, f0, f_rd_lm, f_rd_22, m, phase_d_carrier=False)
 
 
 def eq8_phase_frequency_map(f, f0, f_rd_lm, f_rd_22, m: int) -> mp.mpf:
     """Evaluate Eq. (5) below ringdown and the Eq. (8) phase branch above."""
-    f, f0, fr, f22 = _checked_inputs(f, f0, f_rd_lm, f_rd_22, m)
-    if f <= fr:
-        return eq5_frequency_map(f, f0, fr, f22, m)
-    return f22 * f / fr
+    return _numeric_map(f, f0, f_rd_lm, f_rd_22, m, phase_d_carrier=True)
 
 
 def branch_slopes(f0, f_rd_lm, f_rd_22, m: int, *, phase_d_carrier=False):

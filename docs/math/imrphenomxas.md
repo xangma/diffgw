@@ -9,7 +9,8 @@
 | Scope | Aligned-spin (2,2) carrier composition with supplied fit and QNM outputs. |
 | Domain and modes | `frequency`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 0 |
+| Scoped verification claims | 5 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-imrphenomxas) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |
@@ -79,10 +80,10 @@ positive collocation amplitudes, and positive `K`; no clamp or extrapolation
 is specified by the paper. Derivatives use `Mf`, so slopes in hertz require a
 total-mass conversion.
 
-The paper's Eq. (81) labels the right endpoint `f4`, while Eq. (83) and
-Table 2 use `f3`. This component follows Table 2's three-node quartic
-definition. It does not use the APS parameter-fit supplement or any LAL
-source or constants.
+In the PDF, Eq. (6.16) labels the right endpoint `f4`. Eq. (6.18) and
+Table II use `f3`. These are Eqs. (81) and (83) in the HTML version. The
+scalar reference and the Lean theorem follow Table II's three-node quartic.
+[Pratten et al., pp. 11–12](https://arxiv.org/pdf/2001.11412v1#page=11)
 
 | Component ID | Evidence | Torch/JAX relationship | Maintained check |
 | --- | --- | --- | --- |
@@ -93,8 +94,8 @@ source or constants.
 
 The [maintained tests](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomxas_math_reference.py) check
 the paper equation and five physical constraints with a known quartic, then
-compare each native *helper* against the independent scalar matrix solve and
-its midpoint derivative. Separate tests evaluate each full Torch/JAX carrier
+compare each native helper with the solution of the Lean quartic constraints
+and its midpoint derivative. Separate tests evaluate each full Torch/JAX carrier
 at interior frequencies against the observed scalar convention and three
 pinned binary amplitude samples. These check assembly and sampled calibrated
 behavior, not whether the fits follow the printed paper equation.
@@ -396,8 +397,8 @@ samples both sides of every amplitude and phase transition, the ringdown,
 nonpositive frequencies, and `f_ref` absent or placed in each phase branch,
 with nonzero
 distance, inclination, time, and orbital phase. It also checks the exact
-polarization algebra, and Torch/JAX automatic derivatives against the scalar
-reference for four extrinsic parameters and smooth-branch frequency at
+polarization algebra and compares Torch/JAX automatic derivatives with the
+Lean derivatives for four extrinsic parameters and smooth-branch frequency at
 inspiral, intermediate, and ringdown points. It does not validate
 parameter-space calibration, physical agreement with NR/hybrid waveforms,
 the fifth-order paper amplitude option, the public wrapper's user masks, or

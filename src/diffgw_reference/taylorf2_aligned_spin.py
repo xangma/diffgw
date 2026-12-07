@@ -230,27 +230,31 @@ def coefficients(delta: sp.Expr = DELTA, chi1: sp.Expr = CHI1,
     return result
 
 
+def _correction_inputs(v: sp.Expr = V, delta: sp.Expr = DELTA,
+                    chi1: sp.Expr = CHI1, chi2: sp.Expr = CHI2, *,
+                    terms: Iterable[str] = SPIN_TERMS):
+    selected = set(_selected_terms(terms))
+    if "SO5" in selected:
+        selected.add("SO5_log")
+    coefficients = spin_corrections(delta, chi1, chi2)
+    values = {key: (value if key in selected else sp.S.Zero) for key, value in coefficients.items()}
+    return dict(v=v, eta=(1-sp.sympify(delta)**2)/4, **values)
+
+
 def spin_phase_expr(v: sp.Expr = V, delta: sp.Expr = DELTA,
                     chi1: sp.Expr = CHI1, chi2: sp.Expr = CHI2, *,
                     terms: Iterable[str] = SPIN_TERMS) -> sp.Expr:
-    """Additive intrinsic spin phase in the base reference's log(v) gauge."""
-    selected = _selected_terms(terms)
-    v, delta = sp.sympify(v), sp.sympify(delta)
-    eta = (1 - delta**2) / 4
-    corrections = spin_corrections(delta, chi1, chi2)
-    polynomial = sum((corrections[name] * v**int(name[-1]) for name in selected), sp.S.Zero)
-    if "SO5" in selected:
-        polynomial += corrections["SO5_log"] * v**5 * sp.log(v)
-    return sp.Rational(3, 128) * polynomial / (eta * v**5)
+    """Additive spin phase from the selected Lean-defined PN bracket."""
+    return base.formula("spin_correction", **_correction_inputs(v, delta, chi1, chi2, terms=terms))
 
 
 def phase_expr(v: sp.Expr = V, delta: sp.Expr = DELTA,
                chi1: sp.Expr = CHI1, chi2: sp.Expr = CHI2, *,
                terms: Iterable[str] = SPIN_TERMS) -> sp.Expr:
-    """Intrinsic phase composed with the frozen nonspinning specification."""
+    """Compose the spin terms with their versioned background."""
     delta = sp.sympify(delta)
-    return (base.phase_expr(v, (1 - delta**2) / 4)
-            + spin_phase_expr(v, delta, chi1, chi2, terms=terms))
+    return base.formula("aligned_intrinsic", background=base.phase_expr(v, (1-delta**2)/4),
+                        **_correction_inputs(v, delta, chi1, chi2, terms=terms))
 
 
 def amplitude_expr() -> sp.Expr:
@@ -260,20 +264,13 @@ def amplitude_expr() -> sp.Expr:
 
 def waveform_expr(*, reference_frequency: bool = False,
                   terms: Iterable[str] = SPIN_TERMS) -> dict[str, sp.Expr]:
-    """Restricted waveform, retaining both explicit base adapter phase gauges."""
-    selected = _selected_terms(terms)
-    inherited = {name: expr.subs(base.ETA, ETA_EXPR)
-                 for name, expr in base.waveform_expr(reference_frequency=reference_frequency).items()}
-    correction = spin_phase_expr((sp.pi * M_SEC * F)**sp.Rational(1, 3), terms=selected)
-    if reference_frequency:
-        correction -= spin_phase_expr((sp.pi * M_SEC * F_REF)**sp.Rational(1, 3), terms=selected)
-    phase = inherited["phase"] + correction
-    amplitude = inherited["amplitude"]
-    carrier = amplitude * sp.exp(-sp.I * phase)
-    cosine = sp.cos(IOTA)
-    return {"amplitude": amplitude, "phase": phase,
-            "h_plus": (1 + cosine**2) * carrier / 2,
-            "h_cross": -sp.I * cosine * carrier}
+    """Restricted carrier with the chosen PN terms and phase origin."""
+    spin = _selected_terms(terms)
+
+    def intrinsic(v):
+        return phase_expr(v, terms=spin)
+
+    return base._restricted_waveform(intrinsic, amplitude_expr(), reference_frequency)
 
 
 def derivative_expr(expression: sp.Expr, variable: sp.Symbol | str,

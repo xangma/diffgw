@@ -10,6 +10,7 @@ import pytest
 import torch
 
 from diffgw_reference import continuous_wave_phase_response as ref
+from tests import lean_cw
 from jaxwave.approximants import continuous_wave as j_cw
 from torchwave.approximants import continuous_wave as t_cw
 
@@ -59,11 +60,7 @@ def test_monochromatic_orbit_phase_matches_paper_given_zero_orbit_phase_epoch(dt
     """The carrier's declared circular orbit has a paper-literal f1=f2=0 limit."""
     t0, ra, dec, f0, phi0 = 1126259462.0, 1.1, -0.3, 30.0, 0.37
     with mp.workdps(60):
-        tau = ref.jks_circular_roemer_delay(
-            ra, dec, orbit_phase=t_cw.OMEGA_ORBIT * dt,
-            orbital_radius_m=t_cw.AU_SI, obliquity=t_cw.OBLIQUITY_RAD,
-        )
-        expected = float(ref.jks_2f_phase(dt, tau, f0, phi0=phi0))
+        expected = float(lean_cw.phase(t0 + dt, t0, ra, dec, f0, phi0))
     tt = torch.tensor([t0 + dt], dtype=torch.float64)
     jt = jnp.asarray([t0 + dt], dtype=jnp.float64)
     actual_t = t_cw.continuous_wave_phase(tt, ra, dec, f0, phi0=phi0, t0=t0)
@@ -75,11 +72,7 @@ def test_monochromatic_frequency_gradient_against_paper_scalar():
     """Eq. (14) gives d phase / d GW frequency = 2 pi (dt + tau)."""
     t0, dt, ra, dec, f0 = 1126259462.0, 1234.0, 1.1, -0.3, 30.0
     with mp.workdps(60):
-        tau = ref.jks_circular_roemer_delay(
-            ra, dec, orbit_phase=t_cw.OMEGA_ORBIT * dt,
-            orbital_radius_m=t_cw.AU_SI, obliquity=t_cw.OBLIQUITY_RAD,
-        )
-        expected = float(2 * mp.pi * (dt + tau))
+        expected = float(lean_cw.phase(t0 + dt, t0, ra, dec, f0, 0, wrt="frequency"))
     ft = torch.tensor(f0, dtype=torch.float64, requires_grad=True)
     tv = t_cw.continuous_wave_phase(torch.tensor(t0 + dt, dtype=torch.float64), ra, dec, ft, t0=t0)
     tg = torch.autograd.grad(tv, ft)[0]
@@ -137,7 +130,7 @@ def test_2f_projection_conditional_on_native_detector_pattern(module, detector, 
     fp, fx = det.antenna_patterns(ra, dec, psi, t_gps=samples)
     phase = module.continuous_wave_phase(samples, ra, dec, f0, phi0=phi0, t0=t0, detector=detector)
     expected = np.array([
-        float(ref.jks_2f_strain(h0, ci, ph, plus, cross))
+        float(lean_cw.strain(h0, ci, ph, plus, cross))
         for ph, plus, cross in zip(np.asarray(phase), np.asarray(fp), np.asarray(fx))
     ])
     actual = module.continuous_wave_strain(

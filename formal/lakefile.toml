@@ -1,0 +1,9 @@
+name = "WaveformSpecifications"
+defaultTargets = ["WaveformAuthority"]
+
+[[lean_lib]]
+name = "WaveformAuthority"
+roots = ["ExpressionDerivative", "WaveformExpression", "TaylorF2", "TaylorF2Family", "TaylorCarrierAuthority",
+         "EccentricAuthority", "DetectorAuthority", "Radiation", "RadiationKernels", "PhenomFamilies",
+         "PhysicalTaylorAuthority", "SourceCompositions", "ExistingAuthority", "PhenomDAuthority", "PhenomXASHMAuthority", "PhenomHMCarrier", "KerrDerivatives", "WaveformAuthority"]
+leanOptions = {warningAsError = true}

@@ -93,8 +93,9 @@ def render() -> str:
     by_id = {record["id"]: record for record in records}
     aliases = defaultdict(lambda: defaultdict(list))
     discovered_classes = set()
-    for backend in ("torchwave", "jaxwave"):
-        for alias, class_name in dispatch(backend).items():
+    registries = {backend: dispatch(backend) for backend in ("torchwave", "jaxwave")}
+    for backend, registry in registries.items():
+        for alias, class_name in registry.items():
             model_id = _model_id(alias, class_name)
             if model_id not in by_id or class_name != _expected_class(model_id, backend):
                 raise ValueError(f"unmapped {backend} dispatch: {alias} -> {class_name}")
@@ -122,7 +123,13 @@ def render() -> str:
         shared = [name for name in torch_names if name in jax_names]
         torch_only = [name for name in torch_names if name not in jax_names]
         jax_only = [name for name in jax_names if name not in torch_names]
-        if not (torch_names or jax_names):
+        if example := record.get("dispatch_example"):
+            parent = example["approximant"]
+            if not all(parent in registry for registry in registries.values()):
+                raise ValueError(f"{model_id}: no shared dispatch for {parent}")
+            kwargs = ", ".join(f"{key}={value!r}" for key, value in example["kwargs"].items())
+            names = f"via `{parent}`, e.g. `{kwargs}`"
+        elif not (torch_names or jax_names):
             names = "direct class only"
         else:
             parts = []

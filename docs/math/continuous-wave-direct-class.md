@@ -11,7 +11,8 @@ Specification ID: `cw-monochromatic-h1-direct-class/v2`.
 | Scope | Direct Torch/JAX ContinuousWave class: selected float64 CPU monochromatic principal-axis 2f strain at H1, GPS epoch in 2015–2016. |
 | Domain and modes | `time`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 2 |
+| Scoped verification claims | 5 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-continuouswaveh1direct) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |
@@ -72,7 +73,7 @@ composition and convention signs.
 | `cw.direct_h1.delay_phase.v1` | JKS PDF Eqs. 14, 18; monochromatic circular-orbit adapter |
 | `cw.direct_h1.antenna.v1` | JKS PDF Eqs. 1–6; conditioned on supplied H1 site vectors |
 | `cw.direct_h1.strain.v1` | JKS PDF Eqs. 19–22 and native four-amplitude composition |
-| `cw.direct_h1.site.v1` | [LIGO T980044-10, §2.1 and Table 4](https://dcc.ligo.org/public/0002/T980044/000/T980044-10.pdf), Hanford Earth-fixed/geodetic vertex and arm directions at published precision |
+| `cw.direct_h1.site.v1` | [LIGO T980044-10, §2.1 and Table 4](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf#page=10), Hanford Earth-fixed/geodetic vertex and arm directions at published precision |
 
 ## Implementation mapping
 
@@ -91,7 +92,7 @@ basis, and strain code paths.
 The maintained whole-class test covers both backends at two sky/frequency
 configurations, five GPS sample times per amplitude route, and selected
 $f_0$ and $\phi_0$ derivatives. The separate source-site gate uses
-[LIGO T980044-10 Table 4](https://dcc.ligo.org/public/0002/T980044/000/T980044-10.pdf):
+[LIGO T980044-10 Table 4](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf#page=10):
 the native H1 vertex is 0.0432 m from the printed Earth-fixed vertex, inside
 the 0.05 m per-coordinate rounding interval. Independently converting the
 printed geodetic position with §2.1's WGS-84 constants yields a vertex within

@@ -43,26 +43,18 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
           python -m pip install -e '.[reference,torch,jax,dev]'
-      - name: Check generated reference artifacts
+      - name: Install the pinned Lean toolchain
         run: |
-          python -c "import importlib.metadata as m; print({name: m.version(name) for name in ('numpy', 'scipy', 'sympy', 'torch', 'jax', 'jaxlib')})"
-          python -m diffgw_reference.artifacts --check
-          python -m diffgw_reference.aligned_spin_artifacts --check
-          python -m diffgw_reference.tidal_artifacts --check
-          python -m diffgw_reference.spin_quadrupole_artifacts --check
-          python -m diffgw_reference.traceability --check
-          python -m diffgw_reference.aligned_spin_traceability --check
-          python -m diffgw_reference.tidal_traceability --check
-          python scripts/generate_waveform_library_table.py --check
-          python scripts/generate_waveform_coverage.py --check
-      - name: Verify reference agreement without qualification skips
-        run: >-
-          python -m pytest tests/test_waveform_definitions.py tests/test_*math_reference*.py
-          tests/test_nsbh_*reference.py
-          tests/test_emri_*reference.py tests/test_xp_msa_remnant_boundary_policy.py
-          tests/test_xphm_rotation_reference.py tests/test_xphm_nnlo_clean_room.py
-          tests/test_spintaylor_reference_angle.py
-          --require-math-reference --reference-device=cpu -ra
+          sudo apt-get update -qq
+          sudo apt-get install -y elan
+          elan toolchain install "$(cat formal/lean-toolchain)"
+      - name: Cache pinned mathlib imports
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mathlib
+          key: diffgw-mathlib-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/lean-toolchain', 'formal/verification/lake-manifest.json') }}
+      - name: Verify the mathematical reference and public quickstart
+        run: python -m scripts.run_math_reference_ci --with-lean
 
   lal-oracles:
     name: Binary oracle verification (CPU)
@@ -182,4 +174,5 @@ jobs:
         run: |
           source "$RUNNER_TEMP/diffgw-torch/bin/activate"
           python -m pip install '.[all,dev]'
+          python -m pytest tests/test_td_waveform.py tests/test_waveform_dispatch_controls.py tests/test_waveform_coverage.py
           python -m pytest tests/test_diffgw.py tests/test_diffgw_inference.py tests/test_waveform_definitions.py tests/test_mit_packaging.py tests/test_external_data.py tests/test_taylorf2_hm_external_api.py tests/test_rom_release_contract.py tests/test_eob_release_contract.py tests/test_prototype_release_contract.py tests/test_release_distributions.py

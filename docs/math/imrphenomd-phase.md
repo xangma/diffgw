@@ -57,7 +57,12 @@ The joins are at $u_1=0.018$ and $u_2=f_{\rm RD}/2$, in the model
 regime where $u_2>u_1$.
 The reference solves $\beta_0,\beta_1$ by matching the phase and its
 $u$ derivative between inspiral and intermediate at $u_1$, then solves
-$\alpha_0,\alpha_1$ the same way at $u_2$ (Eq. (37)). This fixes a
+$\alpha_0,\alpha_1$ the same way at $u_2$. The stitching prescription is
+Eq. (35) in the PDF and Eq. (37) in the HTML rendering. The branch expressions
+in Eqs. (14) and (16) identify the merger-ringdown coefficients as $\alpha$
+and the intermediate coefficients as $\beta$. [Khan et al., p. 14](https://arxiv.org/pdf/1508.07253v2#page=14)
+
+Matching the two derivatives and values fixes a
 $C^1$ piecewise phase. The printed Table 5 $\beta_1$ and $\alpha_1$
 rows are retained as source evidence; the joined branches use the
 continuity-determined values instead.

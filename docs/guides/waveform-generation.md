@@ -226,16 +226,22 @@ hp_ecc, hc_ecc = torchwave.get_fd_waveform(
 a conditioned inverse Fourier transform:
 
 ```python
+delta_t = 1.0 / 2048.0
 hp_td, hc_td, times = torchwave.get_td_waveform(
     approximant="IMRPhenomD",
     mass1=30.0, mass2=25.0,
     chi1=0.2, chi2=-0.1,
-    delta_t=1.0 / 2048.0,
+    delta_t=delta_t,
     f_lower=20.0,
     return_times=True,
 )
-print("Time series duration:", times[-1].item() - times[0].item(), "seconds")
+print("FFT duration in seconds", len(times) * delta_t)
 ```
+
+For a requested duration, the inverse FFT uses
+$N=\lceil\mathrm{duration}/\Delta t\rceil$ samples and frequency spacing
+$1/(N\Delta t)$. With centering enabled, each binary's `tc` shifts its own
+waveform by the nearest whole sample.
 
 ### Native IMRPhenomT
 

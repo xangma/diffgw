@@ -145,15 +145,22 @@ def coefficients(delta: sp.Expr = DELTA, chi1: sp.Expr = CHI1,
     return result
 
 
+def _correction_inputs(v: sp.Expr = V, delta: sp.Expr = DELTA,
+                          chi1: sp.Expr = CHI1, chi2: sp.Expr = CHI2,
+                          cq1: sp.Expr = CQ1, cq2: sp.Expr = CQ2, *,
+                          quad_terms: Iterable[str] = QUAD_TERMS):
+    selected = set(_selected_terms(quad_terms))
+    coefficients = quadrupole_corrections(delta, chi1, chi2, cq1, cq2)
+    values = {key: (value if key in selected else sp.S.Zero) for key, value in coefficients.items()}
+    return dict(v=v, eta=(1-sp.sympify(delta)**2)/4, **values)
+
+
 def quadrupole_phase_expr(v: sp.Expr = V, delta: sp.Expr = DELTA,
                           chi1: sp.Expr = CHI1, chi2: sp.Expr = CHI2,
                           cq1: sp.Expr = CQ1, cq2: sp.Expr = CQ2, *,
                           quad_terms: Iterable[str] = QUAD_TERMS) -> sp.Expr:
-    selected = _selected_terms(quad_terms)
-    v, delta = sp.sympify(v), sp.sympify(delta)
-    corrections = quadrupole_corrections(delta, chi1, chi2, cq1, cq2)
-    bracket = sum((corrections[name] * v**int(name[1]) for name in selected), sp.S.Zero)
-    return sp.Rational(3, 128) * bracket / (((1 - delta**2) / 4) * v**5)
+    """Additive quadrupole phase from the selected Lean-defined PN bracket."""
+    return base.formula("quadrupole_correction", **_correction_inputs(v, delta, chi1, chi2, cq1, cq2, quad_terms=quad_terms))
 
 
 def phase_expr(v: sp.Expr = V, delta: sp.Expr = DELTA,
@@ -163,10 +170,10 @@ def phase_expr(v: sp.Expr = V, delta: sp.Expr = DELTA,
                spin_terms: Iterable[str] = aligned.SPIN_TERMS,
                tidal_terms: Iterable[str] = tidal.TIDAL_TERMS,
                quad_terms: Iterable[str] = QUAD_TERMS) -> sp.Expr:
-    return (tidal.phase_expr(v, delta, chi1, chi2, lambda1, lambda2,
-                             spin_terms=spin_terms, tidal_terms=tidal_terms)
-            + quadrupole_phase_expr(v, delta, chi1, chi2, cq1, cq2,
-                                    quad_terms=quad_terms))
+    """Compose the quadrupole terms with their versioned background."""
+    delta = sp.sympify(delta)
+    return base.formula("quadrupole_intrinsic", background=tidal.phase_expr(v, delta, chi1, chi2, lambda1, lambda2, spin_terms=spin_terms, tidal_terms=tidal_terms),
+                        **_correction_inputs(v, delta, chi1, chi2, cq1, cq2, quad_terms=quad_terms))
 
 
 def amplitude_expr() -> sp.Expr:
@@ -177,21 +184,15 @@ def waveform_expr(*, reference_frequency: bool = False,
                   spin_terms: Iterable[str] = aligned.SPIN_TERMS,
                   tidal_terms: Iterable[str] = tidal.TIDAL_TERMS,
                   quad_terms: Iterable[str] = QUAD_TERMS) -> dict[str, sp.Expr]:
-    selected = _selected_terms(quad_terms)
-    inherited = tidal.waveform_expr(reference_frequency=reference_frequency,
-                                    spin_terms=spin_terms, tidal_terms=tidal_terms)
-    correction = quadrupole_phase_expr((sp.pi * M_SEC * F)**sp.Rational(1, 3),
-                                       quad_terms=selected)
-    if reference_frequency:
-        correction -= quadrupole_phase_expr((sp.pi * M_SEC * F_REF)**sp.Rational(1, 3),
-                                            quad_terms=selected)
-    phase = inherited["phase"] + correction
-    amplitude = inherited["amplitude"]
-    carrier = amplitude * sp.exp(-sp.I * phase)
-    cosine = sp.cos(IOTA)
-    return {"amplitude": amplitude, "phase": phase,
-            "h_plus": (1 + cosine**2) * carrier / 2,
-            "h_cross": -sp.I * cosine * carrier}
+    """Restricted carrier with the chosen PN terms and phase origin."""
+    spin = aligned._selected_terms(spin_terms)
+    tides = tidal._selected_terms(tidal_terms)
+    quad = _selected_terms(quad_terms)
+
+    def intrinsic(v):
+        return phase_expr(v, spin_terms=spin, tidal_terms=tides, quad_terms=quad)
+
+    return base._restricted_waveform(intrinsic, amplitude_expr(), reference_frequency)
 
 
 def derivative_expr(expression: sp.Expr, variable: sp.Symbol | str,

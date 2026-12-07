@@ -1,0 +1,62 @@
+import PhysicalTaylorAuthority
+import PhenomHMCarrier
+import RadiationKernels
+import ExpressionDerivative
+import KerrDerivatives
+
+namespace WaveformAuthority
+/-- Each identifier points to an elaborated declaration in the standalone
+    specification. Quotation resolves names when Lean builds the module. -/
+def components : List (String × Lean.Name) :=
+  PhysicalTaylorAuthority.components ++ TaylorCarrierAuthority.components ++ EccentricAuthority.components ++
+  DetectorAuthority.components ++ ExistingAuthority.components ++
+  PhenomDAuthority.components ++ PhenomXASHMAuthority.components ++ PhenomHMCarrier.components
+
+private def partials (group : Lean.Json) (requests : List (String × List String)) :
+    Except String (List (String × Lean.Json)) :=
+  requests.mapM fun (name, params) => do
+    let tree ← group.getObjVal? name
+    let gradients ← params.mapM fun p => do
+      return (p, ← ExpressionDerivative.derivative p tree)
+    return (name, Lean.Json.mkObj gradients)
+
+private def directions (group : Lean.Json) (names : List String) :
+    Except String (List (String × Lean.Json)) :=
+  names.mapM fun name => do
+    return (name, ← ExpressionDerivative.directional (← group.getObjVal? name))
+
+def exportJson : Except String Lean.Json := do
+  let source ← partials SourceCompositions.expressions [
+    ("xas_den4",["f"]), ("xas_quartic",["f"]), ("xas_carrier",["f","c0"]), ("xas_quintic",["f"]),
+    ("ppe_amplitude_chirp",["f","alpha","chirpMass","a"]), ("ppe_amplitude",["alpha"]),
+    ("ppe_phase",["f","beta"]), ("ppe_multiplier",["mass1","mass2","alpha","a","beta","n","d0","wavelength"]),
+    ("dispersion_at",["f","wavelength"]), ("dispersion_variation",["dz"]),
+    ("cosmology_mean_0",["redshift"]), ("cosmology_mean_m2",["redshift"])]
+  let radiation ← partials RadiationKernels.expressions [
+    ("peters_p",["p"]), ("peters_e",["p","e"]), ("cw_h0",["frequency"]),
+    ("memory_linear",["slopeRe","distance"]), ("memory_plus_from_h20",["inclination"]),
+    ("sample_polynomial",["quadratic"]),
+    ("cw_h1_fixed_h0",["frequency","origin"]), ("cw_h1_triaxial",["frequency","origin"])]
+  let detector ← partials DetectorAuthority.expressions [("cw_delay_phase",["frequency"])]
+  let kerr ← partials KerrDerivatives.expressions KerrDerivatives.requests
+  let kerrAngles ← partials DetectorAuthority.expressions KerrDerivatives.detectorRequests
+  let kerrSpin ← directions KerrDerivatives.expressions ["kerr_oblateness"]
+  let kerrRadial ← directions DetectorAuthority.expressions KerrDerivatives.radialDirections
+  let fields := ["p","e","phase"]
+  let modes := (List.range 8).flatMap fun j =>
+    ["bessel_arg","difference","shear","trace"].map fun field => "emri_" ++ field ++ "_" ++ toString (j+1)
+  let moments ← directions SourceCompositions.expressions (["emri_plus","emri_cross"] ++ modes)
+  let stages := (List.range 4).flatMap fun j => fields.map fun name => "rk_stage_" ++ toString j ++ "_" ++ name
+  let kernels ← directions RadiationKernels.expressions (stages ++ fields.map ("peters_" ++ ·) ++
+    fields.map ("rk_result_" ++ ·) ++ ["memory_h20"] ++
+    ["two","first","interior","last"].map ("memory_edge_" ++ ·))
+  return Lean.Json.mkObj [
+  ("schema_version",1),
+  ("components", Lean.toJson <| components.map fun (id,decl) =>
+    [id, decl.toString, "formal/" ++ decl.getRoot.toString ++ ".lean"]),
+  ("expression_groups",Lean.Json.arr #[TaylorCarrierAuthority.expressions,EccentricAuthority.expressions,
+      DetectorAuthority.expressions,SourceCompositions.expressions,RadiationKernels.expressions,KerrDerivatives.expressions]),
+  ("partials", Lean.Json.mkObj (source ++ radiation ++ detector ++ kerr ++ kerrAngles)),
+  ("directions", Lean.Json.mkObj (moments ++ kernels ++ kerrSpin ++ kerrRadial)),
+  ("h1_survey", Lean.Json.mkObj <| DetectorAuthority.h1Survey.map fun (k,v) => (k, Lean.toJson v))]
+end WaveformAuthority

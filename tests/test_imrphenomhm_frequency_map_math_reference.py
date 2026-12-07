@@ -9,6 +9,7 @@ sp = pytest.importorskip("sympy")
 mp = pytest.importorskip("mpmath")
 
 from diffgw_reference import imrphenomhm_frequency_map as ref
+from scripts import lean_phenomhm_component_vectors as lean
 
 
 # Synthetic QNM frequencies exercise every supported m without importing fits.
@@ -106,16 +107,12 @@ def test_frontend_values_and_joins(backend, l, m, fr, phase_d_carrier):
     name, module, array = backend
     f0 = (.014 if phase_d_carrier else .018) * fr / F22
     fn = module.frequency_mapping_phase if phase_d_carrier else module.frequency_mapping_amplitude
-    scalar = ref.eq8_phase_frequency_map if phase_d_carrier else ref.eq5_frequency_map
     eps = 1e-8
     frequencies = np.array((f0 / 2, f0 - eps, f0, f0 + eps,
                             (f0 + fr) / 2, fr - eps, fr, fr + eps, fr * 1.3))
     actual = np.asarray(fn(array(frequencies), array(f0), array(fr), array(F22), m))
-    with mp.workdps(60):
-        expected = np.array([float(scalar(str(f), str(f0), str(fr), str(F22), m))
-                             for f in frequencies])
-        slopes = tuple(map(float, ref.branch_slopes(str(f0), str(fr), str(F22), m,
-                                                   phase_d_carrier=phase_d_carrier)))
+    label = f"{lean.MODES.index((l,m))}.map.{int(phase_d_carrier)}"
+    expected, slopes = lean.records()[label], lean.records()[label+".slopes"]
     np.testing.assert_allclose(actual, expected, rtol=2e-14, atol=2e-15)
     np.testing.assert_allclose(actual[[2, 6]], (2 * f0 / m, F22), rtol=2e-14)
     np.testing.assert_allclose(actual[[1, 3, 5, 7]],
@@ -131,11 +128,8 @@ def test_frontend_frequency_derivatives(backend, phase_d_carrier):
     name, module, array = backend
     fn = module.frequency_mapping_phase if phase_d_carrier else module.frequency_mapping_amplitude
     f0, fr, f22, m = .02, .08, .05, 3
-    slopes = tuple(map(float, ref.branch_slopes(f0, fr, f22, m,
-                                                phase_d_carrier=phase_d_carrier)))
-    # The paper defines the derivative at a join by its lower-frequency limit.
-    for f, expected in ((.01, slopes[0]), (f0, slopes[0]),
-                        (.04, slopes[1]), (fr, slopes[1]), (.10, slopes[2])):
+    for j, f in enumerate((.01,f0,.04,fr,.10)):
+        expected = lean.records()[f"params.{int(phase_d_carrier)}.{j}"][0]
         if name == "torch":
             import torch
             x = array(f).requires_grad_()
@@ -150,12 +144,9 @@ def test_frontend_frequency_derivatives(backend, phase_d_carrier):
 def test_frontend_parameter_derivatives(backend, phase_d_carrier):
     name, module, array = backend
     fn = module.frequency_mapping_phase if phase_d_carrier else module.frequency_mapping_amplitude
-    branches = ref.branch_expressions(phase_d_carrier=phase_d_carrier)
-    for f, branch in ((.01, branches[0]), (.04, branches[1]), (.10, branches[2])):
-        values = (f, .02, .08, .05)
-        substitutions = dict(zip((ref.F, ref.F0, ref.FR, ref.F22), values)) | {ref.M: 3}
-        expected = [float(sp.N(sp.diff(branch, variable).subs(substitutions), 40))
-                    for variable in (ref.F, ref.F0, ref.FR, ref.F22)]
+    for f,j in ((.01,0),(.04,2),(.10,4)):
+        values = (f,.02,.08,.05)
+        expected = lean.records()[f"params.{int(phase_d_carrier)}.{j}"]
         if name == "torch":
             import torch
             args = tuple(array(value).requires_grad_() for value in values)
@@ -178,18 +169,11 @@ def test_public_transition_selection(backend, monkeypatch, variant,
     name, module, array = backend
     model = module.IMRPhenomHM(modes=((l, m),))
     mass1, mass2, chi1, chi2 = masses_spins
-    rd_lm = float(module.IMRPhenomHM.mode_qnm_frequencies(
-        l, m, *(array(x) for x in masses_spins))[0])
-    rd_22 = float(module.IMRPhenomHM.mode_qnm_frequencies(
-        2, 2, *(array(x) for x in masses_spins))[0])
-    f0_amp, f0_phi = (float(x) for x in ref.outer_map_cutoffs(variant, rd_lm, rd_22))
+    def record(part):
+        return lean.physical(masses_spins,(l,m),variant,part)
+    rd_lm, rd_22, f0_amp, f0_phi = record("poles")
     h = 1e-6
-    grid = np.unique(np.array([
-        f0_amp / 2, f0_phi / 2, (max(f0_amp, f0_phi) + rd_lm) / 2,
-        *(join + offset for join in (f0_amp, f0_phi, rd_lm)
-          for offset in (-h, 0, h)),
-        rd_lm * 1.1,
-    ]))
+    grid = np.asarray(record("mapGrid"))
     frequencies = array(grid / ((mass1 + mass2) * float(module.MSUN_SEC)))
     kwargs = dict(mass1=mass1, mass2=mass2, chi1=chi1, chi2=chi2,
                   return_unprojected_modes=True)
@@ -230,20 +214,18 @@ def test_public_transition_selection(backend, monkeypatch, variant,
                               **kwargs)[2][(l, m)]
         np.testing.assert_allclose(np.asarray(dispatched), actual, rtol=1e-13, atol=0)
 
-    for key, f0, scalar, phase in (
-        ("amp", f0_amp, ref.eq5_frequency_map, False),
-        ("phase", f0_phi, ref.eq8_phase_frequency_map, True),
+    for key, f0, phase in (
+        ("amp", f0_amp, False),
+        ("phase", f0_phi, True),
     ):
         native_f0, r, q, mapped_m = seen[f"{key}_inputs"]
         np.testing.assert_allclose((native_f0, r, q), (f0, rd_lm, rd_22),
                                    rtol=2e-11, atol=0)
         assert mapped_m == m
         mapped = seen[f"{key}_map"]
-        expected = np.array([float(scalar(str(f), str(f0), str(rd_lm),
-                                          str(rd_22), m)) for f in grid])
+        expected = record(f"map.{int(phase)}")
         np.testing.assert_allclose(mapped, expected, rtol=2e-11, atol=2e-13)
-        slopes = tuple(float(s) for s in ref.branch_slopes(
-            f0, rd_lm, rd_22, m, phase_d_carrier=phase))
+        slopes = record(f"mapSlope.{int(phase)}")
         for join, left, right in ((f0, slopes[0], slopes[1]),
                                   (rd_lm, slopes[1], slopes[2])):
             idx = int(np.argmin(abs(grid - join)))

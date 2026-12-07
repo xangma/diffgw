@@ -9,7 +9,8 @@
 | Scope | Aligned-spin (2,2) IMR composition with declared fit rows and QNM data. |
 | Domain and modes | `frequency`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 0 |
+| Scoped verification claims | 21 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-imrphenomd) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |

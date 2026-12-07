@@ -9,11 +9,13 @@
 | Scope | Adiabatic quadrupolar gravitoelectric TaylorF2 tidal phase corrections through 6.5PN added to aligned-spin TaylorF2. |
 | Domain and modes | `frequency`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 0 |
+| Scoped verification claims | 4 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |
 | `spin_order` | `7` | `-1`, `0`, `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8` | None |
+| `tidal_order` | `12` | `-1`, `0`, `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`, `10`, `11`, `12`, `13` | None |
 | `phasing_convention` | `coalescence` | `coalescence`, `reference_frequency` | None |
 | `phenom_d_calibration` | `false` | `false`, `true` | None |
 
@@ -306,8 +308,8 @@ evaluation for effective parameters, individual tidal coefficients, unwrapped
 phase, polarizations, and derivatives with respect to mass, deformability,
 and frequency. They also exercise selector boundaries, missing inputs, zero and
 one-body tides, body exchange, equal mass, seeded systems, shared and per-binary
-frequency grids, and both phase conventions. Symbolic derivatives in canonical
-coordinates are transformed explicitly to frontend coordinates.
+frequency grids, and both phase conventions. Lean differentiates the component
+mass conversion and the tidal phase in both conventions.
 
 The seed `20260924` supplies ten systems alternating component masses in
 \([1,2.2]M_\odot\) with one-body-tide systems whose first mass is
@@ -354,19 +356,8 @@ provide different checks; none makes this reference infallible.
 
 ## Reproduce the checks
 
-From the repository root after installing `.[reference,torch,jax,dev]`:
-
-```sh
-python -m diffgw_reference.tidal_artifacts --check
-python -m diffgw_reference.tidal_traceability --check
-JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu python -m pytest \
-  tests/test_waveform_definitions.py tests/test_*math_reference*.py \
-  tests/test_nsbh_*reference.py tests/test_emri_*reference.py \
-  tests/test_xp_msa_remnant_boundary_policy.py \
-  tests/test_xphm_rotation_reference.py tests/test_xphm_nnlo_clean_room.py \
-  tests/test_spintaylor_reference_angle.py \
-  --require-math-reference --reference-device=cpu -ra
-```
+Run the [CPU qualification](index.md#reproduce-the-cpu-qualification) to check the
+tidal artifacts, traceability and native comparisons together.
 
 The complete required-mode run fails on missing dependencies or reference
 modules, skipped or expected-failure cases, and deselection. A focused local

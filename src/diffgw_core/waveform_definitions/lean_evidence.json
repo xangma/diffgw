@@ -1,0 +1,919 @@
+{
+  "ContinuousWaveH1Direct": [
+    {
+      "components": [
+        "cw.direct_h1.amplitude.v1"
+      ],
+      "domain": "Principal-axis rotator, supplied GW frequency twice the rotation frequency, positive SI distance.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "The intrinsic 2f amplitude agrees with the difference of principal moments in JKS Eqs. (23–24).",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.triaxialAmplitudeSI"
+    },
+    {
+      "components": [
+        "cw.direct_h1.delay_phase.v1"
+      ],
+      "domain": "Supplied delay, two spin derivatives and a phase origin. The direct-class slice uses zero spin derivatives.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "The first-order Roemer phase has the exact remainder of the delayed cubic phase.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.roemerTaylorRemainder"
+    },
+    {
+      "components": [
+        "cw.direct_h1.strain.v1"
+      ],
+      "domain": "Arbitrary supplied beam patterns, phase quadratures and inclination cosine.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "The detector strain equals the sum of the two circular polarization responses.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.detectorHelicities"
+    }
+  ],
+  "IMRPhenomD": [
+    {
+      "components": [
+        "phenomd.amp.intermediate.v1"
+      ],
+      "domain": "Distinct joins with arbitrary supplied amplitudes and slopes, including the fitted midpoint.",
+      "evidence_path": "scripts/lean_phenom_families.py",
+      "scope": "Scaled intermediate-amplitude quartic from intermediate_expr satisfies all three values and both endpoint slopes of Khan et al. Eqs. (21)–(26).",
+      "specification_path": "formal/PhenomFamilies.lean",
+      "theorem": "PhenomFamilies.reference_D_amplitude_quartic"
+    },
+    {
+      "components": [
+        "phenomd.phase.joins.v1"
+      ],
+      "domain": "Nonzero symmetric mass ratio, ordered joins, supplied ringdown frequency and differentiable branch shapes. Fits enter through those shapes. The frontend applies its phase/time gauge downstream.",
+      "evidence_path": "scripts/lean_phenom_families.py",
+      "scope": "Both joins from phase_pieces match the intrinsic phase and its Mf derivative at 0.018 and f_RD/2. The intermediate and merger-ringdown expressions use the 1/eta normalization of Khan et al. PDF Eqs. (14), (16), (35).",
+      "specification_path": "formal/PhenomFamilies.lean",
+      "theorem": "PhenomFamilies.reference_D_intrinsic_phase_joins"
+    },
+    {
+      "components": [
+        "phenomd.amp.fit.rho1.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live rho1 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_rho1"
+    },
+    {
+      "components": [
+        "phenomd.amp.fit.rho2.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live rho2 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_rho2"
+    },
+    {
+      "components": [
+        "phenomd.amp.fit.rho3.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live rho3 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_rho3"
+    },
+    {
+      "components": [
+        "phenomd.amp.fit.v2.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live v2 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_v2"
+    },
+    {
+      "components": [
+        "phenomd.amp.fit.gamma1.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live gamma1 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_gamma1"
+    },
+    {
+      "components": [
+        "phenomd.amp.fit.gamma2.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live gamma2 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_gamma2"
+    },
+    {
+      "components": [
+        "phenomd.amp.fit.gamma3.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live gamma3 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_gamma3"
+    },
+    {
+      "components": [
+        "phenomd.phase.fit.sigma1.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live sigma1 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_sigma1"
+    },
+    {
+      "components": [
+        "phenomd.phase.fit.sigma2.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live sigma2 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_sigma2"
+    },
+    {
+      "components": [
+        "phenomd.phase.fit.sigma3.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live sigma3 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_sigma3"
+    },
+    {
+      "components": [
+        "phenomd.phase.fit.sigma4.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live sigma4 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_sigma4"
+    },
+    {
+      "components": [
+        "phenomd.phase.fit.beta1.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live beta1 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_beta1"
+    },
+    {
+      "components": [
+        "phenomd.phase.fit.beta2.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live beta2 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_beta2"
+    },
+    {
+      "components": [
+        "phenomd.phase.fit.beta3.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live beta3 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_beta3"
+    },
+    {
+      "components": [
+        "phenomd.phase.fit.alpha1.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live alpha1 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_alpha1"
+    },
+    {
+      "components": [
+        "phenomd.phase.fit.alpha2.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live alpha2 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_alpha2"
+    },
+    {
+      "components": [
+        "phenomd.phase.fit.alpha3.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live alpha3 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_alpha3"
+    },
+    {
+      "components": [
+        "phenomd.phase.fit.alpha4.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live alpha4 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_alpha4"
+    },
+    {
+      "components": [
+        "phenomd.phase.fit.alpha5.v1"
+      ],
+      "domain": "All rational symmetric mass ratios and unscaled reduced spins.",
+      "evidence_path": "scripts/lean_phenomd_authority.py",
+      "scope": "The live alpha5 polynomial equals Khan Table V and Eq. (31).",
+      "specification_path": "formal/PhenomDAuthority.lean",
+      "theorem": "PhenomDAuthority.reference_alpha5"
+    }
+  ],
+  "IMRPhenomHM": [
+    {
+      "components": [
+        "hm.waveform.independent_published.v1"
+      ],
+      "domain": "Positive m, supplied positive QNM frequencies and f0 below mode ringdown. QNM inputs, mpmath roundoff, mode amplitudes and projection are outside the theorem.",
+      "evidence_path": "scripts/lean_phenom_families.py",
+      "scope": "The SPA map, intermediate interpolation and two ringdown prescriptions satisfy London Eqs. (5) and (8). Both the symbolic and mpmath references evaluate this branch arithmetic.",
+      "specification_path": "formal/PhenomFamilies.lean",
+      "theorem": "PhenomFamilies.reference_HM_frequency_maps"
+    }
+  ],
+  "IMRPhenomXAS": [
+    {
+      "components": [
+        "phenomxas.phase.intermediate_ringdown.join.v1"
+      ],
+      "domain": "Supplied phase values and first derivatives at a common join. The composition receives its offsets as inputs. The branch derivatives are supplied.",
+      "evidence_path": "scripts/lean_phenom_families.py",
+      "scope": "join_offsets matches the value and first derivative of the intermediate and affine-adjusted ringdown phase at their join (Pratten et al. Sec. VII, PDF Eqs. (7.6), (7.12)).",
+      "specification_path": "formal/PhenomFamilies.lean",
+      "theorem": "PhenomFamilies.reference_XAS_affine_phase_join"
+    },
+    {
+      "components": [
+        "phenomxas.amp.intermediate.quartic.v1",
+        "phenomxas.amp.intermediate.newtonian_factor.v1",
+        "phenomxas.amp.intermediate.collocation.v1"
+      ],
+      "domain": "Positive ordered endpoints and supplied nonzero node amplitudes and K. The paper variant uses the three positive-frequency Newtonian factors.",
+      "evidence_path": "scripts/lean_phenom_families.py",
+      "scope": "Physical paper quartic coefficient solve satisfies three amplitude values and both physical slopes, with the normalization differentiated in Mf.",
+      "specification_path": "formal/PhenomFamilies.lean",
+      "theorem": "PhenomFamilies.reference_XAS_paper_quartic_data"
+    },
+    {
+      "components": [
+        "phenomxas.amp.intermediate.quartic.v1",
+        "phenomxas.amp.intermediate.constant_normalization.v1",
+        "phenomxas.amp.intermediate.collocation.v1"
+      ],
+      "domain": "Positive ordered endpoints and supplied nonzero node amplitudes and K. The paper variant uses the three positive-frequency Newtonian factors.",
+      "evidence_path": "scripts/lean_phenom_families.py",
+      "scope": "Physical carrier quartic coefficient solve satisfies three amplitude values and both physical slopes, with the normalization differentiated in Mf.",
+      "specification_path": "formal/PhenomFamilies.lean",
+      "theorem": "PhenomFamilies.reference_XAS_carrier_quartic_data"
+    },
+    {
+      "components": [
+        "phenomxas.amp.intermediate.newtonian_factor.v1",
+        "phenomxas.amp.intermediate.quartic.v1",
+        "phenomxas.amp.intermediate.constant_normalization.v1",
+        "phenomxas.amp.intermediate.fifth_order.v1"
+      ],
+      "domain": "Arbitrary coefficients and K with nonzero span and polynomial denominators at the evaluated frequencies. The fifth-order branch is reference-only.",
+      "evidence_path": "scripts/lean_phenom_families.py",
+      "scope": "At any positive frequency f=r^6 the paper quartic and fifth-order amplitudes have numerator K/r^7, and the carrier quartic has numerator K.",
+      "specification_path": "formal/PhenomFamilies.lean",
+      "theorem": "PhenomFamilies.reference_XAS_amplitude_normalizations"
+    },
+    {
+      "components": [
+        "phenomxas.amp.intermediate.fifth_order.v1",
+        "phenomxas.amp.intermediate.fifth_order_collocation.v1"
+      ],
+      "domain": "Ordered positive frequencies, nonzero K and node amplitudes. Node and slope data are supplied in normalized coordinates and converted to physical A and dA/d(Mf) before calling the live solve. Reference-only, with no fit accuracy claim.",
+      "evidence_path": "scripts/lean_phenom_families.py",
+      "scope": "The physical paper quintic solve reproduces four independently supplied denominator values and both endpoint slopes at arbitrary distinct interior nodes (Pratten et al. PDF Eqs. (6.7)–(6.13), Table I).",
+      "specification_path": "formal/PhenomFamilies.lean",
+      "theorem": "PhenomFamilies.reference_XAS_paper_quintic_data"
+    }
+  ],
+  "KerrRingdown220Direct": [
+    {
+      "components": [
+        "kerr.direct220.energy_amplitude.v1"
+      ],
+      "domain": "Positive distance and damping, with a unit angular norm, before the pair rescaling.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "Squared single-mode amplitude integrates to the supplied energy fraction.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.finiteQEnergy"
+    },
+    {
+      "components": [
+        "kerr.direct220.causal_td_fd.v1"
+      ],
+      "domain": "Nonzero pole denominators with supplied conjugate angular projections, unit amplitude and zero onset.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "The two Fourier poles reconstruct the real damped oscillator transfer function.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.causalPoles"
+    }
+  ],
+  "MemoryWaveform22Direct": [
+    {
+      "components": [
+        "memory.dominant_22.v1"
+      ],
+      "domain": "Unit-normalized spin-weighted spherical harmonics. The positive root r equals sqrt(30/π).",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "The h20 flux coefficient equals the angular projection of Favata's full plus pattern.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.memory20Normalization"
+    },
+    {
+      "components": [
+        "memory.dominant_22.v1"
+      ],
+      "domain": "Equatorial mirror partner, supplied integrated flux, nonzero light speed and pi.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "The dominant-pair plus pattern has the quadrupole and hexadecapole weights of Favata Eq. (21).",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.evenMemoryModes"
+    },
+    {
+      "components": [
+        "memory.sampled_flux.v1"
+      ],
+      "domain": "A scalar component of a mode sampled on unequal adjacent positive time intervals.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "The interior flux stencil differentiates every quadratic exactly.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.unequalGridDerivative"
+    }
+  ],
+  "TaylorF2": [
+    {
+      "components": [
+        "tf2.ns35.intrinsic_phase.v1",
+        "tf2.ns35.phi0.v1"
+      ],
+      "domain": "Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Energy-flux balance of the actual intrinsic phase at relative v^0, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.nonspinningBalance0"
+    },
+    {
+      "components": [
+        "tf2.ns35.intrinsic_phase.v1"
+      ],
+      "domain": "Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Energy-flux balance of the actual intrinsic phase at relative v^1, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.nonspinningBalance1"
+    },
+    {
+      "components": [
+        "tf2.ns35.intrinsic_phase.v1",
+        "tf2.ns35.phi2.v1"
+      ],
+      "domain": "Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Energy-flux balance of the actual intrinsic phase at relative v^2, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.nonspinningBalance2"
+    },
+    {
+      "components": [
+        "tf2.ns35.intrinsic_phase.v1",
+        "tf2.ns35.phi3.v1"
+      ],
+      "domain": "Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Energy-flux balance of the actual intrinsic phase at relative v^3, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.nonspinningBalance3"
+    },
+    {
+      "components": [
+        "tf2.ns35.intrinsic_phase.v1",
+        "tf2.ns35.phi4.v1"
+      ],
+      "domain": "Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Energy-flux balance of the actual intrinsic phase at relative v^4, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.nonspinningBalance4"
+    },
+    {
+      "components": [
+        "tf2.ns35.intrinsic_phase.v1",
+        "tf2.ns35.phi5_log.v1"
+      ],
+      "domain": "Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Energy-flux balance of the actual intrinsic phase at relative v^5, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.nonspinningBalance5"
+    },
+    {
+      "components": [
+        "tf2.ns35.intrinsic_phase.v1",
+        "tf2.ns35.phi6.v1",
+        "tf2.ns35.phi6_log.v1"
+      ],
+      "domain": "Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Energy-flux balance of the actual intrinsic phase at relative v^6, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.nonspinningBalance6"
+    },
+    {
+      "components": [
+        "tf2.ns35.intrinsic_phase.v1",
+        "tf2.ns35.phi7.v1"
+      ],
+      "domain": "Positive v and 0<eta<=1/4. The SPA curvature acts on formal log-polynomial coefficients.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Energy-flux balance of the actual intrinsic phase at relative v^7, Buonanno et al. (0907.0700v1) Eqs. (3.1–3.3, 3.14–3.18).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.nonspinningBalance7"
+    },
+    {
+      "components": [
+        "tf2.ns35.phi5.v1",
+        "tf2.ns35.phi5_log.v1",
+        "tf2.ns35.paper_phase.v1"
+      ],
+      "domain": "Positive v and eta with log(v_lso)=-(ln 2+ln 3)/2.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Logarithm coefficient and complete paper-to-carrier gauge shift, Buonanno Eq. (3.18) at v_lso=1/sqrt(6).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.nonspinningPhaseGauge"
+    }
+  ],
+  "TaylorF2_Eccentric": [
+    {
+      "components": [
+        "tf2.ecc.paper_phase.v1"
+      ],
+      "domain": "s=v^(1/3)>0, u=v0^(1/3)>0, 0<eta<=1/4, fixed reference eccentricity and frequency. The common Newtonian time and s^-19 factors are removed. The catalog scope has q<=2 and 0<e0<=0.1.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "The derivative of the O(e0²) Fourier phase through relative 1PN gives the independently integrated time to coalescence (Moore et al. 1605.00304v2, Eqs. 4.19a–b, 6.26).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.eccentricClock1PN"
+    },
+    {
+      "components": [
+        "tf2.ecc.paper_phase.v1"
+      ],
+      "domain": "Positive s=v^(1/3), u=v0^(1/3), 0<eta<=1/4 and fixed e0,v0. ls and lu denote their natural logarithms. The common Newtonian time and s^-19 factors are removed. The catalog scope has q<=2 and 0<e0<=0.1.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Complete relative 3/2 PN increment of the O(e0²) second-harmonic phase from the independently integrated TaylorT2 clock (Moore et al. 1605.00304v2, Eqs. 6.5b, 6.7a–b, 6.26).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.eccentricClockOrder3"
+    },
+    {
+      "components": [
+        "tf2.ecc.paper_phase.v1"
+      ],
+      "domain": "Positive s=v^(1/3), u=v0^(1/3), 0<eta<=1/4 and fixed e0,v0. ls and lu denote their natural logarithms. The common Newtonian time and s^-19 factors are removed. The catalog scope has q<=2 and 0<e0<=0.1.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Complete relative 4/2 PN increment of the O(e0²) second-harmonic phase from the independently integrated TaylorT2 clock (Moore et al. 1605.00304v2, Eqs. 6.5b, 6.7a–b, 6.26).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.eccentricClockOrder4"
+    },
+    {
+      "components": [
+        "tf2.ecc.paper_phase.v1"
+      ],
+      "domain": "Positive s=v^(1/3), u=v0^(1/3), 0<eta<=1/4 and fixed e0,v0. ls and lu denote their natural logarithms. The common Newtonian time and s^-19 factors are removed. The catalog scope has q<=2 and 0<e0<=0.1.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Complete relative 5/2 PN increment of the O(e0²) second-harmonic phase from the independently integrated TaylorT2 clock (Moore et al. 1605.00304v2, Eqs. 6.5b, 6.7a–b, 6.26).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.eccentricClockOrder5"
+    },
+    {
+      "components": [
+        "tf2.ecc.paper_phase.v1"
+      ],
+      "domain": "Positive s=v^(1/3), u=v0^(1/3), 0<eta<=1/4 and fixed e0,v0. ls and lu denote their natural logarithms. The common Newtonian time and s^-19 factors are removed. The catalog scope has q<=2 and 0<e0<=0.1.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Complete relative 6/2 PN increment of the O(e0²) second-harmonic phase from the independently integrated TaylorT2 clock (Moore et al. 1605.00304v2, Eqs. 6.5b, 6.7a–b, 6.26).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.eccentricClockOrder6"
+    }
+  ],
+  "TaylorF2_HM": [
+    {
+      "components": [
+        "tf2.hm.ratio_21.v1",
+        "tf2.hm.ratio_22.v1"
+      ],
+      "domain": "v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Signed leading carrier ratio for (2,1) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.leadingMode21"
+    },
+    {
+      "components": [
+        "tf2.hm.ratio_31.v1"
+      ],
+      "domain": "v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Signed leading carrier ratio for (3,1) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.leadingMode31"
+    },
+    {
+      "components": [
+        "tf2.hm.ratio_32.v1"
+      ],
+      "domain": "v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Signed leading carrier ratio for (3,2) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.leadingMode32"
+    },
+    {
+      "components": [
+        "tf2.hm.ratio_33.v1"
+      ],
+      "domain": "v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Signed leading carrier ratio for (3,3) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.leadingMode33"
+    },
+    {
+      "components": [
+        "tf2.hm.ratio_42.v1"
+      ],
+      "domain": "v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Signed leading carrier ratio for (4,2) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.leadingMode42"
+    },
+    {
+      "components": [
+        "tf2.hm.ratio_43.v1"
+      ],
+      "domain": "v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Signed leading carrier ratio for (4,3) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.leadingMode43"
+    },
+    {
+      "components": [
+        "tf2.hm.ratio_44.v1"
+      ],
+      "domain": "v>0, signed mass difference delta. r2,r3 are positive sixth roots of 2,3 and r5,r7 are positive square roots of 5,7 in the real leading carrier convention.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Signed leading carrier ratio for (4,4) at observed frequency from Mishra et al. 1601.05588v1, Eqs. 11, 12a–h, against the Mezzasoma–Yunes 2203.15934v1, Eqs. 20–21, 30 construction.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.leadingMode44"
+    },
+    {
+      "components": [
+        "tf2.hm.projection_22.v1"
+      ],
+      "domain": "c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Both signed (2,±2) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.projection22"
+    },
+    {
+      "components": [
+        "tf2.hm.projection_21.v1"
+      ],
+      "domain": "c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Both signed (2,±1) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.projection21"
+    },
+    {
+      "components": [
+        "tf2.hm.projection_31.v1"
+      ],
+      "domain": "c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Both signed (3,±1) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.projection31"
+    },
+    {
+      "components": [
+        "tf2.hm.projection_32.v1"
+      ],
+      "domain": "c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Both signed (3,±2) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.projection32"
+    },
+    {
+      "components": [
+        "tf2.hm.projection_33.v1"
+      ],
+      "domain": "c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Both signed (3,±3) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.projection33"
+    },
+    {
+      "components": [
+        "tf2.hm.projection_42.v1"
+      ],
+      "domain": "c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Both signed (4,±2) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.projection42"
+    },
+    {
+      "components": [
+        "tf2.hm.projection_43.v1"
+      ],
+      "domain": "c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Both signed (4,±3) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.projection43"
+    },
+    {
+      "components": [
+        "tf2.hm.projection_44.v1"
+      ],
+      "domain": "c=cos(iota/2), s=sin(iota/2), real iota and azimuth. The common positive harmonic normalization and exp(-i m phi0) are removed, as is i in the cross factor.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Both signed (4,±4) projection factors from García-Quirós et al. 2001.10914v1 Eqs. 2, 4–9 and the independent finite sum of Arun et al. 0810.5336v1, Eqs. 4.2–4.3.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.projection44"
+    }
+  ],
+  "emri.newtonian_eccentric_quadrupole.v1": [
+    {
+      "components": [
+        "emri.orbit.peters_kepler_rk4.v1"
+      ],
+      "domain": "Leading extreme-mass-ratio flux, positive mass and p, 0 ≤ eccentricity < 1.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "The semilatus-rectum and eccentricity rates satisfy Peters' two secular flux laws.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.petersRates"
+    },
+    {
+      "components": [
+        "emri.harmonics.peters_mathews.v1",
+        "emri.observer.fixed_polarizations.v1"
+      ],
+      "domain": "n=2, e=0 and nonzero distance, using the Bessel values at zero and supplied angular quadratures.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "The circular second harmonic gives both polarizations of the rotated Newtonian quadrupole.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.circularEMRI"
+    },
+    {
+      "components": [
+        "emri.harmonics.peters_mathews.v1",
+        "emri.observer.fixed_polarizations.v1"
+      ],
+      "domain": "Positive harmonic n and distance, 0 ≤ e < 1. Bessel values, square root and angular quadratures supplied.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "Each eccentric harmonic gives both projections of the trace, difference and shear quadrupoles.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.eccentricHarmonics"
+    }
+  ],
+  "ppe-supported-equations/v2": [
+    {
+      "components": [
+        "ppe.inspiral.fa.v1",
+        "ppe.inspiral.deltapsi_ppe.v1"
+      ],
+      "domain": "Positive component masses and frequency. The project specifies rounded SI conversion constants.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "The common ppE frequency variable satisfies the chirp-mass fifth-power identity.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.ppeChirpScale"
+    },
+    {
+      "components": [
+        "ppe.inspiral.fa.v1",
+        "ppe.inspiral.deltapsi_ppe.v1"
+      ],
+      "domain": "Positive u, independent real exponents a and n, u^a and u^(n/3) supplied. The project uses n=3b.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "The separate amplitude and phase corrections and PN exponent selector obey the ppE inspiral ansatz.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.ppeInspiralModifiers"
+    },
+    {
+      "components": [
+        "ppe.inspiral.fa.v1",
+        "ppe.inspiral.deltapsi_ppe.v1"
+      ],
+      "domain": "Positive u and an arbitrary real exponent a with n=−3a, using the reciprocal powers u^a and u^(−a).",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "Complementary ppE orders give (amplitude modifier − 1) times the phase correction equal to αβ.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.ppeReciprocalPowers"
+    },
+    {
+      "components": [
+        "ppe.dispersion.deltapsi_disp.v1"
+      ],
+      "domain": "Redshift z ≥ 0, x from 0 to z. The positive Hubble ratio is sqrt(Ωm(1+x)^3+ΩΛ).",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "The flat matter–Λ luminosity and massive-graviton distance integrals have the published kernels and limits.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.cosmologicalKernels"
+    },
+    {
+      "components": [
+        "ppe.dispersion.deltapsi_disp.v1"
+      ],
+      "domain": "Positive redshift, Hubble constant, wavelength and frequency with supplied nonzero distance integrals.",
+      "evidence_path": "scripts/lean_radiation.py",
+      "scope": "Eliminating the Hubble scale through luminosity distance preserves the massive-graviton phase.",
+      "specification_path": "formal/Radiation.lean",
+      "theorem": "Radiation.massiveGravitonDistance"
+    }
+  ],
+  "taylorf2-adiabatic-quadrupolar-tides-6.5pn/v1": [
+    {
+      "components": [
+        "tf2.tidal65.T10.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Adiabatic quadrupolar tides.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "T10 individual-body phase equals its effective-deformability form. Wade et al. 1402.5156v1, Eqs. 4–6 and A26, and Damour et al. 1203.4352v1, Eqs. B8–B12.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.tidalT10"
+    },
+    {
+      "components": [
+        "tf2.tidal65.T12.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Adiabatic quadrupolar tides.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "T12 individual-body phase equals its effective-deformability form. Wade et al. 1402.5156v1, Eqs. 4–6 and A26, and Damour et al. 1203.4352v1, Eqs. B8–B12.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.tidalT12"
+    },
+    {
+      "components": [
+        "tf2.tidal65.T13.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Adiabatic quadrupolar tides.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "T13 individual-body phase equals its effective-deformability form. Wade et al. 1402.5156v1, Eqs. 4–6 and A26, and Damour et al. 1203.4352v1, Eqs. B8–B12.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.tidalT13"
+    },
+    {
+      "components": [
+        "tf2.tidal65.lambda_tilde.v1",
+        "tf2.tidal65.delta_lambda_tilde.v1"
+      ],
+      "domain": "Positive masses and dimensionless individual deformabilities. Wade orders the masses. The signed-delta extension relabels both bodies together.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "The two reported effective deformabilities follow Wade et al. 1402.5156v1, Eqs. 5–6. This directly checks a second transcription of the published parameter definitions.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.effectiveTidalParameters"
+    }
+  ],
+  "taylorf2-aligned-bh-spin-3.5pn/v1": [
+    {
+      "components": [
+        "tf2.bhspin.SO3.v1",
+        "tf2.bhspin.SS4.v1",
+        "tf2.bhspin.SO5.v1",
+        "tf2.bhspin.SO5_log.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned Kerr spins, lv=ln(v).",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Individual-body spin-orbit and spin-spin phase through 2.5PN, including its log, equals the independent symmetric-spin phase (Pratten et al. 2001.11412v1, Eqs. A15–A17).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.alignedSpinThrough25PN"
+    },
+    {
+      "components": [
+        "tf2.bhspin.SS7.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned Kerr spins, flux to infinity.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "3.5PN quadratic-spin phase from binding energy and flux including the hereditary tail (Bohé et al. 1501.01529v1, Eqs. 3.33 and 4.14, and Messina & Nagar 1703.08107v4, Eqs. 23, 26).",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.alignedSpinSquaredBalance"
+    },
+    {
+      "components": [
+        "tf2.bhspin.SO6.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned Kerr spins.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Spin-odd projection of Nagar et al. 1812.07923v1, Eq. 46, isolating the 3PN spin-orbit tail.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.spinOrbit3PN"
+    },
+    {
+      "components": [
+        "tf2.bhspin.SS6.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned Kerr spins.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Spin-even projection of Nagar et al. 1812.07923v1, Eq. 46, isolating the 3PN spin-spin phase.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.spinSquared3PN"
+    },
+    {
+      "components": [
+        "tf2.bhspin.SO7.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned Kerr spins.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "The linear-in-spin 3.5PN part of Nagar et al. 1812.07923v1, Eq. 47.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.spinOrbit35PN"
+    },
+    {
+      "components": [
+        "tf2.bhspin.SSS7.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned Kerr spins.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "The second-harmonic Fourier phase from the Kerr orbital TaylorT2 cubic term in Marsat 1411.4118v1, Eqs. 6.20–6.21.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.spinCubic35PN"
+    }
+  ],
+  "taylorf2-spin-induced-quadrupole-3.5pn/v1": [
+    {
+      "components": [
+        "tf2.spinq.Q4.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned spins.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Q4 phase from the full quadrupolar phase with its Kerr value subtracted, Nagar et al. 1812.07923v1, Eq. 50.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.finiteQ4"
+    },
+    {
+      "components": [
+        "tf2.spinq.Q6.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned spins.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Q6 phase from the full quadrupolar phase with its Kerr value subtracted, Nagar et al. 1812.07923v1, Eq. 51.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.finiteQ6"
+    },
+    {
+      "components": [
+        "tf2.spinq.Q7_tail.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned spins.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "Q7_tail phase from the full quadrupolar phase with its Kerr value subtracted, Nagar et al. 1812.07923v1, Eq. 52.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.finiteQ7_tail"
+    },
+    {
+      "components": [
+        "tf2.spinq.Q7_tail.v1",
+        "tf2.spinq.Q7_cubic.v1"
+      ],
+      "domain": "Positive masses, |delta|<1, v>0 and eta=(1-delta²)/4. The Newtonian phase prefactor is removed. Aligned spins and C_Oc,A=C_Oc,B=1 with independent C_Q,A and C_Q,B.",
+      "evidence_path": "scripts/lean_taylorf2_family.py",
+      "scope": "The assembled cubic and hereditary terms equal an independent transcription of the per-body 3.5PN phase in Dietrich et al. 1905.06011v2, Eqs. 26–27.",
+      "specification_path": "formal/TaylorF2Family.lean",
+      "theorem": "TaylorF2Family.finiteQuadrupole35PN"
+    }
+  ]
+}

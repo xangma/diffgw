@@ -1,13 +1,9 @@
 """All-mode component gates from the Mishra et al. author supplement.
 
 The frozen values are generated from the checksum-pinned Mathematica file
-published with arXiv:1601.05588v1.  The original leading-amplitude magnitude
-gate is retained.  A second SymPy gate combines the supplement's signed
-leading H[l,m] terms and nonspinning TF28Phasing with the absolute mode
-normalization in the accompanying paper.  The paper's polarization map then
-checks both projected polarizations and their eight-mode sum.  This is a
-symbolic author-source composition gate, including sampled angular derivatives
-of both summed polarizations, not an external numerical series.
+published with arXiv:1601.05588v1. The author-source value checks use its
+signed leading H[l,m] terms and TF28Phasing. The native gradient tests use
+the complete paper-based Lean mode Jacobians at the same physical inputs.
 """
 
 import json
@@ -17,10 +13,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-sp = pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
 
-from diffgw_reference import taylorf2_hm as ref
+from diffgw_reference import taylor_gradients
 
 
 DATA = Path(__file__).parent / "data" / "taylorf2_hm_mishra2016_samples.json"
@@ -71,25 +66,8 @@ def backend(request, reference_device):
 
 @lru_cache(maxsize=None)
 def _paper_projection(mode, inclination=INCLINATION, phi0=PHI0):
-    values = {
-        ref.IOTA: sp.Rational(str(inclination)),
-        ref.PHI0: sp.Rational(str(phi0)),
-    }
-    return tuple(complex(ref.evaluate(expression, values)) for expression in ref.projection(*mode))
-
-
-@lru_cache(maxsize=None)
-def _paper_projection_derivative(mode, angle, inclination, phi0):
-    """Differentiate García-Quirós Eqs. (8)--(9), before numeric evaluation."""
-    symbol = {"inclination": ref.IOTA, "phi0": ref.PHI0}[angle]
-    values = {
-        ref.IOTA: sp.Rational(str(inclination)),
-        ref.PHI0: sp.Rational(str(phi0)),
-    }
-    return tuple(
-        complex(ref.evaluate(sp.diff(expression, symbol), values))
-        for expression in ref.projection(*mode)
-    )
+    values, _ = taylor_gradients.angular_weights(mode, inclination=inclination, phi0=phi0)
+    return tuple(complex(values[key]) for key in ("plus", "cross"))
 
 
 def _carrier(mode_data, mode):
@@ -135,6 +113,7 @@ def _native_modes(backend, sample, *, f_ref=43.0):
 @lru_cache(maxsize=None)
 def _author_complex_modes(fixture_text, sample_name):
     """Evaluate the checksum-derived author formulas with exact SymPy inputs."""
+    sp = pytest.importorskip("sympy")
     fixture = json.loads(fixture_text)
     sample = next(row for row in fixture["samples"] if row["name"] == sample_name)
     constants = fixture["constants"]
@@ -271,10 +250,13 @@ def _native_angular_derivative(backend, sample, angle, inclination, phi0):
         plus, cross, _ = _native_waveform(backend, sample, f_ref=None, **angles)
         result = []
         for polarization in (plus, cross):
-            real = torch.autograd.grad(polarization[1].real, variable, retain_graph=True)[0]
-            imag = torch.autograd.grad(polarization[1].imag, variable, retain_graph=True)[0]
-            result.append(complex(real.item(), imag.item()))
-        return tuple(result)
+            slopes = []
+            for value in polarization:
+                real = torch.autograd.grad(value.real, variable, retain_graph=True)[0]
+                imag = torch.autograd.grad(value.imag, variable, retain_graph=True)[0]
+                slopes.append(complex(real.item(), imag.item()))
+            result.append(slopes)
+        return np.column_stack(result)
 
     import jax
     import jax.numpy as jnp
@@ -283,10 +265,25 @@ def _native_angular_derivative(backend, sample, angle, inclination, phi0):
         angles = {"inclination": inclination, "phi0": phi0}
         angles[angle] = variable
         plus, cross, _ = _native_waveform(backend, sample, f_ref=None, **angles)
-        return jnp.stack((plus[1].real, plus[1].imag, cross[1].real, cross[1].imag))
+        return jnp.stack((plus.real, plus.imag, cross.real, cross.imag))
 
     real_plus, imag_plus, real_cross, imag_cross = np.asarray(jax.jacfwd(output)(array(value)))
-    return complex(real_plus, imag_plus), complex(real_cross, imag_cross)
+    return np.column_stack((real_plus + 1j * imag_plus, real_cross + 1j * imag_cross))
+
+
+def _lean_angular_derivative(sample, inputs, inclination, phi0, angle):
+    parameters = dict(mass1=sample["mass1_msun"], mass2=sample["mass2_msun"],
+                      distance=inputs["distance_mpc"], tc=inputs["tc_seconds"], phic=inputs["phic"],
+                      inclination=inclination, phi0=phi0)
+    contributions = []
+    for mode in MODES:
+        slopes = []
+        for frequency in sample["frequencies_hz"]:
+            _, jacobian = taylor_gradients.waveform(
+                dict(parameters, f=frequency), family="hm", mode=mode, anchored=False, spin=(), axes=(angle,))
+            slopes.append([complex(jacobian[key][angle]) for key in ("h_plus", "h_cross")])
+        contributions.append(slopes)
+    return np.sum(contributions, axis=0), np.sum(np.abs(contributions), axis=0)
 
 
 @pytest.mark.parametrize("inclination,phi0", ((0.91, 0.37), (1.32, -0.44)))
@@ -294,21 +291,35 @@ def _native_angular_derivative(backend, sample, angle, inclination, phi0):
 def test_author_composed_polarization_angular_derivatives(
     backend, fixture, inclination, phi0, angle
 ):
-    """Author Eq. (11) modes times differentiated Eqs. (8)--(9), then summed.
-
-    The middle frequency of each of the three predeclared binaries is sampled.
-    This checks the full complex h+ and hx gradients, not component gradients.
-    """
-    fixture_text = json.dumps(fixture)
+    """Both native polarization gradients on all three supplemental frequency grids."""
     for sample in fixture["samples"]:
-        author_modes = _author_complex_modes(fixture_text, sample["name"])
-        expected = np.zeros(2, dtype=np.complex128)
-        budget = np.zeros(2, dtype=np.float64)
-        for mode in MODES:
-            carrier = author_modes[mode][1]
-            derivative = _paper_projection_derivative(mode, angle, inclination, phi0)
-            expected += carrier * np.asarray(derivative)
-            budget += np.abs(carrier * np.asarray(derivative))
+        expected, budget = _lean_angular_derivative(
+            sample, fixture["complex_component"]["inputs"], inclination, phi0, angle)
         actual = _native_angular_derivative(backend, sample, angle, inclination, phi0)
         error = np.abs(np.asarray(actual) - expected) / budget
         assert np.max(error) < 8e-10, (sample["name"], angle, error)
+
+
+@pytest.mark.parametrize("inclination,phi0", ((0.91, 0.37), (1.32, -0.44)))
+def test_author_projected_value_grid_matches_lean_angular_derivatives(fixture, inclination, phi0):
+    """Recover the slope of the independent value holdout by Fourier interpolation."""
+    fixture_text = json.dumps(fixture)
+    # Each Wigner term has degree at most ell in inclination and |m| in azimuth.
+    count = 2 * max(ell for ell, _ in MODES) + 1
+    offsets = 2 * np.pi * np.arange(count) / count
+    harmonics = np.fft.fftfreq(count, d=1 / count)
+    for sample in fixture["samples"]:
+        author_modes = _author_complex_modes(fixture_text, sample["name"])
+        for angle in ("inclination", "phi0"):
+            values = []
+            for offset in offsets:
+                iota = inclination + offset if angle == "inclination" else inclination
+                phi = phi0 + offset if angle == "phi0" else phi0
+                values.append(sum(np.asarray(_paper_projection(mode, iota, phi)) * author_modes[mode][:, None]
+                                  for mode in MODES))
+            spectrum = np.fft.fft(values, axis=0) / count
+            observed = np.tensordot(1j * harmonics, spectrum, axes=(0, 0))
+            expected, budget = _lean_angular_derivative(
+                sample, fixture["complex_component"]["inputs"], inclination, phi0, angle)
+            error = np.abs(observed - expected) / budget
+            assert np.max(error) < 8e-10, (sample["name"], angle, error)

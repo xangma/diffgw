@@ -31,7 +31,14 @@ from torchwave.conversions import (
     tidal_combinations,
     kerr_isco_frequency,
 )
+from diffgw_core.waveform_grid import on_frequency_grid
 from diffgw_core.windowing import torch_planck_taper
+
+
+def _floating_grid(f: torch.Tensor) -> torch.Tensor:
+    if f.is_complex():
+        raise TypeError("frequencies must be real")
+    return f if f.is_floating_point() else f.to(torch.float64)
 
 
 class TaylorF2:
@@ -229,6 +236,7 @@ class TaylorF2:
 
         dPsi/df = 2*pi*tc + (3 / (128 * eta)) * (d_pn_sum_dv) * (dv/df)
         """
+        f = _floating_grid(f)
         total_mass = mass1 + mass2
         eta = component_masses_to_eta(mass1, mass2)
 
@@ -297,7 +305,7 @@ class TaylorF2:
         )
 
         dpsi_raw = (3.0 / (128.0 * eta)) * d_pn_sum_dv * dv_df
-        t_c_t = unsqueeze_if_needed(as_tensor(tc, device=f.device, dtype=f.dtype))
+        t_c_t = on_frequency_grid(as_tensor(tc, device=f.device, dtype=f.dtype), f)
         dpsi_df = 2.0 * PI * t_c_t + dpsi_raw
         return dpsi_df
 
@@ -344,6 +352,7 @@ class TaylorF2:
         Returns:
             Phase tensor Psi(f) with broadcast shape (B, N_f)
         """
+        f = _floating_grid(f)
         total_mass = mass1 + mass2
         eta = component_masses_to_eta(mass1, mass2)
 
@@ -421,8 +430,8 @@ class TaylorF2:
         # Raw SPA phasing on target grid
         psi_raw = _calc_raw(f)
 
-        t_c_t = unsqueeze_to_m_sec(as_tensor(tc, device=f.device, dtype=f.dtype))
-        phi_c_t = unsqueeze_to_m_sec(as_tensor(phic, device=f.device, dtype=f.dtype))
+        t_c_t = on_frequency_grid(as_tensor(tc, device=f.device, dtype=f.dtype), f)
+        phi_c_t = on_frequency_grid(as_tensor(phic, device=f.device, dtype=f.dtype), f)
 
         conv = reference_frame if reference_frame is not None else (
             phasing_convention if phasing_convention is not None else ("reference_frequency" if f_ref is not None else "coalescence")
@@ -460,31 +469,19 @@ class TaylorF2:
 
         A0 = sqrt(5 * eta / 24) * M^(5/6) / (pi^(2/3) * D_L)
         """
+        f = _floating_grid(f)
         total_mass = mass1 + mass2
         eta = component_masses_to_eta(mass1, mass2)
 
-        m_sec = total_mass * MSUN_SEC
-        d_sec = (distance * MPC_SI) / C_SI
+        m_sec = on_frequency_grid(total_mass * MSUN_SEC, f)
+        eta = on_frequency_grid(eta, f)
+        d_sec = on_frequency_grid((distance * MPC_SI) / C_SI, f)
 
-        is_batched = total_mass.dim() >= 1
-        if f.dim() == 1 and is_batched:
-            f_eval = f.unsqueeze(0)
-            m_sec = m_sec.unsqueeze(-1)
-            eta = eta.unsqueeze(-1)
-            d_sec = d_sec.unsqueeze(-1)
-        else:
-            f_eval = f
-            if m_sec.dim() >= 1 and f_eval.dim() > m_sec.dim():
-                m_sec = m_sec.unsqueeze(-1)
-                eta = eta.unsqueeze(-1)
-                d_sec = d_sec.unsqueeze(-1)
-
-        # Leading Newtonian amplitude
-        f_eval_safe = torch.clamp(f_eval, min=1e-8)
+        f_eval_safe = torch.clamp(f, min=1e-8)
         prefactor = torch.sqrt(5.0 * eta / 24.0) / (PI ** (2.0 / 3.0) * d_sec)
         a0 = prefactor * (m_sec ** (5.0 / 6.0))
         amp = a0 * (f_eval_safe ** (-7.0 / 6.0))
-        amp = torch.where(f_eval > 0.0, amp, torch.zeros_like(amp))
+        amp = torch.where(f > 0.0, amp, torch.zeros_like(amp))
         return amp
 
     @staticmethod
@@ -547,8 +544,8 @@ class TaylorF2:
         Returns:
             (h_plus, h_cross) complex tensors
         """
-        device = f.device
-        dtype = f.dtype if f.is_floating_point() else torch.float64
+        f = _floating_grid(f)
+        device, dtype = f.device, f.dtype
 
         m1 = as_tensor(mass1, device=device, dtype=dtype)
         m2 = as_tensor(mass2, device=device, dtype=dtype)
@@ -632,9 +629,7 @@ class TaylorF2:
         # Inclination projections:
         # h_plus = 0.5 * (1 + cos^2(iota)) * A(f) * exp(-i * Psi(f))
         # h_cross = -i * cos(iota) * A(f) * exp(-i * Psi(f))
-        cos_inc = torch.cos(inc)
-        if cos_inc.dim() >= 1 and amp.dim() > cos_inc.dim():
-            cos_inc = cos_inc.unsqueeze(-1)
+        cos_inc = on_frequency_grid(torch.cos(inc), f)
 
         plus_factor = 0.5 * (1.0 + cos_inc * cos_inc)
         cross_factor = cos_inc

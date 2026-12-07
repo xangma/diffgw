@@ -11,6 +11,8 @@ import math
 import pytest
 import torch
 
+from taylor_lean_data import mode_ratio, projection
+
 from torchwave.approximants.taylorf2_hm import (
     TaylorF2_HM,
     _swsh_projection_coefficients,
@@ -36,12 +38,12 @@ def test_published_leading_ratios_31_33_and_43():
         return_modes=True,
     )
 
-    d21, _ = _swsh_projection_coefficients(2, 1, inclination, phi0)
-    d22, _ = _swsh_projection_coefficients(2, 2, inclination, phi0)
-    d31, _ = _swsh_projection_coefficients(3, 1, inclination, phi0)
-    d33, _ = _swsh_projection_coefficients(3, 3, inclination, phi0)
-    d42, _ = _swsh_projection_coefficients(4, 2, inclination, phi0)
-    d43, _ = _swsh_projection_coefficients(4, 3, inclination, phi0)
+    d21, _ = projection(2, 1, inclination, phi0)
+    d22, _ = projection(2, 2, inclination, phi0)
+    d31, _ = projection(3, 1, inclination, phi0)
+    d33, _ = projection(3, 3, inclination, phi0)
+    d42, _ = projection(4, 2, inclination, phi0)
+    d43, _ = projection(4, 3, inclination, phi0)
 
     h21 = modes[(2, 1)][0] / d21
     h22 = modes[(2, 2)][0] / d22
@@ -50,15 +52,16 @@ def test_published_leading_ratios_31_33_and_43():
     h42 = modes[(4, 2)][0] / d42
     h43 = modes[(4, 3)][0] / d43
 
+    def compare_ratio(actual, paper, mode, reference=(2, 2)):
+        delta = (m1-m2)/(m1+m2)
+        expected = mode_ratio(*mode, v22, delta) / mode_ratio(*reference, v22, delta)
+        assert torch.allclose(actual, expected, rtol=2e-12, atol=1e-14)
+        assert torch.allclose(paper, expected, rtol=2e-12, atol=1e-14)
+
     # H31/H21 = [delta*v22/(12*sqrt(7)*2^(5/6))]
     #            / [delta*v22/(3*2^(1/3))] = 1/(4*sqrt(14)).
     ratio_31 = h31 / h21
-    assert torch.allclose(
-        ratio_31.real,
-        torch.full_like(v22, 1.0 / (4.0 * math.sqrt(14.0))),
-        rtol=2e-12,
-        atol=1e-14,
-    )
+    compare_ratio(ratio_31.real, torch.full_like(v22, 1.0 / (4.0 * math.sqrt(14.0))), (3, 1), (2, 1))
     assert torch.max(torch.abs(ratio_31.imag)).item() < 2e-13
 
     # H33/H22 = (3/4)*sqrt(5/7)*(3/2)^(5/6)*delta*v22.
@@ -70,14 +73,14 @@ def test_published_leading_ratios_31_33_and_43():
         * v22
     )
     ratio_33 = torch.abs(h33 / h22)
-    assert torch.allclose(ratio_33, expected_33, rtol=2e-12, atol=1e-14)
+    compare_ratio(ratio_33, expected_33, (3, 3))
 
     # H42/H22 = sqrt(5)/63 * (1 - 3*eta) * v22^2.
     expected_42 = (math.sqrt(5.0) / 63.0) * (1.0 - 3.0 * eta) * v22.pow(2)
     ratio_42 = h42 / h22
     # Eq. (2.21g) is real and positive in this convention; checking the
     # complex ratio also locks the m=2 phase mapping, not only its magnitude.
-    assert torch.allclose(ratio_42.real, expected_42, rtol=2e-12, atol=1e-14)
+    compare_ratio(ratio_42.real, expected_42, (4, 2))
     assert torch.max(torch.abs(ratio_42.imag)).item() < 2e-13
 
     # H43/H22 = (3/4)*sqrt(3/35)*(3/2)^(1/6)*delta*(1-2*eta)*v22^3.
@@ -90,7 +93,7 @@ def test_published_leading_ratios_31_33_and_43():
         * v22.pow(3)
     )
     ratio_43 = torch.abs(h43 / h22)
-    assert torch.allclose(ratio_43, expected_43, rtol=2e-12, atol=1e-14)
+    compare_ratio(ratio_43, expected_43, (4, 3))
 
 
 def test_new_mode_projections_match_standard_spin_weighted_harmonics():
@@ -104,12 +107,17 @@ def test_new_mode_projections_match_standard_spin_weighted_harmonics():
     ep = torch.complex(torch.cos(phi0), torch.sin(phi0))
     em = torch.conj(ep)
 
+    def compare_projection(actual, paper, l, m, part):
+        expected = torch.as_tensor(projection(l, m, float(iota), float(phi0))[part], dtype=actual.dtype)
+        assert torch.allclose(actual, expected, rtol=1e-14, atol=1e-15)
+        assert torch.allclose(paper, expected, rtol=1e-14, atol=1e-15)
+
     n31 = math.sqrt(70.0 / (256.0 * math.pi))
     y31 = n31 * s * op * (3.0 * c - 1.0) * ep
     ym31 = n31 * s * om * (1.0 + 3.0 * c) * em
     expected_d31 = 0.5 * (ym31 - torch.conj(y31))
     d31, _ = _swsh_projection_coefficients(3, 1, iota, phi0)
-    assert torch.allclose(d31, expected_d31, rtol=1e-14, atol=1e-15)
+    compare_projection(d31, expected_d31, 3, 1, 0)
 
     n42 = 3.0 / (8.0 * math.sqrt(math.pi))
     y42 = n42 * op.square() * (7.0 * c.square() - 7.0 * c + 1.0) * torch.exp(2j * phi0)
@@ -117,15 +125,15 @@ def test_new_mode_projections_match_standard_spin_weighted_harmonics():
     expected_d42 = 0.5 * (ym42 + torch.conj(y42))
     expected_x42 = 0.5j * (ym42 - torch.conj(y42))
     d42, x42 = _swsh_projection_coefficients(4, 2, iota, phi0)
-    assert torch.allclose(d42, expected_d42, rtol=1e-14, atol=1e-15)
-    assert torch.allclose(x42, expected_x42, rtol=1e-14, atol=1e-15)
+    compare_projection(d42, expected_d42, 4, 2, 0)
+    compare_projection(x42, expected_x42, 4, 2, 1)
 
     n43 = 3.0 * math.sqrt(14.0 / (256.0 * math.pi))
     y43 = n43 * s * op.square() * (1.0 - 2.0 * c) * torch.exp(3j * phi0)
     ym43 = n43 * s * om.square() * (1.0 + 2.0 * c) * torch.exp(-3j * phi0)
     expected_d43 = 0.5 * (ym43 + torch.conj(y43))
     d43, _ = _swsh_projection_coefficients(4, 3, iota, phi0)
-    assert torch.allclose(d43, expected_d43, rtol=1e-14, atol=1e-15)
+    compare_projection(d43, expected_d43, 4, 3, 0)
 
 
 def test_new_modes_equal_mass_zero_and_42_is_supported():

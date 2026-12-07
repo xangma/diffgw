@@ -1,10 +1,9 @@
-"""Literature reference checks; neither frontend supplies expected mathematics.
+"""Literature and Lean checks of TaylorF2 amplitudes, phases and polarizations.
 
-Unit conversion is conditional on the constants supplied by diffgw_core. Their
-physical provenance is outside this test, and they never enter the math kernel.
+Value controls bind geometric inputs using the project's tabulated constants.
+Lean's derivatives include the solar-mass and Mpc conversions.
 """
 
-from functools import lru_cache
 import json
 from pathlib import Path
 import warnings
@@ -14,6 +13,9 @@ import pytest
 
 sp = pytest.importorskip("sympy")
 mpmath = pytest.importorskip("mpmath")
+
+import taylor_lean_oracle as lean
+from tests.taylor_lean_gradients import physical_derivatives, real_jacobian
 
 from diffgw_core.constants import C_SI, MPC_SI, MSUN_SEC
 from diffgw_reference import taylorf2 as ref
@@ -85,7 +87,7 @@ def backend(request, reference_device):
 def test_pn_coefficients_against_exact_reference(backend, case):
     _, model, array = backend
     values = reference_values(case, 40)
-    expected = ref.evaluate_coefficients(values[ref.ETA], dps=80)
+    expected = {key: lean.evaluate(expr, values) for key, expr in lean.coefficients().items()}
     actual = model.phase_coefficients(array(case["mass1"]), array(case["mass2"]), array(0), array(0))
     assert len(actual) == len(PHASE_COEFFICIENT_ORDER)
     for index, name in enumerate(PHASE_COEFFICIENT_ORDER):
@@ -108,10 +110,10 @@ def test_values_against_reference(backend, case, use_ref):
                                  tc=args["tc"], phic=args["phic"], **opts)
     amplitude = model.evaluate_amplitude(frequencies, args["mass1"], args["mass2"], args["distance"])
     hp, hc = model.evaluate(f=frequencies, **args, f_isco_cutoff=False, **opts)
-    expressions = ref.waveform_expr(reference_frequency=use_ref)
+    expressions = lean.waveform(anchored=use_ref)
     for idx, frequency in enumerate(FREQUENCIES):
         values = reference_values(case, frequency)
-        expected = {key: ref.evaluate(expr, values, dps=80) for key, expr in expressions.items()}
+        expected = {key: lean.evaluate(expr, values, dps=80) for key, expr in expressions.items()}
         scale = float(expected["amplitude"])
         np.testing.assert_allclose(float(phase[idx]), float(expected["phase"]), rtol=5e-14, atol=2e-10)
         np.testing.assert_allclose(float(amplitude[idx]) / scale, 1, rtol=5e-14, atol=0)
@@ -132,45 +134,13 @@ def test_public_dispatch_against_nonspinning_reference(backend, use_ref):
         "TaylorF2", backend=name, sample_frequencies=array(frequencies),
         **case, f_ref=40.0 if use_ref else None, f_isco_cutoff=False,
     )
-    expressions = ref.waveform_expr(reference_frequency=use_ref)
+    expressions = lean.waveform(anchored=use_ref)
     for index, frequency in enumerate(frequencies):
         values = reference_values(case, frequency)
-        amplitude = float(ref.evaluate(expressions["amplitude"], values, dps=80))
+        amplitude = float(lean.evaluate(expressions["amplitude"], values, dps=80))
         for actual, key in ((hp[index], "h_plus"), (hc[index], "h_cross")):
-            expected = complex(ref.evaluate(expressions[key], values, dps=80))
+            expected = complex(lean.evaluate(expressions[key], values, dps=80))
             assert abs(complex(actual) - expected) / amplitude < 3e-10
-
-
-@lru_cache(maxsize=None)
-def reference_derivatives(use_ref):
-    expressions = ref.waveform_expr(reference_frequency=use_ref)
-    return {key: {symbol: ref.derivative_expr(expr, symbol)
-                  for symbol in (ref.F, ref.M_SEC, ref.ETA, ref.D_SEC, ref.IOTA, ref.TC, ref.PHIC, ref.F_REF)}
-            for key, expr in expressions.items()}
-
-
-def expected_jacobian(case, frequency, use_ref, f_ref=40.0):
-    values = reference_values(case, frequency, f_ref)
-    m1, m2 = exact(case["mass1"]), exact(case["mass2"])
-    jacobian = []
-    for key in ("amplitude", "phase", "h_plus", "h_cross"):
-        derivatives = reference_derivatives(use_ref)[key]
-        # Chain rule from geometric parameters to component solar masses and Mpc.
-        expressions = [
-            derivatives[ref.F],
-            derivatives[ref.M_SEC] * exact(MSUN_SEC)
-            + derivatives[ref.ETA] * m2 * (m2 - m1) / (m1 + m2) ** 3,
-            derivatives[ref.M_SEC] * exact(MSUN_SEC)
-            + derivatives[ref.ETA] * m1 * (m1 - m2) / (m1 + m2) ** 3,
-            derivatives[ref.D_SEC] * exact(MPC_SI) / exact(C_SI),
-            derivatives[ref.IOTA], derivatives[ref.TC], derivatives[ref.PHIC], derivatives[ref.F_REF],
-        ]
-        row = np.array([complex(ref.evaluate(expr, values, dps=80)) for expr in expressions])
-        if key in ("h_plus", "h_cross"):
-            jacobian.extend([row.real, row.imag])
-        else:
-            jacobian.append(row.real)
-    return np.array(jacobian)
 
 
 @pytest.mark.parametrize("case,frequency", [
@@ -207,8 +177,9 @@ def test_parameter_jacobian_against_symbolic_derivatives(backend, case, frequenc
     else:
         import jax
         actual = np.asarray(jax.jacfwd(output)(array(parameters)))
-    expected = expected_jacobian(case, frequency, use_ref)
-    amplitude = float(ref.evaluate(ref.amplitude_expr(), reference_values(case, frequency)))
+    values, derivative = physical_derivatives(case, frequency, use_ref, NAMES)
+    expected = real_jacobian(derivative, NAMES)
+    amplitude = float(values["amplitude"])
     scales = np.array([amplitude, 1, amplitude, amplitude, amplitude, amplitude])[:, None]
     # Error in units of the local amplitude; relative tolerance handles large phase sensitivities.
     np.testing.assert_allclose(actual / scales, expected / scales, rtol=2e-9, atol=2e-9)
@@ -237,12 +208,12 @@ def test_batch_and_jax_jit_against_scalar_reference(backend, frequencies, use_re
         case = dict(mass1=m1, mass2=m2, distance=100., inclination=0.7, tc=0., phic=0.)
         for idx, frequency in enumerate(frequencies):
             values = reference_values(case, frequency)
-            expressions = ref.waveform_expr(reference_frequency=use_ref)
-            amplitude = float(ref.evaluate(expressions["amplitude"], values))
-            np.testing.assert_allclose(float(phase[batch, idx]), float(ref.evaluate(expressions["phase"], values)),
+            expressions = lean.waveform(anchored=use_ref)
+            amplitude = float(lean.evaluate(expressions["amplitude"], values))
+            np.testing.assert_allclose(float(phase[batch, idx]), float(lean.evaluate(expressions["phase"], values)),
                                        rtol=5e-14, atol=2e-10)
             for result, key in [(hp[batch, idx], "h_plus"), (hc[batch, idx], "h_cross")]:
-                assert abs(complex(result) - complex(ref.evaluate(expressions[key], values))) / amplitude < 3e-10
+                assert abs(complex(result) - complex(lean.evaluate(expressions[key], values))) / amplitude < 3e-10
 
 
 @pytest.mark.parametrize("use_ref", [False, True])
@@ -268,10 +239,10 @@ def test_per_binary_frequency_grid_and_reference_vector(backend, use_ref):
         evaluate = jax.jit(evaluate)
     phase, hp, hc = evaluate(f)
     assert phase.shape == hp.shape == hc.shape == (2, 1)
-    expressions = ref.waveform_expr(reference_frequency=use_ref)
+    expressions = lean.waveform(anchored=use_ref)
     for idx, (case, frequency, f_ref) in enumerate(zip(cases, frequencies, references)):
         values = reference_values(case, frequency, f_ref)
-        expected = {key: ref.evaluate(expr, values) for key, expr in expressions.items()}
+        expected = {key: lean.evaluate(expr, values) for key, expr in expressions.items()}
         np.testing.assert_allclose(float(phase[idx, 0]), float(expected["phase"]), rtol=5e-14, atol=2e-10)
         for result, key in [(hp[idx, 0], "h_plus"), (hc[idx, 0], "h_cross")]:
             assert abs(complex(result) - complex(expected[key])) / float(expected["amplitude"]) < 3e-10
@@ -380,13 +351,13 @@ def check_conditioned_values(backend, case, frequency, f_ref, use_ref, *, bits=6
     case = {key: float(scalar(value)) for key, value in case.items()}
     frequency, f_ref = float(scalar(frequency)), float(scalar(f_ref))
     values = reference_values(case, frequency, f_ref)
-    expressions = ref.waveform_expr(reference_frequency=use_ref)
-    expected = {key: ref.evaluate(expr, values, dps=80) for key, expr in expressions.items()}
+    expressions = lean.waveform(anchored=use_ref)
+    expected = {key: lean.evaluate(expr, values, dps=80) for key, expr in expressions.items()}
     # Build the conditioning scale from exact expressions, never production output.
-    intrinsic = ref.phase_expr().subs(ref.V, (sp.pi * ref.M_SEC * ref.F)**sp.Rational(1, 3))
-    condition = abs(float(ref.evaluate(intrinsic, values)))
+    intrinsic = lean.intrinsic().subs(ref.V, (sp.pi * ref.M_SEC * ref.F)**sp.Rational(1, 3))
+    condition = abs(float(lean.evaluate(intrinsic, values)))
     if use_ref:
-        condition += abs(float(ref.evaluate(intrinsic, {**values, ref.F: values[ref.F_REF]})))
+        condition += abs(float(lean.evaluate(intrinsic, {**values, ref.F: values[ref.F_REF]})))
     condition += 2*np.pi*abs(frequency*case["tc"]) + 2*abs(case["phic"]) + np.pi
     eps = np.finfo(scalar).eps
     phase_budget, amplitude_budget = 64*eps*condition, 32*eps

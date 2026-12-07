@@ -9,7 +9,8 @@
 | Scope | Nonspinning comparable-mass (q <= 2), 0 < e0 <= 0.1, positive-frequency inspiral: restricted quadrupole amplitude and 3PN order-e0² eccentric phase at explicit f0_ecc and f_ref, with amplitude correction off. |
 | Domain and modes | `frequency`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 1 |
+| Scoped verification claims | 6 |
+| Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-taylorf2-eccentric) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |

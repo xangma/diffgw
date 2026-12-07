@@ -6,9 +6,9 @@ This script demonstrates:
 2. Generating corresponding waveforms in JAX (jaxwave) with JIT compilation.
 3. Batched multi-binary evaluation without Python loops.
 4. Checking one FP64 IMRPhenomD plus-polarization case (L2 < 1e-11, mismatch < 1e-14).
+5. Differentiating waveform power with respect to chirp mass at fixed mass ratio.
 """
 
-import sys
 import numpy as np
 import torch
 import torchwave
@@ -28,6 +28,37 @@ def compute_mismatch(h1: np.ndarray, h2: np.ndarray) -> float:
         return 1.0
     overlap = inner / denom
     return float(max(0.0, 1.0 - overlap))
+
+
+def check_jax_transforms(generator):
+    """Check the README's JAX batch and fixed-mass-ratio derivative."""
+    systems = {
+        "mass1": jnp.array([30.0, 40.0, 20.0]),
+        "mass2": jnp.array([25.0, 35.0, 15.0]),
+        "chi1": jnp.array([0.2, -0.3, 0.1]),
+        "chi2": jnp.array([-0.1, 0.2, -0.1]),
+    }
+    hp_batch, hc_batch = jax.vmap(generator.generate_fd_waveform)(systems)
+    assert hp_batch.shape[0] == hc_batch.shape[0] == len(systems["mass1"])
+    for i in range(len(systems["mass1"])):
+        binary = {name: values[i] for name, values in systems.items()}
+        hp_single, hc_single = generator.generate_fd_waveform(binary)
+        np.testing.assert_allclose(hp_batch[i], hp_single, rtol=1e-11, atol=0)
+        np.testing.assert_allclose(hc_batch[i], hc_single, rtol=1e-11, atol=0)
+
+    def power(chirp_mass):
+        q = 0.8  # m2 / m1
+        mass1 = chirp_mass * (1 + q) ** (1 / 5) / q ** (3 / 5)
+        hp, _ = generator(mass1=mass1, mass2=q * mass1)
+        return jnp.sum(jnp.abs(hp) ** 2)
+
+    chirp_mass = 26.1
+    gradient = jax.jit(jax.grad(power))(chirp_mass)
+    step = 1e-4  # Solar masses
+    finite_difference = (power(chirp_mass + step) - power(chirp_mass - step)) / (2 * step)
+    assert np.isfinite(finite_difference) and finite_difference != 0
+    np.testing.assert_allclose(gradient, finite_difference, rtol=1e-6, atol=0)
+    print(f"  JAX vmap shape: {hp_batch.shape}, d(Power)/d(M_c) = {gradient:.4e}")
 
 
 def main():
@@ -71,6 +102,7 @@ def main():
         mass1=m1, mass2=m2, chi1=chi1, chi2=chi2
     )
     print(f"  JAX hp shape: {hp_jax.shape}, dtype: {hp_jax.dtype}")
+    check_jax_transforms(gen)
 
     # -------------------------------------------------------------------------
     # 3. Double-Precision Cross-Framework Parity Verification

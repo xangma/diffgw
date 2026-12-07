@@ -54,9 +54,9 @@ class routes, as the [Pv2 ledger](research/phenom-precessing.md) explains.
 | [MemoryWaveform22Direct](../math/memory-dominant-22-direct-class.md) | direct class dominant-pair route | [versioned slice](index.md) | direct class only |
 | [EMRIKludge](../math/standalone-family-research-ledger.md) | direct waveform class | provisional | direct class only |
 | [ParameterizedPostEinstein](../math/standalone-family-research-ledger.md) | direct waveform class | provisional | direct class only |
-| [taylorf2-aligned-bh-spin-3.5pn/v1](../math/taylorf2-aligned-spin.md) | aligned-spin extension | [versioned slice](index.md) | direct class only |
-| [taylorf2-adiabatic-quadrupolar-tides-6.5pn/v1](../math/taylorf2-tidal.md) | tidal extension | [versioned slice](index.md) | direct class only |
-| [taylorf2-spin-induced-quadrupole-3.5pn/v1](../math/taylorf2-spin-quadrupole.md) | spin-quadrupole extension | [versioned slice](index.md) | direct class only |
+| [taylorf2-aligned-bh-spin-3.5pn/v1](../math/taylorf2-aligned-spin.md) | aligned-spin extension | [versioned slice](index.md) | via `taylorf2`, e.g. `chi1=0.2, chi2=-0.1, spin_order=8` |
+| [taylorf2-adiabatic-quadrupolar-tides-6.5pn/v1](../math/taylorf2-tidal.md) | tidal extension | [versioned slice](index.md) | via `taylorf2`, e.g. `lambda1=300, lambda2=500, tidal_order=13` |
+| [taylorf2-spin-induced-quadrupole-3.5pn/v1](../math/taylorf2-spin-quadrupole.md) | spin-quadrupole extension | [versioned slice](index.md) | via `taylorf2`, e.g. `chi1=0.2, chi2=-0.1, quad_monopole1=2, quad_monopole2=4, spin_order=8` |
 | [ppe-supported-equations/v2](../math/ppe-phase-dispersion.md) | ppE overlay equations | [versioned slice](index.md) | direct class only |
 | [emri.newtonian_eccentric_quadrupole.v1](../math/emri-kludge.md) | direct class Newtonian EMRI variant | [versioned slice](index.md) | direct class only |
 

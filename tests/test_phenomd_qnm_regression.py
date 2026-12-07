@@ -1,6 +1,7 @@
 """Independent Kerr eigenproblem, context, and derivative regressions."""
 
 import json
+from importlib.util import find_spec
 from pathlib import Path
 
 import numpy as np
@@ -54,14 +55,31 @@ def test_qnm_inference_then_autograd_without_data_reads(monkeypatch):
     assert torch.autograd.grad(damping, spin)[0] < 0
 
 
+@pytest.fixture(scope="module")
+def zero_spin_slope():
+    # Portable 40-digit implicit-root evaluation, rounded to complex128.
+    frozen = 0.12576615901660422 + 0.0019958697072587935j
+    if find_spec("mpmath") is None:
+        return frozen
+    from diffgw_reference.kerr_qnm import ScalarQNM220
+
+    scalar = ScalarQNM220(ell_max=10, order=32, dps=40)
+    omega, _ = scalar.root(0, depth=400)
+    slope = complex(scalar.spin_derivative(0, omega, depth=400))
+    assert abs(slope - frozen) < 2e-15
+    return slope
+
+
 @pytest.mark.parametrize("evaluate", [evaluate_kerr_qnm_220, signed_qnm_220])
-def test_qnm_zero_spin_derivative_matches_independent_roots(evaluate):
+def test_qnm_zero_spin_derivative_matches_independent_roots(evaluate, zero_spin_slope):
     rows = {r["a"]: r for r in _validation()["holdouts"]}
     spin = torch.tensor(0.0, dtype=torch.float64, requires_grad=True)
-    for name, value in zip(("wr", "damping"), evaluate(spin)):
-        slope = (rows[1e-7][name] - rows[-1e-7][name]) / 2e-7
+    expected = (zero_spin_slope.real, -zero_spin_slope.imag)
+    for name, value, slope in zip(("wr", "damping"), evaluate(spin), expected):
+        centered = (rows[1e-7][name] - rows[-1e-7][name]) / 2e-7
         gradient = torch.autograd.grad(value, spin, retain_graph=True)[0]
         assert abs(gradient.item() - slope) < 5e-8
+        assert abs(gradient.item() - centered) < 5e-8
 
 
 def test_qnm_clamps_to_validated_domain():

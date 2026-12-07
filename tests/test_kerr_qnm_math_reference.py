@@ -1,15 +1,17 @@
-"""Frozen CPU FP64 220 QNM and angular-input checks from a scalar MP solve.
+"""CPU FP64 220 QNM values and spin gradients from a Lean-equation scalar solve.
 
 The gates were declared in docs/math/kerr-qnm-scalar-qualification.md before
 native-output comparison: |delta omega| <= 1e-8, |delta A| <= 1e-10,
 |delta d omega/da| <= 2e-5. See that document for truncation gates.
 """
 
+from functools import lru_cache
+
 import pytest
 
 mp = pytest.importorskip("mpmath")
-pytest.importorskip("sympy")
 
+from diffgw_reference import kerr_qnm
 from diffgw_reference.kerr_qnm import ScalarQNM220
 
 
@@ -38,11 +40,33 @@ def scalar():
     return ScalarQNM220(ell_max=10, order=32, dps=40)
 
 
+@pytest.fixture(scope="module")
+def root(scalar):
+    return lru_cache(maxsize=None)(scalar.root)
+
+
+@pytest.fixture(scope="module")
+def implicit_slope(scalar, root):
+    @lru_cache(maxsize=None)
+    def slope(spin):
+        omega, _ = root(spin, depth=400)
+        return scalar.spin_derivative(spin, omega, depth=400)
+
+    return slope
+
+
+def _centered_spin_derivative(root, spin):
+    h = 1e-4
+    wp, _ = root(spin + h, depth=400)
+    wm, _ = root(spin - h, depth=400)
+    return complex((wp - wm) / (2 * h))
+
+
 @pytest.mark.parametrize("spin", ROOTS)
-def test_scalar_root_reproduces_frozen_values_and_depth(scalar, spin):
+def test_scalar_root_reproduces_frozen_values_and_depth(scalar, root, spin):
     expected_w, expected_a = ROOTS[spin]
-    w200, _ = scalar.root(spin, depth=200)
-    w400, angular = scalar.root(spin, depth=400)
+    w200, _ = root(spin, depth=200)
+    w400, angular = root(spin, depth=400)
     assert abs(complex(w400) - expected_w) <= 2e-14
     assert abs(complex(angular) - expected_a) <= 2e-13
     assert abs(w400 - w200) <= mp.mpf("2e-12")
@@ -50,29 +74,68 @@ def test_scalar_root_reproduces_frozen_values_and_depth(scalar, spin):
 
 
 @pytest.mark.parametrize("spin", (0.35, 0.7))
-def test_scalar_angular_basis_converges(spin):
+def test_scalar_angular_basis_converges(root, spin):
     coarse = ScalarQNM220(ell_max=8, order=32, dps=40)
-    fine = ScalarQNM220(ell_max=10, order=32, dps=40)
     _, ac = coarse.root(spin, depth=400)
-    _, af = fine.root(spin, depth=400)
+    _, af = root(spin, depth=400)
     assert abs(ac - af) <= mp.mpf("2e-11")
 
 
 @pytest.mark.parametrize("spin", (0.35, 0.7))
-def test_scalar_centered_derivative_reproduces_frozen_values(scalar, spin):
-    h = 1e-4
-    wp, _ = scalar.root(spin + h, depth=400)
-    wm, _ = scalar.root(spin - h, depth=400)
-    derivative = complex((wp - wm) / (2 * h))
+def test_scalar_centered_derivative_reproduces_frozen_values(root, implicit_slope, spin):
+    derivative = _centered_spin_derivative(root, spin)
     assert abs(derivative - SPIN_DERIVATIVES[spin]) <= 2e-12
+    assert abs(implicit_slope(spin) - SPIN_DERIVATIVES[spin]) <= 2e-5
+
+
+def _residual_along_slope(scalar, a, w, slope, step):
+    above = scalar.radial_residual(a + step, w + step * slope)
+    below = scalar.radial_residual(a - step, w - step * slope)
+    return (above - below) / (2 * step)
+
+
+@pytest.mark.parametrize("spin", SPIN_DERIVATIVES)
+def test_implicit_derivative_closes_the_coupled_residual(scalar, root, implicit_slope, spin):
+    with mp.workdps(scalar.dps):
+        a, h = mp.mpf(spin), mp.mpf("1e-6")
+        w, _ = root(spin, depth=400)
+        slope = implicit_slope(spin)
+        r_a, r_w = scalar.radial_partials(a, w)
+        # Use an imaginary frequency step to check the complex angular response.
+        a_fd = (scalar.radial_residual(a + h, w) - scalar.radial_residual(a - h, w)) / (2 * h)
+        ih = mp.j * h
+        w_fd = (scalar.radial_residual(a, w + ih) - scalar.radial_residual(a, w - ih)) / (2 * ih)
+        assert abs(r_a - a_fd) < mp.mpf("2e-9")
+        assert abs(r_w - w_fd) < mp.mpf("2e-9")
+        assert abs(_residual_along_slope(scalar, a, w, slope, h)) < mp.mpf("2e-10")
+        above, _ = root(a + h, depth=400, seed=w)
+        below, _ = root(a - h, depth=400, seed=w)
+        assert abs(slope - (above - below) / (2 * h)) < mp.mpf("2e-11")
+
+
+def test_omitting_the_radial_tail_tangent_breaks_closure(monkeypatch, scalar, root):
+    evaluate = kerr_qnm.numeric_direction
+
+    def omit_ratio_tangent(name, values, tangents):
+        if name == "radial_step":
+            tangents = dict(tangents, ratio=0)
+        return evaluate(name, values, tangents)
+
+    monkeypatch.setattr(kerr_qnm, "numeric_direction", omit_ratio_tangent)
+    with mp.workdps(scalar.dps):
+        spin = 0.35
+        w, _ = root(spin, depth=400)
+        bad = scalar.spin_derivative(spin, w)
+        assert abs(bad - SPIN_DERIVATIVES[spin]) > 2e-5
+        assert abs(_residual_along_slope(scalar, spin, w, bad, mp.mpf("1e-6"))) > mp.mpf("0.1")
 
 
 @pytest.mark.parametrize("backend", ("torch", "jax"))
 @pytest.mark.parametrize("spin", ROOTS)
-def test_native_frequency_and_angular_input(backend, spin, reference_device):
+def test_native_frequency_and_angular_input(backend, spin, reference_device, root):
     if reference_device != "cpu":
         pytest.fail("Scalar QNM qualification is CPU FP64 only")
-    expected_w, expected_a = ROOTS[spin]
+    expected_w, expected_a = root(spin, depth=400)
     if backend == "torch":
         torch = pytest.importorskip("torch")
         from torchwave.approximants.kerr_qnm_generated import dimensionless_qnm
@@ -109,7 +172,7 @@ def test_native_frequency_and_angular_input(backend, spin, reference_device):
 
 @pytest.mark.parametrize("backend", ("torch", "jax"))
 @pytest.mark.parametrize("spin", SPIN_DERIVATIVES)
-def test_native_spin_derivative_matches_scalar_root(backend, spin, reference_device):
+def test_native_spin_derivative_matches_scalar_root(backend, spin, reference_device, implicit_slope):
     if reference_device != "cpu":
         pytest.fail("Scalar QNM qualification is CPU FP64 only")
     if backend == "torch":
@@ -137,4 +200,4 @@ def test_native_spin_derivative_matches_scalar_root(backend, spin, reference_dev
                 actual = complex(float(dre), -float(ddecay))
         finally:
             jax.config.update("jax_enable_x64", previous)
-    assert abs(actual - SPIN_DERIVATIVES[spin]) <= 2e-5
+    assert abs(actual - implicit_slope(spin)) <= 2e-5

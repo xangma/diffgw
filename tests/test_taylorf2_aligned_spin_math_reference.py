@@ -16,6 +16,9 @@ import pytest
 sp = pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
 
+import taylor_lean_oracle as lean
+from tests.taylor_lean_gradients import physical_derivatives, real_jacobian
+
 from diffgw_core.constants import MSUN_SEC
 from diffgw_reference import taylorf2 as nonspinning
 from diffgw_reference import taylorf2_aligned_spin as ref
@@ -68,12 +71,12 @@ def reference_values(case, frequency, f_ref=40.0):
 
 @lru_cache(maxsize=None)
 def expressions(spin_order, use_ref):
-    return ref.waveform_expr(reference_frequency=use_ref, terms=frontend_terms(spin_order))
+    return lean.waveform("spin", use_ref, spin=frontend_terms(spin_order))
 
 
 def expected_waveform(case, frequency, *, spin_order, use_ref, f_ref=40.0):
     values = reference_values(case, frequency, f_ref)
-    return {key: ref.evaluate(expr, values, dps=80)
+    return {key: lean.evaluate(expr, values, dps=80)
             for key, expr in expressions(spin_order, use_ref).items()}
 
 
@@ -133,11 +136,11 @@ def test_aligned_spin_coefficients_against_reference(backend, case, spin_order, 
     actual = model.phase_coefficients(*(array(case[key]) for key in ("mass1", "mass2", "chi1", "chi2")),
                                       spin_order=spin_order, phenom_d_calibration=calibration)
     assert len(actual) == len(PHASE_COEFFICIENT_ORDER)
-    expected = ref.coefficients(terms=terms)
+    expected = lean.coefficients("spin", spin=terms)
     values = reference_values(case, 40.0)
     for index, key in enumerate(PHASE_COEFFICIENT_ORDER):
         if key in expected:
-            np.testing.assert_allclose(float(actual[index]), float(ref.evaluate(expected[key], values)),
+            np.testing.assert_allclose(float(actual[index]), float(lean.evaluate(expected[key], values)),
                                        rtol=2e-14, atol=2e-13, err_msg=f"{key}, {terms}, {case}")
         else:
             assert float(actual[index]) == 0, key
@@ -165,11 +168,11 @@ def test_aligned_spin_corrections_by_spin_parity(backend, case):
         "cubic": {"phi7": "SSS7"},
     }
     values = reference_values(case, 40.0)
-    corrections = ref.spin_corrections()
+    corrections = lean.corrections()
     for group, actual in (("linear", linear), ("quadratic", quadratic), ("cubic", cubic)):
         expected = np.zeros(9)
         for key, term in correction_groups[group].items():
-            expected[PHASE_COEFFICIENT_ORDER.index(key)] = float(ref.evaluate(corrections[term], values))
+            expected[PHASE_COEFFICIENT_ORDER.index(key)] = float(lean.evaluate(corrections[term], values))
         np.testing.assert_allclose(actual, expected, rtol=2e-13, atol=2e-12, err_msg=group)
 
 
@@ -211,19 +214,12 @@ def test_aligned_spin_calibration_phase(backend, use_ref):
     case = CASES[2]
     values = reference_values(case, 31.25)
     terms = frontend_terms(8, phenom_d_calibration=True)
-    expected = ref.evaluate(ref.waveform_expr(reference_frequency=use_ref, terms=terms)["phase"], values)
+    expected = lean.evaluate(lean.waveform("spin", use_ref, spin=terms)["phase"], values)
     phase = model.evaluate_phase(array([31.25]), *(array(case[key]) for key in ("mass1", "mass2", "chi1", "chi2")),
                                  tc=array(case["tc"]), phic=array(case["phic"]), spin_order=8,
                                  phenom_d_calibration=True, f_ref=array(40.) if use_ref else None,
                                  phasing_convention="reference_frequency" if use_ref else "coalescence")
     np.testing.assert_allclose(float(phase[0]), float(expected), rtol=5e-14, atol=2e-10)
-
-
-@lru_cache(maxsize=None)
-def waveform_derivatives(spin_order, use_ref):
-    return {key: {symbol: ref.derivative_expr(expr, symbol)
-                  for symbol in (ref.M_SEC, ref.DELTA, ref.CHI1, ref.CHI2)}
-            for key, expr in expressions(spin_order, use_ref).items()}
 
 
 @pytest.mark.parametrize("case,frequency", [
@@ -260,21 +256,10 @@ def test_aligned_spin_parameter_jacobian(backend, case, frequency, spin_order, u
     else:
         import jax
         actual = host(jax.jacfwd(output)(x))
-    values = reference_values(case, frequency)
-    m1, m2 = exact(case["mass1"]), exact(case["mass2"])
-    expected = []
-    for key in ("amplitude", "phase", "h_plus", "h_cross"):
-        partials = waveform_derivatives(spin_order, use_ref)[key]
-        # eta is already derived from signed delta in the kernel, so the mass
-        # chain rule includes only total mass and delta, not an extra eta term.
-        derivatives = [
-            exact(MSUN_SEC)*partials[ref.M_SEC] + 2*m2/(m1+m2)**2*partials[ref.DELTA],
-            exact(MSUN_SEC)*partials[ref.M_SEC] - 2*m1/(m1+m2)**2*partials[ref.DELTA],
-            partials[ref.CHI1], partials[ref.CHI2],
-        ]
-        row = np.array([complex(ref.evaluate(expr, values)) for expr in derivatives])
-        expected.extend([row.real, row.imag] if key in ("h_plus", "h_cross") else [row.real])
-    amplitude = float(ref.evaluate(expressions(spin_order, use_ref)["amplitude"], values))
+    axes = ("mass1", "mass2", "chi1", "chi2")
+    values, jac = physical_derivatives(case, frequency, use_ref, axes, family="spin", spin=frontend_terms(spin_order))
+    expected = real_jacobian(jac, axes)
+    amplitude = float(values["amplitude"])
     scales = np.array([amplitude, 1, amplitude, amplitude, amplitude, amplitude])[:, None]
     np.testing.assert_allclose(actual/scales, np.array(expected)/scales, rtol=2e-9, atol=2e-9)
 
@@ -299,7 +284,7 @@ def test_aligned_spin_zero_spin_reduction():
             assert not expression.atoms(sp.Float)
             assert sp.simplify(expression.subs({ref.CHI1: 0, ref.CHI2: 0})-baseline[key]) == 0
         for use_ref in (False, True):
-            for key, expression in expressions(spin_order, use_ref).items():
+            for key, expression in ref.waveform_expr(reference_frequency=use_ref, terms=terms).items():
                 zero = expression.subs({ref.CHI1: 0, ref.CHI2: 0})
                 expected = nonspinning.waveform_expr(reference_frequency=use_ref)[key].subs(nonspinning.ETA, ref.ETA_EXPR)
                 assert sp.simplify(zero-expected) == 0, (spin_order, key)
@@ -310,7 +295,8 @@ def test_aligned_spin_zero_spin_reduction():
     for case in CASES:
         zero_case = dict(case, chi1=0.0, chi2=0.0)
         for use_ref in (False, True):
-            spun = expected_waveform(zero_case, 31.25, spin_order=8, use_ref=use_ref)
+            spun = {k: ref.evaluate(v, reference_values(zero_case, 31.25)) for k, v in
+                    ref.waveform_expr(reference_frequency=use_ref).items()}
             values = nonspinning_values(case, 31.25)
             for key, expression in nonspinning.waveform_expr(reference_frequency=use_ref).items():
                 baseline_value = nonspinning.evaluate(expression, values)
@@ -323,8 +309,8 @@ def test_aligned_spin_zero_spin_backend_values(backend, spin_order):
         case = dict(original, chi1=0.0, chi2=0.0)
         for use_ref in (False, True):
             actual = actual_waveform(backend, case, [31.25], spin_order=spin_order, use_ref=use_ref)
-            expected = {key: nonspinning.evaluate(expr, nonspinning_values(case, 31.25))
-                        for key, expr in nonspinning.waveform_expr(reference_frequency=use_ref).items()}
+            expected = {key: lean.evaluate(expr, nonspinning_values(case, 31.25))
+                        for key, expr in lean.waveform(anchored=use_ref).items()}
             amplitude = float(expected["amplitude"])
             np.testing.assert_allclose(float(actual[0][0])/amplitude, 1, rtol=5e-14, atol=0)
             np.testing.assert_allclose(float(actual[1][0]), float(expected["phase"]), rtol=5e-14, atol=2e-10)
@@ -394,8 +380,9 @@ def test_aligned_spin_frequency_derivative(backend, spin_order, use_ref):
         jacobian = host(jax.jacfwd(phase)(array(frequencies)))
         actual = np.diag(jacobian)
         np.testing.assert_array_equal(jacobian-np.diag(actual), 0)
-    derivative = ref.derivative_expr(expressions(spin_order, use_ref)["phase"], ref.F)
-    expected = [float(ref.evaluate(derivative, reference_values(case, f))) for f in frequencies]
+    expected = [float(physical_derivatives(case, f, use_ref, ("f",), family="spin",
+                                                spin=frontend_terms(spin_order))[1]["phase"]["f"])
+                for f in frequencies]
     np.testing.assert_allclose(actual, expected, rtol=2e-13, atol=2e-12)
 
 
@@ -408,7 +395,7 @@ def test_aligned_spin_extremal_spin_bounds(backend):
 
 def test_aligned_spin_reference_precision_convergence():
     values = reference_values(CASES[2], "40.0000000000000000000001")
-    for expression in expressions(8, True).values():
+    for expression in ref.waveform_expr(reference_frequency=True, terms=frontend_terms(8)).values():
         # Extra working digits cover the 22-digit reference subtraction and the
         # nearly edge-on cross polarization while retaining 65-digit agreement.
         low = ref.evaluate(expression, values, dps=100)
@@ -422,7 +409,7 @@ def test_aligned_spin_reference_domains(symbol, value):
     values = reference_values(CASES[0], 40.0)
     values[symbol] = value
     with pytest.raises(ValueError):
-        ref.evaluate(expressions(8, True)["h_plus"], values)
+        ref.evaluate(ref.waveform_expr(reference_frequency=True, terms=frontend_terms(8))["h_plus"], values)
 
 
 def test_aligned_spin_reference_artifacts_are_current():

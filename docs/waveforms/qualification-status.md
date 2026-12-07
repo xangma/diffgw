@@ -279,14 +279,8 @@ PYTHONPATH=src JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu python -m pytest -q \
 PYTHONPATH=src python -m pytest -q \
   tests/test_prototype_release_contract.py tests/test_release_distributions.py
 
-# Required mathematical-reference collection; keep the complete globs.
-PYTHONPATH=src JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu python -m pytest \
-  tests/test_waveform_definitions.py tests/test_*math_reference*.py \
-  tests/test_nsbh_*reference.py \
-  tests/test_emri_*reference.py tests/test_xp_msa_remnant_boundary_policy.py \
-  tests/test_xphm_rotation_reference.py tests/test_xphm_nnlo_clean_room.py \
-  tests/test_spintaylor_reference_angle.py \
-  --require-math-reference --reference-device=cpu -ra
+# CPU mathematical-reference qualification, with the pinned Lean toolchain installed.
+python -m scripts.run_math_reference_ci --with-lean
 
 # Selected external binary gates; requires the pinned LAL environment.
 DIFFGW_REQUIRE_LAL_BINARY=1 PYTHONPATH=src JAX_ENABLE_X64=1 \

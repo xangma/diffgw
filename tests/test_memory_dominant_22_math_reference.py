@@ -12,6 +12,8 @@ import torch
 jax.config.update("jax_enable_x64", True)
 
 from diffgw_reference import memory_dominant_22 as ref
+from tests import lean_memory as lean
+from tests.lean_values import value
 from jaxwave.approximants import memory as jm
 from torchwave.approximants import memory as tm
 
@@ -41,15 +43,14 @@ def test_favata_projection_and_full_pattern_identity():
 def test_published_22_values_and_slopes_against_both_frontends(angle):
     with mp.workdps(70):
         expected_h20 = np.array([
-            float(ref.h20_linear_mode(t, 0, complex(SLOPE_REAL, SLOPE_IMAG), DISTANCE_M))
+            float(lean.h20_linear_mode(t, 0, complex(SLOPE_REAL, SLOPE_IMAG), DISTANCE_M))
             for t in TIMES
         ])
-        expected_hp = np.array([float(ref.plus_from_h20(h, angle)) for h in expected_h20])
-        expected_slope_grad = float(ref.dh20_d_real_slope(1, 0, SLOPE_REAL, SLOPE_IMAG, DISTANCE_M))
-        expected_angle_grad = float(mp.diff(
-            lambda inc: ref.plus_from_h20(ref.h20_linear_mode(1, 0, complex(SLOPE_REAL, SLOPE_IMAG), DISTANCE_M), inc),
-            mp.mpf(str(angle)),
-        ))
+        expected_hp = np.array([float(lean.plus_from_h20(h, angle)) for h in expected_h20])
+        slope = complex(SLOPE_REAL, SLOPE_IMAG)
+        expected_slope_grad = float(lean.h20_linear_mode(1, 0, slope, DISTANCE_M, wrt="slopeRe"))
+        final_h20 = lean.h20_linear_mode(1, 0, slope, DISTANCE_M)
+        expected_angle_grad = float(lean.plus_from_h20(final_h20, angle, wrt="inclination"))
 
     tt = torch.tensor(TIMES, dtype=torch.float64)
     real_t = torch.tensor(SLOPE_REAL, dtype=torch.float64, requires_grad=True)
@@ -80,16 +81,20 @@ def test_nonuniform_nonlinear_direct_class_against_independent_sampled_scalar():
     angle = 0.73
     quadratic_real = 1.1e-20
 
-    def scalar_at(coefficient):
+    def scalar_at(coefficient, evaluate=lean.sampled_h20, **kwargs):
         tt = tuple(mp.mpf(str(t)) for t in TIMES)
         samples = tuple((mp.mpc(str(SLOPE_REAL), str(SLOPE_IMAG)) * t
                          + mp.mpc(coefficient, "-0.5e-20") * t * t) for t in tt)
-        return ref.sampled_h20(tt, samples, DISTANCE_M)
+        return evaluate(tt, samples, DISTANCE_M, **kwargs)
 
     with mp.workdps(70):
         expected_h20 = np.array([float(value) for value in scalar_at(mp.mpf(str(quadratic_real)))])
-        expected_hp = np.array([float(ref.plus_from_h20(value, angle)) for value in expected_h20])
-        expected_gradient = float(mp.diff(lambda re: scalar_at(re)[-1], mp.mpf(str(quadratic_real))))
+        expected_hp = np.array([float(lean.plus_from_h20(value, angle)) for value in expected_h20])
+        tangents = [value("sample_polynomial", wrt="quadratic", time=t, linear=SLOPE_REAL, quadratic=quadratic_real)
+                    for t in TIMES]
+        expected_gradient = float(scalar_at(mp.mpf(str(quadratic_real)), sample_tangents=tangents)[-1])
+        independent = scalar_at(mp.mpf(str(quadratic_real)), ref.sampled_h20)
+        np.testing.assert_allclose(np.asarray(independent, dtype=float), expected_h20, rtol=RTOL, atol=ATOL)
 
     tt = torch.tensor(TIMES, dtype=torch.float64)
     real_t = torch.tensor(quadratic_real, dtype=torch.float64, requires_grad=True)
@@ -123,7 +128,7 @@ def test_sampled_scalar_rejects_invalid_domain():
 def test_two_sample_minimum_matches_exact_linear_reference():
     times = (0.0, 0.5)
     mode = (0j, complex(SLOPE_REAL, SLOPE_IMAG) * 0.5)
-    expected = np.array([float(ref.h20_linear_mode(t, 0, complex(SLOPE_REAL, SLOPE_IMAG), DISTANCE_M))
+    expected = np.array([float(lean.h20_linear_mode(t, 0, complex(SLOPE_REAL, SLOPE_IMAG), DISTANCE_M))
                          for t in times])
     torch_h20 = tm.MemoryWaveform().evaluate_22(
         torch.tensor(times, dtype=torch.float64),
@@ -162,14 +167,17 @@ def test_batched_distances_match_scalar_calls_and_distance_gradients(batch_size)
 
     with mp.workdps(70):
         expected = np.array([
-            [float(ref.h20_linear_mode(t, 0, scale * complex(SLOPE_REAL, SLOPE_IMAG), distance))
+            [float(lean.h20_linear_mode(t, 0, scale * complex(SLOPE_REAL, SLOPE_IMAG), distance))
              for t in TIMES]
             for scale, distance in zip(scales, distances)
         ])
     for actual in (h20_t.detach().numpy(), np.asarray(h20_j), scalar_t.numpy(), np.asarray(scalar_j)):
         assert actual.shape == modes.shape
         np.testing.assert_allclose(actual, expected, rtol=RTOL, atol=ATOL)
-    expected_gradient = expected[:, -1] / distances
+    with mp.workdps(70):
+        expected_gradient = [float(lean.h20_linear_mode(TIMES[-1], 0, scale * complex(SLOPE_REAL, SLOPE_IMAG),
+                                                        distance, wrt="distance"))
+                             for scale, distance in zip(scales, distances, strict=True)]
     for actual in (gradient_t.numpy(), np.asarray(gradient_j)):
         np.testing.assert_allclose(actual, expected_gradient, rtol=RTOL, atol=0)
 
@@ -182,7 +190,7 @@ def test_distance_broadcasts_only_over_leading_batch_dimensions(shared_distance)
     distance_grid = np.broadcast_to(distances, scales.shape)
     with mp.workdps(70):
         expected = np.array([
-            [float(ref.h20_linear_mode(t, 0, scale * complex(SLOPE_REAL, SLOPE_IMAG), distance))
+            [float(lean.h20_linear_mode(t, 0, scale * complex(SLOPE_REAL, SLOPE_IMAG), distance))
              for t in TIMES]
             for scale, distance in zip(scales.flat, distance_grid.flat)
         ]).reshape(modes.shape)

@@ -7,9 +7,8 @@ Formulas derived strictly from clean-room literature:
 - García-Quirós et al. (2020), Phys. Rev. D 102, 064002 (arXiv:2001.10914)
 """
 
-import math
+from taylor_lean_data import mode_ratio, projection, value as lean_value
 
-import pytest
 import torch
 
 from torchwave.approximants.taylorf2 import TaylorF2
@@ -77,8 +76,8 @@ def test_taylorf2_hm_32_leading_pn_ratio():
     """The added (3,2) mode follows the published leading PN amplitude."""
     f = torch.tensor([40.0, 80.0, 160.0], dtype=torch.float64)
     m1, m2 = 30.0, 10.0
-    eta = m1 * m2 / (m1 + m2) ** 2
-    v22 = (math.pi * (m1 + m2) * 4.925490947641267e-6 * f).pow(1.0 / 3.0)
+    delta = (m1 - m2) / (m1 + m2)
+    v22 = lean_value("velocity", mass=(m1 + m2) * 4.925490947641267e-6, f=f)
 
     _, _, modes = TaylorF2_HM(modes=((2, 2), (3, 2)))(
         f,
@@ -93,14 +92,10 @@ def test_taylorf2_hm_32_leading_pn_ratio():
 
     # Both modes have m=2 and therefore the same SPA phase here. Remove the
     # angular projection to compare the mode-amplitude ratio directly.
-    from torchwave.approximants.taylorf2_hm import _swsh_projection_coefficients
-
-    d22, _ = _swsh_projection_coefficients(2, 2, torch.tensor(0.7, dtype=torch.float64), torch.tensor(0.0, dtype=torch.float64))
-    d32, _ = _swsh_projection_coefficients(3, 2, torch.tensor(0.7, dtype=torch.float64), torch.tensor(0.0, dtype=torch.float64))
+    d22, _ = projection(2, 2, 0.7, 0.0)
+    d32, _ = projection(3, 2, 0.7, 0.0)
     ratio = (hp32 / d32) / (hp22 / d22)
-    # García-Quirós et al. (2020), Appendix E, Eq. (75), after matching the
-    # common SPA normalization in Eq. (71): (1/3) sqrt(5/7)(1-3 eta) v^2.
-    expected = (1.0 / 3.0) * math.sqrt(5.0 / 7.0) * (1.0 - 3.0 * eta) * v22.square()
+    expected = mode_ratio(3, 2, v22, delta)
     assert torch.allclose(ratio.real, expected, rtol=1e-13, atol=1e-15)
     assert torch.max(torch.abs(ratio.imag)).item() < 1e-13
 

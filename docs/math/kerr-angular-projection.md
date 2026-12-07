@@ -28,8 +28,8 @@ Cook and Zalutskiy, [arXiv:1410.7698v2](https://arxiv.org/abs/1410.7698),
 Eqs. (4), (48), and (49)--(57), specify the spin-weighted angular equation,
 spherical expansion, and reflected negative-$m$ partner. For $s=-2$, write
 $x=\cos\theta$ and ${}_{-2}Y_{jm}$ for the spherical basis. The scalar
-reference obtains each basis function from SymPy's Wigner-$d$ matrix, then
-integrates the multiplication operators directly:
+reference evaluates the finite Wigner sums exported by Lean and integrates the
+following multiplication operators by Gauss–Legendre quadrature.
 
 $$
 X_{jk}=\int {}_{-2}Y_{jm}^{*}\,x\,{}_{-2}Y_{km}\,d\Omega,
@@ -60,12 +60,16 @@ follows from the equatorial partner symmetry in the cited equations.
 
 ## Implementation mapping
 
-`diffgw_reference.kerr_angular` uses SymPy Wigner-$d$, mpmath quadrature and
-mpmath eigensolutions. It imports no production angular helper or matrix.
+`diffgw_reference.kerr_angular` evaluates the Lean angular equations using mpmath
+for quadrature and eigensolutions. A separate comparison uses SymPy’s Wigner
+matrix to check the exported harmonics.
 `tests/test_kerr_angular_math_reference.py` compares its complex $P,C$ and
 their $\theta,\phi$ derivatives with the Torch and JAX
-`_ringdown_projection` paths. It separately checks angular eigenvalues and
-the Torch derivative with respect to $\operatorname{Re}c$.
+`_ringdown_projection` paths. Lean differentiates each Wigner basis function
+at fixed spheroidal coefficients. For $\operatorname{Re}c$ the reference
+solves the differentiated Galerkin eigenpair equations using the residual and
+unit-norm partials exported by Lean. A centered perturbation of the eigensolve
+independently checks the branch and the eigenvector phase.
 
 ## Evidence and limitations
 
@@ -73,7 +77,7 @@ The CPU FP64 gates were declared before evaluating the reference: absolute
 errors below $3\times10^{-13}$ for spherical values, $2\times10^{-12}$ for
 their angle derivatives, $3\times10^{-10}$ for spheroidal values and
 eigenvalues, $2\times10^{-9}$ for their angle derivatives, and $3\times10^{-6}$
-for the Torch real-$c$ derivative against a scalar centered difference.
+for the Torch real-$c$ derivative against the differentiated eigenpair.
 The spherical grid covers $(\ell,m)=(2,2),(2,1),(3,3),(3,2),(4,4),(4,3)$
 at three off-axis $(\theta,\phi)$ pairs. Spheroidal cases are $(2,2)$ at
 $c=0.42-0.10i$ and $(3,2)$ at $c=0.58-0.12i$. Two additional JAX regression

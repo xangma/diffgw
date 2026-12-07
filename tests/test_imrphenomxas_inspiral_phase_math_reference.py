@@ -9,15 +9,9 @@ sp = pytest.importorskip("sympy")
 pytest.importorskip("mpmath")
 
 from diffgw_reference import imrphenomxas_inspiral_phase as ref
-from diffgw_reference import imrphenomxas_phase_branches as middle_ref
-
-
-def exact(value):
-    return sp.Rational(str(value))
-
-
-def numeric(expr, f, *, precision=45):
-    return float(expr.subs(ref.F, exact(f)).evalf(precision))
+from scripts.lean_phenomxas_expressions import exact_value, value, vector
+from scripts.phenomxas_author_samples import data, key
+from scripts.phenomxas_waveform_oracle import compose
 
 
 @pytest.fixture(params=("torch", "jax"))
@@ -60,8 +54,7 @@ def test_printed_pn_tail_and_pseudo_derivative():
     assert sp.simplify(carrier-printed-3*coeff8*v**3/(128*ref.ETA)) == 0
     assert sp.simplify(coeff8.subs({ref.CHI_S: 0, ref.CHI_A: 0})) == 0
     pseudo = ref.pseudo_pn_phase()
-    expected = (ref.SIGMA[1]+ref.SIGMA[2]*ref.F**sp.Rational(1, 3)
-                +ref.SIGMA[3]*ref.F**sp.Rational(2, 3)+ref.SIGMA[4]*ref.F)/ref.ETA
+    expected = exact_value("phasePseudoPN", ref.F, ref.ETA, *ref.SIGMA, derivative="f")
     assert sp.simplify(sp.diff(pseudo, ref.F)-expected) == 0
 
 
@@ -88,14 +81,13 @@ def test_printed_and_carrier_node_distinction_and_exact_solve():
 def test_native_pn_phase_and_analytic_slope(backend, eta, delta, chi1, chi2):
     _, _, _, phase_fn, derivative_fn, array = backend
     s, a = (chi1+chi2)/2, (chi1-chi2)/2
-    expression = ref.pn_phase(eta=exact(eta), delta=exact(delta),
-                              chi_s=exact(s), chi_a=exact(a))
-    slope = sp.diff(expression, ref.F)
+    def pn(f, derivative=None):
+        return sum(value(name, f, eta, delta, s, a, derivative=derivative) for name in ("phasePN", "spinTail"))
     for f in (0.003, 0.01, 0.04):
         args = (array(f), array(eta), array(chi1), array(chi2), array(delta))
-        np.testing.assert_allclose(float(phase_fn(*args)), numeric(expression, f),
+        np.testing.assert_allclose(float(phase_fn(*args)), pn(f),
                                    rtol=2e-12, atol=2e-8)
-        np.testing.assert_allclose(float(derivative_fn(*args)), numeric(slope, f),
+        np.testing.assert_allclose(float(derivative_fn(*args)), pn(f, "f"),
                                    rtol=5e-12, atol=2e-6)
 
 
@@ -106,50 +98,37 @@ def test_native_pn_phase_and_analytic_slope(backend, eta, delta, chi1, chi2):
     (90.0, 30.0, -0.4, -0.6),
 ])
 def test_native_collocation_and_inspiral_join(backend, m1, m2, chi1, chi2):
-    name, carrier, fits, _, _, array = backend
+    name, carrier, _, _, _, array = backend
     state = carrier(m1, m2, chi1=chi1, chi2=chi2)
-    eta, s1, s2 = (getattr(state, key) for key in ("eta", "s1_eff", "s2_eff"))
-    f_meco = float(fits.fit_f_meco(eta, s1, s2))
-    nodes = ref.carrier_nodes(exact(f_meco))
-    v3 = float(fits.fit_ins_phase_v3_104(eta, s1, s2))
-    d13 = float(fits.fit_ins_phase_d13_104(eta, s1, s2))
-    d23 = float(fits.fit_ins_phase_d23_104(eta, s1, s2))
-    d43 = float(fits.fit_ins_phase_d43_104(eta, s1, s2))
-    values = tuple(map(exact, (v3+d13, v3+d23, v3, v3+d43)))
-    recovered = ref.carrier_sigma_from_fits(nodes, values)
-    for i, result in enumerate(recovered[1:], start=2):
-        np.testing.assert_allclose(float(getattr(state, f"sig{i}")),
-                                   float(result.evalf(40)), rtol=5e-9, atol=1e-7)
+    model = compose(m1, m2, chi1, chi2, 500)
+    pn, tail, pseudo = model.phase[0]
+    middle, = model.phase[1]
+    eta, s0, s1, *rest = pseudo.parameters
+    for i, expected in enumerate(rest, start=2):
+        np.testing.assert_allclose(float(getattr(state, f"sig{i}")), expected, rtol=5e-9, atol=1e-7)
+    for actual, expected in ((state.sig0, s0), (state.sig1, s1)):
+        np.testing.assert_allclose(float(actual), expected, rtol=2e-10, atol=2e-6)
 
-    e = exact(float(eta))
-    delta = exact(float(np.sqrt(max(0, 1-4*float(eta)))))
-    chi_s = exact((float(s1)+float(s2))/2)
-    chi_a = exact((float(s1)-float(s2))/2)
-    pn = ref.pn_phase(eta=e, delta=delta, chi_s=chi_s, chi_a=chi_a)
-    middle = middle_ref.intermediate_primitive(
-        eta=e, f_rd=exact(float(state.f_rd)), f_damp=exact(float(state.f_damp)),
-        coefficients=tuple(exact(float(getattr(state, f"b{i}_val"))) for i in range(5)),
-        c0=exact(float(state.c0_val)), a_phi=1, carrier_sign=True)
-    middle = middle.subs(middle_ref.F, ref.F)
-    join = exact(float(state.f_trans_phase))
-    sigmas = tuple(exact(float(getattr(state, f"sig{i}"))) for i in range(2, 5))
-    s0, s1_join = ref.join_coefficients(join, e, pn, sigmas, middle)
-    np.testing.assert_allclose(float(state.sig1), float(s1_join.evalf(40)),
-                               rtol=2e-10, atol=2e-6)
-    np.testing.assert_allclose(float(state.sig0), float(s0.evalf(40)),
-                               rtol=2e-10, atol=2e-6)
-    np.testing.assert_allclose(float(state.sig1), float(recovered[0].evalf(40)),
-                               rtol=5e-8, atol=5e-5)
-    phase = pn + ref.pseudo_pn_phase(ref.F, e, (s0, s1_join, *sigmas))
-    assert abs(numeric(phase-middle, float(join))) < 2e-6
-    assert abs(numeric(sp.diff(phase-middle, ref.F), float(join))) < 2e-4
+    # The first fitted coefficient is replaced when enforcing the C¹ join.
+    fit = data()[key(m1/m2, chi1, chi2)]
+    v3 = fit["ins_phase_v3_104"]
+    targets = [v3+fit["ins_phase_d13_104"], v3+fit["ins_phase_d23_104"], v3, v3+fit["ins_phase_d43_104"]]
+    columns = [vector("inspiralConstraint", 4, fit["f_meco"], *col) for col in np.eye(4)]
+    fitted = np.linalg.solve(np.transpose(columns), targets)
+    np.testing.assert_allclose(float(state.sig1), value("sigmaFitScale", fitted[0]), rtol=5e-8, atol=5e-5)
 
-    frequencies = np.linspace(float(join)*0.6, float(join)*0.99, 4)
-    hz = frequencies / float(state.m_sec)
+    def phase(f, derivative=False):
+        return sum(term(f, derivative) for term in (pn, tail, pseudo))
+
+    join = model.phase_joins[0]
+    assert abs(phase(join) - middle(join)) < 2e-6
+    assert abs(phase(join, True) - middle(join, True)) < 2e-4
+    frequencies = np.linspace(join*0.6, join*0.99, 4)
+    hz = frequencies / model.m_sec
     native = state.eval_phase(array(hz))
     actual = native.detach().cpu().numpy() if name == "torch" else np.asarray(native)
-    actual = actual - float(state.tshift_sec)*hz - 3*np.pi/4
-    expected = np.asarray([numeric(phase, f) for f in frequencies])
+    actual = actual - model.tshift_sec*hz - 3*np.pi/4
+    expected = np.asarray([phase(f) for f in frequencies])
     np.testing.assert_allclose(actual, expected, rtol=2e-10, atol=2e-6)
 
 
