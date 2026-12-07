@@ -1,6 +1,8 @@
 """Fixed native unit-test inputs for both London transition variants and their derivatives."""
 from functools import lru_cache
-from scripts.phenom_test_vectors import HM_TRANSITIONS as TRANSITIONS, check, read
+import math
+
+from scripts.phenom_test_vectors import HM_TRANSITIONS as TRANSITIONS, check, compare_values, read
 
 CASES = ((35.,20.,.2,-.1),(35.,20.,0.,0.),(30.,30.,.2,-.1),(50.,10.,.7,-.3),(30.,30.,.2,.2))
 MODES = ((2,2),(2,1),(3,3),(3,2),(4,4),(4,3))
@@ -30,8 +32,32 @@ def _produce():
     return {k:list(v) for k,v in authority._compile_expectations("\n".join(src)).values.items()}
 
 
+def _compare_components(stored, generated, name):
+    if stored.keys() != generated.keys():
+        raise ValueError(f"stale {name} keys")
+    ring_budgets = {
+        f"{i}.ring": 2 * math.ulp(math.pi / 2) * abs(a4 / eta) * (1 + rd22 / rd)
+        for i, (eta, a4, _a5, rd22, rd, *_) in enumerate(RING)
+    }
+    for key, values in stored.items():
+        new = generated[key]
+        path = f"{name}.{key}"
+        if key not in ring_budgets:
+            compare_values(values, new, path)
+            continue
+        # PhenomHMComponentGrid.ring independently checks this first upper bin
+        # using atan2. Compare the actual Lean outputs here: one ulp per angle
+        # in the two differences, weighted by their phase coefficients.
+        compare_values(len(values), len(new), path)
+        for i, (a, b) in enumerate(zip(values, new)):
+            if (i == 2 and a != 0 and b != 0 and math.isfinite(a) and math.isfinite(b)
+                    and math.isclose(a, b, rel_tol=0., abs_tol=ring_budgets[key])):
+                continue
+            compare_values(a, b, f"{path}[{i}]")
+
+
 def check_vectors(*, write=False):
-    check("phenomhm_components",_produce,write)
+    check("phenomhm_components", _produce, write, compare=_compare_components)
 
 
 @lru_cache(maxsize=1)

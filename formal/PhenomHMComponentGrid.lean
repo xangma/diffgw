@@ -43,7 +43,22 @@ def ring (idx : Nat) (c : Vector Float 9) : IO Unit := do
   let fn (f a4 : J) := attachedRing (frozen c[0]) a4 (frozen c[2]) (frozen c[3]) (frozen c[4])
     (frozen c[5]) (frozen c[6]) (frozen c[7]) (frozen c[8]) f
   let j := c[7]/2
-  let grid := [j*0.8,j,j+1e-4,c[2]*c[7],j*1.7,j*3]
+  let near := j+1e-4
+  -- The C¹ remainder just above the join subtracts two O(1) arctangents
+  -- per width. Evaluate their difference as the angle between (w,d)
+  -- and (w,d+h) to check the original, cancellation-prone carrier value.
+  let h := near-j
+  let d := j-c[2]*c[7]
+  let remainder (w : Float) :=
+    Float.atan2 (h*w) (w*w+d*(d+h)) - h*w/(w*w+d*d)
+  let r := c[3]/c[4]
+  let scale := c[1]/c[0]
+  let stable := scale*(r*remainder (c[8]*r*c[6]/c[5]) - remainder c[8])
+  -- One binary64 ulp per original angle, each in [-π/2,π/2].
+  let budget := 2*2.220446049250313e-16*scale.abs*(1+r)
+  unless ((fn (frozen near) (frozen c[1])).val-stable).abs ≤ budget do
+    throw (IO.userError ("unstable C1 ringdown residual at "++tag idx "ring"))
+  let grid := [j*0.8,j,near,c[2]*c[7],j*1.7,j*3]
   emit (tag idx "ring") (grid.map (fun f => (fn (frozen f) (frozen c[1])).val))
   emit (tag idx "ringSlope") [(fn ⟨j*1.7,1⟩ (frozen c[1])).slope,
     (fn (frozen (j*1.7)) ⟨c[1],1⟩).slope,(fn ⟨j+1e-6,1⟩ (frozen c[1])).slope]
