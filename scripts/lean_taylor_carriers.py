@@ -242,6 +242,32 @@ def _tape(expressions):
     return {"value": value, "direction": direction, "operations": operations}
 
 
+def _checked_tape(name, expressions):
+    """Recover both Lean trees from the instructions consumed by the Python evaluator."""
+    tape = _tape(expressions)
+    registers = []
+
+    def read(index):
+        if type(index) is not int or not 0 <= index < len(registers):
+            raise ValueError(f"{name}: invalid Taylor instruction reference {index!r}")
+        return registers[index]
+
+    for instruction in tape["operations"]:
+        tree = instruction
+        if isinstance(instruction, (list, tuple)):
+            op, *args = instruction
+            if op == "pow":
+                base, numerator, denominator = args
+                tree = [op, read(base), numerator, denominator]
+            else:
+                tree = [op, *(read(i) for i in args)]
+        registers.append(tree)
+    for field, source in zip(("value", "direction"), expressions, strict=True):
+        if read(tape[field]) != source:
+            raise ValueError(f"{name}: packed {field} differs from its Lean expression")
+    return tape
+
+
 def _run_lean(selected, formal, equations=False):
     with TemporaryDirectory(prefix="diffgw-taylor-") as tmp:
         staging = Path(tmp)
@@ -268,7 +294,7 @@ def _run_lean(selected, formal, equations=False):
                 if target is None or name in target:
                     raise ValueError(f"unexpected Taylor equation: {line[:100]}")
                 expression = json.loads(body)
-                target[name] = _tape(expression) if tag == "TF2G" else expression
+                target[name] = _checked_tape(name, expression) if tag == "TF2G" else expression
     records = {}
     for line in result.stdout.splitlines():
         tag, case, *values = line.split()

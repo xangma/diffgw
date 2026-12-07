@@ -13,6 +13,23 @@ def evaluated():
     return selected, carriers.stored_values(selected)
 
 
+def test_packing_preserves_the_lean_frequency_power(monkeypatch):
+    pair = [["pow", "f", -7, 6], ["*", ["/", -7, 6], ["pow", "f", -13, 6]]]
+    pack = carriers._tape
+
+    def wrong_exponent(expressions):
+        tape = pack(expressions)
+        for i, node in enumerate(tape["operations"]):
+            if isinstance(node, tuple) and node[0] == "pow" and node[2:] == (-13, 6):
+                tape["operations"][i] = ("pow", node[1], 13, 6)
+        return tape
+
+    carriers._checked_tape("amplitude", pair)
+    monkeypatch.setattr(carriers, "_tape", wrong_exponent)
+    with pytest.raises(ValueError, match="amplitude: packed direction"):
+        carriers._checked_tape("amplitude", pair)
+
+
 def test_closed_carriers_match_scalar(evaluated):
     selected, lean = evaluated
     assert {c.family for c in selected} == set(carriers.FAMILIES)
