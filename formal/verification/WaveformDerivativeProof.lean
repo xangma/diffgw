@@ -2,7 +2,7 @@ import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
-import TaylorCarrierAuthority
+import PhysicalTaylorAuthority
 import ExpressionDerivative
 
 /-! Real semantics of the actual TaylorF2 restricted-amplitude export.
@@ -152,5 +152,25 @@ theorem taylorAmplitude_frequency (η M D f : ℝ)
     · simpa [inputs, frequencySeed, h] using hasDerivAt_const f (fixed η M D s)
   · conv in published => cbv
     simp [Arithmetic.SmoothAt, Arithmetic.value, inputs, fixed, hη, hM, hD.ne', hf, Real.pi_pos]
+
+
+/-- The real interpretation agrees with the standalone typed carrier for any
+    analytic operations whose π and rational powers have their real meanings. -/
+theorem amplitude_eq_typed (a : PhysicalTaylorAuthority.Analytic ℝ)
+    (hπ : a.π = Real.pi) (hp : ∀ (x : ℝ) (n : Int) (d : Nat), a.pow x n d = x ^ ((n : ℝ) / d))
+    (η M D f : ℝ) :
+    amplitude η M D f =
+      PhysicalTaylorAuthority.value a (inputs η M D f) TaylorCarrierAuthority.amplitude := by
+  rw [amplitude_eq_arun]
+  change _ = a.pow (5*η/24) 1 2 * a.pow a.π (-2) 3 * a.pow M 5 6 * a.pow f (-7) 6 / D
+  simp [hp, hπ]
+
+/-- The exported tangent differentiates the typed physical amplitude itself. -/
+theorem typedAmplitude_frequency (a : PhysicalTaylorAuthority.Analytic ℝ)
+    (hπ : a.π = Real.pi) (hp : ∀ (x : ℝ) (n : Int) (d : Nat), a.pow x n d = x ^ ((n : ℝ) / d))
+    (η M D f : ℝ) (hη : 0 < η) (hM : 0 < M) (hD : 0 < D) (hf : 0 < f) :
+    HasDerivAt (fun u => PhysicalTaylorAuthority.value a (inputs η M D u) TaylorCarrierAuthority.amplitude)
+      (exportedFrequencyTangent η M D f) f := by
+  simpa only [← amplitude_eq_typed a hπ hp] using (taylorAmplitude_frequency η M D f hη hM hD hf).1
 
 end WaveformDerivativeProof
