@@ -58,6 +58,18 @@ To also compare the exported definitions with the packaged copy, use the standal
 python -S scripts/check_waveform_authority.py
 ```
 
+To check the frequency derivative of the restricted TaylorF2 amplitude, run
+the following command from a checkout or unpacked source distribution.
+It compiles `WaveformDerivativeProof.taylorAmplitude_frequency` and checks
+its axioms. On positive inputs the derivative is $-7A/(6f)$. The optional
+Lake project pins mathlib and requests precompiled dependencies for the
+proof's imports. The combined `--with-lean` command includes this check.
+[Proof source](https://github.com/xangma/diffgw/blob/main/formal/verification/WaveformDerivativeProof.lean) · [mathlib cache documentation](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Cache/README.md)
+
+```sh
+python -S -m scripts.check_derivative_proof
+```
+
 With the `reference` extra installed, the first command checks the exact theorems and their index. The second prints the Lean input for the TaylorF2 proof group, including its axiom checks.
 
 ```sh

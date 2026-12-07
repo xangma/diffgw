@@ -30,6 +30,7 @@ def main():
     pytest_args = ["-m", "pytest", *files, "--require-math-reference", "--reference-device=cpu", "-ra"]
     if with_lean:
         commands.extend((["-S", "scripts/check_waveform_authority.py"],
+                         ["-S", "-m", "scripts.check_derivative_proof"],
                          ["-S", "-m", "scripts.check_lean_test_vectors"],
                          ["-m", "scripts.check_waveform_lean"]))
         pytest_args.append("--with-lean")

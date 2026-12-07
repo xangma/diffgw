@@ -24,6 +24,7 @@ PROTOTYPE_SYMBOLS = {
 def _inspect_member(name, content):
     parts = Path(name).parts
     assert "dev" not in parts, name
+    assert ".lake" not in parts, name
     assert "seobnr_surrogate" not in name, name
     assert not {"scripts", "refit"}.issubset(parts), name
     assert not {"diffgw_core", "data"}.issubset(parts), name
@@ -96,6 +97,9 @@ assert values["h_plus"] and almosteq(jac["h_plus"]["D_sec"], -values["h_plus"]/1
             ROOT / "src" / gradient_path,
             ROOT / "formal/lakefile.toml", ROOT / "scripts/check_waveform_authority.py",
             *sorted((ROOT / "formal").glob("*.lean")), ROOT / "formal/lean-toolchain",
+            ROOT / "formal/verification/WaveformDerivativeProof.lean", ROOT / "formal/verification/AuditDerivativeProof.lean",
+            ROOT / "formal/verification/lakefile.toml", ROOT / "formal/verification/lake-manifest.json",
+            ROOT / "formal/verification/lean-toolchain", ROOT / "scripts/check_derivative_proof.py",
             ROOT / "scripts/check_waveform_lean.py", ROOT / "scripts/check_taylorf2_lean.py",
             *sorted((ROOT / "scripts").glob("lean_*.py")),
             ROOT / "scripts/check_lean_test_vectors.py", ROOT / "scripts/phenom_test_vectors.py",

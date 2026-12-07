@@ -1,0 +1,16 @@
+name = "WaveformVerification"
+defaultTargets = ["WaveformDerivativeProof"]
+
+[[require]]
+name = "WaveformSpecifications"
+path = ".."
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+
+[[lean_lib]]
+name = "WaveformDerivativeProof"
+roots = ["WaveformDerivativeProof", "AuditDerivativeProof"]
+leanOptions = {warningAsError = true}
