@@ -8,6 +8,14 @@ The default CPU tests compare Torch, JAX and scalar implementations with checked
 
 **Sampled comparisons** evaluate a definition or its residual at specified inputs and check values or derivatives to a numerical tolerance. For XAS these include the PN coefficients and complex strain derivatives across the three frequency regions. The published HM model builds the six London modes from binary masses and spins, printed fits and supplied Kerr data. Separate Fourier-convention checks take zero-reference mode values and their derivatives as inputs and test both projected polarizations. Numerical accuracy applies to the recorded cases. The model pages link separate comparisons against external waveforms and numerical relativity. [HM model and source inputs](imrphenomhm-waveform.md) · [XAS and HM conformance checks](https://github.com/xangma/diffgw/blob/main/scripts/lean_xas_hm_authority.py) · [Validation evidence](../validation.md)
 
+The PhenomD sample tables use binary64 arithmetic. At mass ratio 2000, the
+accumulated phase can exceed 100,000 radians. Rounding that phase by one
+representable step changes the real and imaginary parts of the strain.
+Regeneration checks the phase difference against its rounding scale, then
+compares each polarization and its derivatives at the same carrier phase.
+The relative tolerance for each quadrature is $5\times10^{-12}$.
+[PhenomD fixture check](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_waveform_vectors.py)
+
 ## Sources of the independent equations
 
 The source revision matters when equation numbers or parameter conventions differ. For instance, the IMRPhenomD phase joins appear in Eq. (35) of the pinned PDF and Eq. (37) of the HTML edition. The theorem checker also records its assumptions about constants, roots and special functions. It audits each proof for axiom use and allows Lean's standard `propext`, `Classical.choice` and `Quot.sound`. [Khan et al., PDF p. 14](https://arxiv.org/pdf/1508.07253v2) · [HTML Sec. VIII](https://arxiv.org/html/1508.07253v2#S8) · [Lean proof validation](https://lean-lang.org/doc/reference/latest/ValidatingProofs/)
