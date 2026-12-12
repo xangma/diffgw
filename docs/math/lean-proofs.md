@@ -66,6 +66,36 @@ To also compare the exported definitions with the packaged copy, use the standal
 python -S scripts/check_waveform_authority.py
 ```
 
+### Derivatives of exported expressions
+
+For expressions in `GeneratorProof.Term`, `GeneratorProof.derivative_sound`
+connects the JSON returned by `ExpressionDerivative.derivative` to the partial
+derivative in a chosen input. `DirectionalProof.hasDerivAt_value` proves the
+chain rule along a real parameter, with each complex input following a
+differentiable path. `DirectionalProof.packed_sound` proves that the first
+exported field is the original JSON and the second evaluates to this derivative.
+The stored `d:<name>` values supply the input derivatives.
+`pi`, `gamma` and `i` are held fixed. [Partial derivative proof](https://github.com/xangma/diffgw/blob/main/formal/verification/GeneratorProof.lean) · [Directional derivative proof](https://github.com/xangma/diffgw/blob/main/formal/verification/DirectionalProof.lean)
+
+The expression grammar includes numeric literals, inputs, arithmetic, fixed
+rational powers, log, sin, cos and exp. Division requires a nonzero denominator.
+Rational powers require a positive denominator in the exponent.
+Logarithms and fractional powers use the principal branch off the nonpositive
+real axis. An integer power written with denominator one also admits negative
+real bases, and a nonnegative integer power admits zero. Other JSON operations,
+including variable powers, explicit square roots, atan, abs and floor, fall
+outside this theorem. The paper derivations, numerical implementation checks
+and calibration evidence for each waveform are recorded separately below.
+[Grammar and smoothness conditions](https://github.com/xangma/diffgw/blob/main/formal/verification/GeneratorSemantics.lean)
+
+For the TaylorF2 Fourier carrier $h=A\exp(-i\psi)$, `DirectionalProof.taylorCarrier_sound`
+applies the generator theorem to the actual exported carrier expression. For
+arbitrary supplied amplitude and phase derivatives $\dot A$ and $\dot\psi$, its
+output is $(\dot A-iA\dot\psi)\exp(-i\psi)$. The physical inputs that determine
+$A$, $\psi$ and their derivatives enter this theorem through those four values.
+The model page records separate evidence for the post-Newtonian phase terms.
+[Carrier definition](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L75) · [TaylorF2 model](taylorf2.md)
+
 For the restricted TaylorF2 amplitude (`tf2.ns35.amplitude.v1`), Lean proves
 that the exported tangent equals $-7A(f)/(6f)$ at every $f>0$, with positive
 symmetric mass ratio, total mass and luminosity distance held fixed. A second
@@ -74,7 +104,7 @@ also reconstructs each expression from the instructions the Python tests use
 and checks it against the Lean output.
 
 Run the command below from a checkout or unpacked source distribution to
-compile the derivative generator proofs and both TaylorF2 application theorems.
+compile the derivative generator proofs and their TaylorF2 applications.
 Lean audits the axioms used by each theorem. The optional Lake project pins
 mathlib and fetches precompiled dependencies for the imports across all proof files.
 The combined `--with-lean` command includes this check.
