@@ -19,7 +19,7 @@ def inputs (a : Analytic ℝ) (b : SpinPath) : Bindings
   | "lambda1" => b.lambda1 | "lambda2" => b.lambda2
   | "pi" => fun _ => a.π | _ => fun _ => 0
 
-private def eval (b : Bindings) (t : ℝ) : Term → ℝ
+def eval (b : Bindings) (t : ℝ) : Term → ℝ
   | .int (.ofNat n) => n
   | .input s => b s t
   | .add p q => eval b t p + eval b t q
@@ -50,7 +50,7 @@ private theorem nonzero_value (ρ : String → ℂ) (e : Term) (h : nonzero e = 
   unfold nonzero at h
   split at h <;> simp_all [Term.value, sub_ne_zero]
 
-private def admissible : Term → Bool
+def admissible : Term → Bool
   | .int (.ofNat _) => true
   | .input s => match s.toList with | 'd' :: ':' :: _ => false | _ => true
   | .add p q | .sub p q | .mul p q => admissible p && admissible q
@@ -60,7 +60,7 @@ private def admissible : Term → Bool
 
 private theorem checked (s : Coefficient) : admissible s.tree = true := by cases s <;> rfl
 
-private theorem correct (b : Bindings) (x t : ℝ) (e : Term) (h : admissible e = true) :
+theorem correct (b : Bindings) (x t : ℝ) (e : Term) (h : admissible e = true) :
     e.SmoothAt (environment b x t) ∧ e.value (environment b x t) = (eval b t e : ℂ) := by
   induction e with
   | int n => cases n <;> simp_all [admissible, Term.SmoothAt, Term.value, eval]

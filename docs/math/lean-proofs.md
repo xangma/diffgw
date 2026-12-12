@@ -88,6 +88,26 @@ outside this theorem. The paper derivations, numerical implementation checks
 and calibration evidence for each waveform are recorded separately below.
 [Grammar and smoothness conditions](https://github.com/xangma/diffgw/blob/main/formal/verification/GeneratorSemantics.lean)
 
+**Which derivatives reach the packaged tables?** The current catalog has
+81 coordinate partials across 42 expressions and 65 directional programs.
+Lean checks the requested names against the expression trees and rules out
+duplicate keys. Given a successful export, `CatalogExportProof.verified_partial`
+and `verified_direction` identify the stored programs and prove their values
+are the derivatives of those expressions on the stated smooth domains.
+The directional result requires the supplied input velocities to match the path.
+This covers individual expressions in multi-stage models such as IMRPhenomXAS,
+Kerr ringdown and memory. It does not establish differentiability of every
+branch choice, solver or native backend that consumes them.
+[Request tables](https://github.com/xangma/diffgw/blob/main/formal/WaveformAuthority.lean) · [Expression coverage](https://github.com/xangma/diffgw/blob/main/formal/verification/CatalogDerivativeProof.lean) · [Export lookup](https://github.com/xangma/diffgw/blob/main/formal/verification/CatalogExportProof.lean)
+
+Five of the 81 partials have a separate proof. The H1 delay phase varies
+with frequency, and both H1 strains vary with frequency and phase origin.
+`ClockDerivativeProof.coordinate` treats the sidereal clock reading as fixed.
+Lean checks that substituting the full GPS clock back into the expression
+and derivative gives the original and exported JSON. The result makes no
+claim about differentiating a floor operation with respect to GPS time.
+[Fixed-clock proof](https://github.com/xangma/diffgw/blob/main/formal/verification/ClockDerivativeProof.lean)
+
 For the TaylorF2 Fourier carrier $h=A\exp(-i\psi)$, `DirectionalProof.taylorCarrier_sound`
 applies the generator theorem to the actual exported carrier expression. For
 arbitrary supplied amplitude and phase derivatives $\dot A$ and $\dot\psi$, its
@@ -141,9 +161,32 @@ checks the packed derivatives through the selected corrections, reference
 subtraction, amplitude and both polarizations. The logarithmic 2.5PN spin
 term follows the same switch as its companion. The switches stay fixed
 along the path. This result covers the unwindowed black-hole spin model
-and its tidal extension. Finite spin-induced quadrupole corrections are
-outside its scope.
+and its tidal extension.
 [Exported expressions](https://github.com/xangma/diffgw/blob/main/formal/TaylorCoefficientRows.lean) · [Coefficient proof](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorRawProof.lean) · [Spin and tidal strain](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorSpinStrainProof.lean)
+
+**Finite spin-induced quadrupoles.** `TaylorQuadProof.strain_parameters`
+adds the selected 2PN, 3PN and 3.5PN terms to the tidal phase. The two
+bodies' finite-size parameters can vary together with the spins, masses and
+tidal parameters. The proof follows the corrections through the optional
+moving reference frequency and both complex polarizations.
+[Quadrupole coefficients](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorQuadRawProof.lean) · [Quadrupole strain](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorQuadStrainProof.lean)
+
+**Eccentric TaylorF2.** Lean checks the six cumulative phase orders
+0, 2, 3, 4, 5 and 6 in powers of orbital velocity. Eccentricity, the frequency
+at which it is specified and the phase reference frequency can all vary
+independently. Both the eccentric correction and its first derivative vanish
+at zero eccentricity. `TaylorEccentricProof.strain_parameters` propagates
+the order-six correction through both nonspinning strain polarizations.
+[Eccentric phase](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorEccentricProof.lean) · [Eccentric strain](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorEccentricStrainProof.lean)
+
+**TaylorF2 higher modes.** `TaylorModeProof.strain_parameters` proves
+that for any fixed selection of the eight harmonics, each polarization's
+derivative is the sum of the individual mode derivatives. Lean checks the
+signed amplitude ratios, Wigner weights, inclination and azimuth factors,
+and the scaled signal and reference frequencies. The cutoff frequency
+has its own scalar derivative. The strain theorem covers the unwindowed
+sum and excludes changes in the active set at a cutoff.
+[Mode polynomials](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorModePolynomialProof.lean) · [Angular factors](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorModeGeometryProof.lean) · [Mode sum](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorModeStrainProof.lean)
 
 **IMRPhenomD frequency derivative.** `PhenomStrainProof.waveform_frequency`
 proves the frequency derivative of the physical evaluator's four real
@@ -182,8 +225,26 @@ allows a saturated spin with zero tangent. The Kerr tables are inputs.
 Numerical tests check floating-point rounding and backend execution.
 [Remnant](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomSourceProof.lean) · [Kerr interpolation](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomCyclicProof.lean) · [Mixed derivatives](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomMixedProof.lean) · [Moving joins](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomAssemblyProof.lean) · [Strain theorem](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomParameterProof.lean)
 
+**Parameterized post-Einsteinian inspiral and dispersion.** Lean connects
+the 20 exported coordinate derivatives to the ppE and distance expressions.
+The multiplier proof allows variations of the masses, frequency and real
+power-law exponents. The measured-distance redshift derivative also applies
+at zero redshift. It takes differentiable cosmological integral means and
+their derivatives as inputs. Differentiating the quadrature itself remains
+a separate problem.
+[ppE expressions](https://github.com/xangma/diffgw/blob/main/formal/verification/PPEProof.lean) · [Exported partials](https://github.com/xangma/diffgw/blob/main/formal/verification/PPEExportProof.lean) · [Physical parameter paths](https://github.com/xangma/diffgw/blob/main/formal/verification/PPEPhysicalProof.lean)
+
+**Newtonian eccentric EMRI.** Lean checks the three Peters partials and
+18 directional programs for the orbital rates and Runge–Kutta stages.
+`OrbitStepProof.step_export` relates the stored update to the derivative
+of one classical RK4 step as both masses, the initial state and the step
+size vary. The central mass and semilatus rectum must be positive and
+$|e|<1$ at each stage. This result concerns the discrete step. It does
+not bound the error against a continuous orbit.
+[Orbital kernels](https://github.com/xangma/diffgw/blob/main/formal/verification/OrbitKernelProof.lean) · [RK4 step](https://github.com/xangma/diffgw/blob/main/formal/verification/OrbitStepProof.lean)
+
 Run the command below from a checkout or unpacked source distribution to
-compile the derivative generator, TaylorF2 and IMRPhenomD proofs.
+compile the derivative proofs.
 Lean audits the axioms used by each theorem. The optional Lake project pins
 mathlib and fetches precompiled dependencies for the imports across all proof files.
 The combined `--with-lean` command includes this check.
@@ -262,9 +323,9 @@ python -m scripts.lean_taylor_carriers --native all
 | `tf2.ns35.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.circularPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L60) | [8](#lean-taylorf2-theorems) |
 | `tf2.ns35.paper_phase.v1` | [`PhysicalTaylorAuthority.circularPaperPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L66) | [1](#lean-taylorf2-theorems) |
 | `tf2.ns35.amplitude.v1` | [`TaylorCarrierAuthority.amplitude`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L18) | [1](#lean-taylorf2-theorems) |
-| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L175) | — |
-| `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L173) | — |
-| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L174) | — |
+| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L178) | — |
+| `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L176) | — |
+| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L177) | — |
 
 <a id="lean-taylorf2-theorems"></a>
 
@@ -305,8 +366,8 @@ python -m scripts.lean_taylor_carriers --native all
 | `tf2.ns35.phi7.v1` | [`TaylorCarrierAuthority.phi7`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L44) | — |
 | `tf2.ns35.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.circularPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L60) | — |
 | `tf2.ns35.amplitude.v1` | [`TaylorCarrierAuthority.amplitude`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L18) | — |
-| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L175) | — |
-| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L174) | — |
+| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L178) | — |
+| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L177) | — |
 | `tf2.ecc.paper_phase.v1` | [`EccentricAuthority.phase`](https://github.com/xangma/diffgw/blob/main/formal/EccentricAuthority.lean#L44) | [5](#lean-taylorf2-eccentric-theorems) |
 | `tf2.ecc.reference_phase.v1` | [`PhysicalTaylorAuthority.eccentricReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L129) | — |
 | `tf2.ecc.polarizations.v1` | [`PhysicalTaylorAuthority.eccentricStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L133) | — |
@@ -350,7 +411,7 @@ python -m scripts.lean_taylor_carriers --native all
 | `tf2.hm.projection_43.v1` | [`ExistingAuthority.projection43`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L55) | [1](#lean-taylorf2-hm-theorems) |
 | `tf2.hm.projection_44.v1` | [`ExistingAuthority.projection44`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L57) | [1](#lean-taylorf2-hm-theorems) |
 | `tf2.hm.mode_phase.v1` | [`PhysicalTaylorAuthority.harmonicPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L139) | — |
-| `tf2.hm.polarizations.v1` | [`PhysicalTaylorAuthority.higherModes`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L147) | — |
+| `tf2.hm.polarizations.v1` | [`PhysicalTaylorAuthority.higherModes`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L172) | — |
 | `tf2.hm.cutoff_frequency.v1` | [`TaylorCarrierAuthority.modeCutoff`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L99) | — |
 
 <a id="lean-taylorf2-hm-theorems"></a>
@@ -637,9 +698,9 @@ python -m scripts.lean_taylor_carriers --native all
 | `tf2.ns35.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.circularPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L60) | — |
 | `tf2.ns35.paper_phase.v1` | [`PhysicalTaylorAuthority.circularPaperPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L66) | — |
 | `tf2.ns35.amplitude.v1` | [`TaylorCarrierAuthority.amplitude`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L18) | — |
-| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L175) | — |
-| `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L173) | — |
-| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L174) | — |
+| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L178) | — |
+| `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L176) | — |
+| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L177) | — |
 | `tf2.bhspin.SO3.v1` | [`ExistingAuthority.SO3`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L17) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
 | `tf2.bhspin.SS4.v1` | [`ExistingAuthority.SS4`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L15) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
 | `tf2.bhspin.SO5.v1` | [`ExistingAuthority.SO5`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L16) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
@@ -649,10 +710,10 @@ python -m scripts.lean_taylor_carriers --native all
 | `tf2.bhspin.SO7.v1` | [`ExistingAuthority.SO7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L21) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
 | `tf2.bhspin.SS7.v1` | [`ExistingAuthority.SS7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L22) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
 | `tf2.bhspin.SSS7.v1` | [`ExistingAuthority.SSS7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L23) | [1](#lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems) |
-| `tf2.bhspin.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.spinIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L176) | — |
-| `tf2.bhspin.coalescence_phase.v1` | [`PhysicalTaylorAuthority.spinCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L177) | — |
-| `tf2.bhspin.reference_phase.v1` | [`PhysicalTaylorAuthority.spinReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L178) | — |
-| `tf2.bhspin.polarizations.v1` | [`PhysicalTaylorAuthority.spinStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L179) | — |
+| `tf2.bhspin.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.spinIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L179) | — |
+| `tf2.bhspin.coalescence_phase.v1` | [`PhysicalTaylorAuthority.spinCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L180) | — |
+| `tf2.bhspin.reference_phase.v1` | [`PhysicalTaylorAuthority.spinReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L181) | — |
+| `tf2.bhspin.polarizations.v1` | [`PhysicalTaylorAuthority.spinStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L182) | — |
 
 <a id="lean-taylorf2-aligned-bh-spin-3-5pn-v1-theorems"></a>
 
@@ -689,9 +750,9 @@ python -m scripts.lean_taylor_carriers --native all
 | `tf2.ns35.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.circularPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L60) | — |
 | `tf2.ns35.paper_phase.v1` | [`PhysicalTaylorAuthority.circularPaperPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L66) | — |
 | `tf2.ns35.amplitude.v1` | [`TaylorCarrierAuthority.amplitude`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L18) | — |
-| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L175) | — |
-| `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L173) | — |
-| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L174) | — |
+| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L178) | — |
+| `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L176) | — |
+| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L177) | — |
 | `tf2.bhspin.SO3.v1` | [`ExistingAuthority.SO3`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L17) | — |
 | `tf2.bhspin.SS4.v1` | [`ExistingAuthority.SS4`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L15) | — |
 | `tf2.bhspin.SO5.v1` | [`ExistingAuthority.SO5`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L16) | — |
@@ -701,19 +762,19 @@ python -m scripts.lean_taylor_carriers --native all
 | `tf2.bhspin.SO7.v1` | [`ExistingAuthority.SO7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L21) | — |
 | `tf2.bhspin.SS7.v1` | [`ExistingAuthority.SS7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L22) | — |
 | `tf2.bhspin.SSS7.v1` | [`ExistingAuthority.SSS7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L23) | — |
-| `tf2.bhspin.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.spinIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L176) | — |
-| `tf2.bhspin.coalescence_phase.v1` | [`PhysicalTaylorAuthority.spinCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L177) | — |
-| `tf2.bhspin.reference_phase.v1` | [`PhysicalTaylorAuthority.spinReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L178) | — |
-| `tf2.bhspin.polarizations.v1` | [`PhysicalTaylorAuthority.spinStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L179) | — |
+| `tf2.bhspin.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.spinIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L179) | — |
+| `tf2.bhspin.coalescence_phase.v1` | [`PhysicalTaylorAuthority.spinCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L180) | — |
+| `tf2.bhspin.reference_phase.v1` | [`PhysicalTaylorAuthority.spinReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L181) | — |
+| `tf2.bhspin.polarizations.v1` | [`PhysicalTaylorAuthority.spinStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L182) | — |
 | `tf2.tidal65.T10.v1` | [`ExistingAuthority.T10`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L24) | [1](#lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1-theorems) |
 | `tf2.tidal65.T12.v1` | [`ExistingAuthority.T12`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L25) | [1](#lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1-theorems) |
 | `tf2.tidal65.T13.v1` | [`ExistingAuthority.T13`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L26) | [1](#lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1-theorems) |
 | `tf2.tidal65.lambda_tilde.v1` | [`ExistingAuthority.lambda_tilde`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L27) | [1](#lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1-theorems) |
 | `tf2.tidal65.delta_lambda_tilde.v1` | [`ExistingAuthority.delta_lambda_tilde`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L28) | [1](#lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1-theorems) |
-| `tf2.tidal65.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.tidalIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L180) | — |
-| `tf2.tidal65.coalescence_phase.v1` | [`PhysicalTaylorAuthority.tidalCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L181) | — |
-| `tf2.tidal65.reference_phase.v1` | [`PhysicalTaylorAuthority.tidalReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L182) | — |
-| `tf2.tidal65.polarizations.v1` | [`PhysicalTaylorAuthority.tidalStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L183) | — |
+| `tf2.tidal65.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.tidalIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L183) | — |
+| `tf2.tidal65.coalescence_phase.v1` | [`PhysicalTaylorAuthority.tidalCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L184) | — |
+| `tf2.tidal65.reference_phase.v1` | [`PhysicalTaylorAuthority.tidalReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L185) | — |
+| `tf2.tidal65.polarizations.v1` | [`PhysicalTaylorAuthority.tidalStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L186) | — |
 
 <a id="lean-taylorf2-adiabatic-quadrupolar-tides-6-5pn-v1-theorems"></a>
 
@@ -748,9 +809,9 @@ python -m scripts.lean_taylor_carriers --native all
 | `tf2.ns35.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.circularPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L60) | — |
 | `tf2.ns35.paper_phase.v1` | [`PhysicalTaylorAuthority.circularPaperPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L66) | — |
 | `tf2.ns35.amplitude.v1` | [`TaylorCarrierAuthority.amplitude`](https://github.com/xangma/diffgw/blob/main/formal/TaylorCarrierAuthority.lean#L18) | — |
-| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L175) | — |
-| `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L173) | — |
-| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L174) | — |
+| `tf2.ns35.polarizations.v1` | [`PhysicalTaylorAuthority.nsStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L178) | — |
+| `tf2.ns35.coalescence_phase.v1` | [`PhysicalTaylorAuthority.nsCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L176) | — |
+| `tf2.ns35.reference_phase.v1` | [`PhysicalTaylorAuthority.nsReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L177) | — |
 | `tf2.bhspin.SO3.v1` | [`ExistingAuthority.SO3`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L17) | — |
 | `tf2.bhspin.SS4.v1` | [`ExistingAuthority.SS4`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L15) | — |
 | `tf2.bhspin.SO5.v1` | [`ExistingAuthority.SO5`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L16) | — |
@@ -760,27 +821,27 @@ python -m scripts.lean_taylor_carriers --native all
 | `tf2.bhspin.SO7.v1` | [`ExistingAuthority.SO7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L21) | — |
 | `tf2.bhspin.SS7.v1` | [`ExistingAuthority.SS7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L22) | — |
 | `tf2.bhspin.SSS7.v1` | [`ExistingAuthority.SSS7`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L23) | — |
-| `tf2.bhspin.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.spinIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L176) | — |
-| `tf2.bhspin.coalescence_phase.v1` | [`PhysicalTaylorAuthority.spinCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L177) | — |
-| `tf2.bhspin.reference_phase.v1` | [`PhysicalTaylorAuthority.spinReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L178) | — |
-| `tf2.bhspin.polarizations.v1` | [`PhysicalTaylorAuthority.spinStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L179) | — |
+| `tf2.bhspin.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.spinIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L179) | — |
+| `tf2.bhspin.coalescence_phase.v1` | [`PhysicalTaylorAuthority.spinCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L180) | — |
+| `tf2.bhspin.reference_phase.v1` | [`PhysicalTaylorAuthority.spinReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L181) | — |
+| `tf2.bhspin.polarizations.v1` | [`PhysicalTaylorAuthority.spinStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L182) | — |
 | `tf2.tidal65.T10.v1` | [`ExistingAuthority.T10`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L24) | — |
 | `tf2.tidal65.T12.v1` | [`ExistingAuthority.T12`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L25) | — |
 | `tf2.tidal65.T13.v1` | [`ExistingAuthority.T13`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L26) | — |
 | `tf2.tidal65.lambda_tilde.v1` | [`ExistingAuthority.lambda_tilde`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L27) | — |
 | `tf2.tidal65.delta_lambda_tilde.v1` | [`ExistingAuthority.delta_lambda_tilde`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L28) | — |
-| `tf2.tidal65.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.tidalIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L180) | — |
-| `tf2.tidal65.coalescence_phase.v1` | [`PhysicalTaylorAuthority.tidalCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L181) | — |
-| `tf2.tidal65.reference_phase.v1` | [`PhysicalTaylorAuthority.tidalReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L182) | — |
-| `tf2.tidal65.polarizations.v1` | [`PhysicalTaylorAuthority.tidalStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L183) | — |
+| `tf2.tidal65.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.tidalIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L183) | — |
+| `tf2.tidal65.coalescence_phase.v1` | [`PhysicalTaylorAuthority.tidalCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L184) | — |
+| `tf2.tidal65.reference_phase.v1` | [`PhysicalTaylorAuthority.tidalReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L185) | — |
+| `tf2.tidal65.polarizations.v1` | [`PhysicalTaylorAuthority.tidalStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L186) | — |
 | `tf2.spinq.Q4.v1` | [`ExistingAuthority.Q4`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L32) | [1](#lean-taylorf2-spin-induced-quadrupole-3-5pn-v1-theorems) |
 | `tf2.spinq.Q6.v1` | [`ExistingAuthority.Q6`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L33) | [1](#lean-taylorf2-spin-induced-quadrupole-3-5pn-v1-theorems) |
 | `tf2.spinq.Q7_tail.v1` | [`ExistingAuthority.Q7_tail`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L34) | [2](#lean-taylorf2-spin-induced-quadrupole-3-5pn-v1-theorems) |
 | `tf2.spinq.Q7_cubic.v1` | [`ExistingAuthority.Q7_cubic`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L35) | [1](#lean-taylorf2-spin-induced-quadrupole-3-5pn-v1-theorems) |
-| `tf2.spinq.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.quadIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L184) | — |
-| `tf2.spinq.coalescence_phase.v1` | [`PhysicalTaylorAuthority.quadCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L185) | — |
-| `tf2.spinq.reference_phase.v1` | [`PhysicalTaylorAuthority.quadReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L186) | — |
-| `tf2.spinq.polarizations.v1` | [`PhysicalTaylorAuthority.quadStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L187) | — |
+| `tf2.spinq.intrinsic_phase.v1` | [`PhysicalTaylorAuthority.quadIntrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L187) | — |
+| `tf2.spinq.coalescence_phase.v1` | [`PhysicalTaylorAuthority.quadCoalescence`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L188) | — |
+| `tf2.spinq.reference_phase.v1` | [`PhysicalTaylorAuthority.quadReference`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L189) | — |
+| `tf2.spinq.polarizations.v1` | [`PhysicalTaylorAuthority.quadStrain`](https://github.com/xangma/diffgw/blob/main/formal/PhysicalTaylorAuthority.lean#L190) | — |
 
 <a id="lean-taylorf2-spin-induced-quadrupole-3-5pn-v1-theorems"></a>
 

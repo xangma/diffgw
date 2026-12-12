@@ -4,7 +4,7 @@ defaultTargets = ["WaveformAuthority"]
 [[lean_lib]]
 name = "WaveformAuthority"
 roots = ["ExpressionDerivative", "WaveformExpression", "TaylorF2", "TaylorF2Family", "TaylorCarrierAuthority",
-         "TaylorEncoding", "TaylorCoefficientRows",
+         "TaylorEncoding", "TaylorCoefficientRows", "TaylorModeRows", "TaylorQuadRows",
          "EccentricAuthority", "DetectorAuthority", "Radiation", "RadiationKernels", "PhenomFamilies",
          "PhysicalTaylorAuthority", "SourceCompositions", "ExistingAuthority", "PhenomDAuthority", "PhenomXASHMAuthority", "PhenomHMCarrier", "KerrDerivatives", "WaveformAuthority"]
 leanOptions = {warningAsError = true}

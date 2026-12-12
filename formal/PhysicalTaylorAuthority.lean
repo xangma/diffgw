@@ -141,34 +141,37 @@ def harmonicPhase (a : Analytic K) (s : Source K) (on : Selection) (m : Nat) (f 
   let phase22 := observedPhase .blackHole a s on (scale f) (ref.map scale)
   value a (inputs [("m",(m:K)),("phase22",phase22)]) modePhase
 
-/-- Signed eight-mode sum. l,m are drawn from the catalog's positive-m
-    inventory. The source azimuth multiplies both helicities by exp(−imφ).
-    The cutoff is a separate component applied by the native adapter. -/
-def higherModes (a : Analytic K) (s : Source K) (on : Selection) (f : K) (ref : Option K)
-    (modes : List (Nat × Nat)) : Polarizations K := Id.run do
+/-- A single positive-m pair, including both helicities. -/
+def modePair (a : Analytic K) (s : Source K) (on : Selection) (f : K) (ref : Option K)
+    (l m : Nat) : Polarizations K :=
   let r (n d : Nat) := a.pow (n : K) 1 d
   let v := a.pow (a.π*s.binary.mass*f) 1 3
   let c := a.cos (s.inclination/2)
   let u := a.sin (s.inclination/2)
   let amp := restrictedAmplitude a s f
-  let mut plus : K × K := (0,0)
-  let mut cross : K × K := (0,0)
-  for (l,m) in modes do
-    let velocity := TaylorF2Family.harmonicVelocity m (r 2 6) (r 3 6) v
-    let factor := TaylorF2Family.harmonicPrefactor m (r 2 6) (r 3 6)
-    let ratio := factor.1/factor.2*TaylorF2Family.mishraMode l m s.binary.delta velocity (r 2 6) (r 3 6) (r 5 2) (r 7 2)
-    let magnitude := value a (inputs [("amplitude22",amp),("ratio",ratio)]) modeAmplitude
-    let norm := (2*l+1)*TaylorF2Family.factorial (l+m)*TaylorF2Family.factorial (l-m)*
-      TaylorF2Family.factorial (l+2)*TaylorF2Family.factorial (l-2)
-    let y := a.pow ((norm : K)/(4*a.π)) 1 2 / 2
-    let n := TaylorF2Family.reducedHarmonic l (l-m) c u
-    let p := (-1:K)^l*TaylorF2Family.reducedHarmonic l (l+m) c u
-    let angle := harmonicPhase a s on m f ref+(m:K)*s.azimuth
-    let re := magnitude*a.cos angle
-    let im := -magnitude*a.sin angle
-    plus := (plus.1+y*(n+p)*re,plus.2+y*(n+p)*im)
-    cross := (cross.1-y*(n-p)*im,cross.2+y*(n-p)*re)
-  return (plus,cross)
+  let velocity := TaylorF2Family.harmonicVelocity m (r 2 6) (r 3 6) v
+  let factor := TaylorF2Family.harmonicPrefactor m (r 2 6) (r 3 6)
+  let ratio := factor.1/factor.2*TaylorF2Family.mishraMode l m s.binary.delta velocity (r 2 6) (r 3 6) (r 5 2) (r 7 2)
+  let magnitude := value a (inputs [("amplitude22",amp),("ratio",ratio)]) modeAmplitude
+  let norm := (2*l+1)*TaylorF2Family.factorial (l+m)*TaylorF2Family.factorial (l-m)*
+    TaylorF2Family.factorial (l+2)*TaylorF2Family.factorial (l-2)
+  let y := a.pow ((norm : K)/(4*a.π)) 1 2 / 2
+  let n := TaylorF2Family.reducedHarmonic l (l-m) c u
+  let p := (-1:K)^l*TaylorF2Family.reducedHarmonic l (l+m) c u
+  let angle := harmonicPhase a s on m f ref+(m:K)*s.azimuth
+  let re := magnitude*a.cos angle
+  let im := -magnitude*a.sin angle
+  ((y*(n+p)*re,y*(n+p)*im),(-(y*(n-p)*im),y*(n-p)*re))
+
+def addPair (x y : Polarizations K) : Polarizations K :=
+  ((x.1.1+y.1.1,x.1.2+y.1.2),(x.2.1+y.2.1,x.2.2+y.2.2))
+
+/-- Signed eight-mode sum. l,m are drawn from the catalog's positive-m
+    inventory. The source azimuth multiplies both helicities by exp(−imφ).
+    The cutoff is a separate component applied by the native adapter. -/
+def higherModes (a : Analytic K) (s : Source K) (on : Selection) (f : K) (ref : Option K)
+    (modes : List (Nat × Nat)) : Polarizations K :=
+  modes.foldl (fun acc lm => addPair acc (modePair a s on f ref lm.1 lm.2)) ((0,0),(0,0))
 
 def nsCoalescence (a : Analytic K) (s : Source K) (on : Selection) (f : K) := observedPhase .circular a s on f none
 def nsReference (a : Analytic K) (s : Source K) (on : Selection) (f r : K) := observedPhase .circular a s on f (some r)
