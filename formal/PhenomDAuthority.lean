@@ -114,7 +114,7 @@ instance : Scalar (Jet A) where
   lt x y := Scalar.lt x.val y.val
 
 def frozen (x : A) : Jet A := ⟨x,0⟩
-private def absolute (x : A) := if Scalar.lt x 0 then -x else x
+def absolute (x : A) := if Scalar.lt x 0 then -x else x
 
 /-- Eq. (31). The fit uses the unscaled reduced spin rather than χ̂. -/
 def fitPolynomial {B : Type} [Add B] [Mul B] [Sub B] (a : Fin 11 → B)
@@ -305,18 +305,24 @@ def peakGauge (c : Coordinates A) (rd damp : A) : A :=
   let peak := amplitudePeak rd damp (fitted c .gamma2) (fitted c .gamma3)
   fitted c .alpha1/c.eta + (phaseMR (liftCoordinates c) (frozen rd) (frozen damp) ⟨peak,1⟩).slope
 
+/-- Horner evaluation in the listed order of the Husa calibration coefficients. -/
+def calibrationPolynomial {n : Nat} (x : A) (v : Vector Rat n) : A :=
+  v.toList.foldr (fun a h => q a+x*h) 0
+
 /-- Husa (3.6), PDF p. 10. In particular the printed ηS² coefficient is 0.102. -/
 def finalSpin (eta spin : A) : A :=
   let cal := Scalar.calibration (A := A)
-  let poly {n : Nat} (x : A) (v : Vector Rat n) := v.toList.foldr (fun a h => q a+x*h) 0
-  spin + eta*(2*Scalar.powQ 3 (1/2) + eta*poly eta cal.spinEta) +
-    eta*spin*(poly spin cal.spinLinear+eta*poly spin cal.spinQuadratic)
+  spin + eta*(2*Scalar.powQ 3 (1/2) + eta*calibrationPolynomial eta cal.spinEta) +
+    eta*spin*(calibrationPolynomial spin cal.spinLinear+eta*calibrationPolynomial spin cal.spinQuadratic)
+
+def radiatedDenominator (eta spinHat : A) : A :=
+  1+spinHat*calibrationPolynomial eta (Scalar.calibration (A := A)).energyDen
 
 /-- Husa (3.7–3.8), normalized radiated energy. -/
 def radiated (eta spinHat : A) : A :=
   let cal := Scalar.calibration (A := A)
-  let poly {n : Nat} (v : Vector Rat n) := v.toList.foldr (fun a h => q a+eta*h) 0
-  eta*poly cal.energyNS*(1+spinHat*poly cal.energyNum)/(1+spinHat*poly cal.energyDen)
+  eta*calibrationPolynomial eta cal.energyNS*(1+spinHat*calibrationPolynomial eta cal.energyNum)/
+    radiatedDenominator eta spinHat
 
 def finalMass (mass fraction : A) : A := mass*(1-fraction)
 
@@ -330,35 +336,47 @@ independent of the supplied Kerr grid. -/
 def schwarzschildQNM : A × A :=
   (q 0.7473433688360838/(4*Scalar.pi), q 0.1779246313778714/(4*Scalar.pi))
 
-/-- Natural cubic on strictly increasing knots. Endpoint second derivatives
-are zero. Interior C² conditions give the tridiagonal system solved below.
-This is a project interpolation rule on supplied cyclic Kerr ordinates. -/
-def naturalCubic (knots values : Array Rat) (x : A) : Option A := Id.run do
+/-- Range and cell selection are the only query-dependent decisions in
+the natural cubic. The upper endpoint belongs to the final cell. -/
+def naturalCell (knots values : Array Rat) (x : A) : Option Nat := Id.run do
   let n := knots.size
   if n < 3 || values.size != n then return none
   if Scalar.lt x (q knots[0]!) || Scalar.lt (q knots[n-1]!) x then return none
   let mut cell := 0
-  let mut upper := Array.replicate n (0 : A)
-  let mut rhs := Array.replicate n (0 : A)
   for i in [0:n-1] do
     if knots[i]! ≥ knots[i+1]! then return none
     if !Scalar.lt x (q knots[i]!) then cell := i
-  for i in [1:n-1] do
-    let h : A := q (knots[i]!-knots[i-1]!)
-    let k : A := q (knots[i+1]!-knots[i]!)
-    let pivot := 2*(h+k)-h*upper[i-1]!
-    let change := q (values[i+1]!-values[i]!)/k-q (values[i]!-values[i-1]!)/h
-    upper := upper.set! i (k/pivot)
-    rhs := rhs.set! i ((6*change-h*rhs[i-1]!)/pivot)
-  let mut second := Array.replicate n (0 : A)
-  for off in [0:n-2] do
-    let i := n-2-off
-    second := second.set! i (rhs[i]!-upper[i]!*second[i+1]!)
+  return some cell
+
+/-- Eliminate the interior rows of the tridiagonal system in order, keeping
+the (upper, right-hand side) pairs in reverse order for back substitution. -/
+def eliminate (knots values : Array Rat) (rows : List (A × A)) (i : Nat) :=
+  let prev := rows.headD (0,0)
+  let h : A := q (knots[i]!-knots[i-1]!)
+  let k : A := q (knots[i+1]!-knots[i]!)
+  let pivot := 2*(h+k)-h*prev.1
+  let change := q (values[i+1]!-values[i]!)/k-q (values[i]!-values[i-1]!)/h
+  (k/pivot,(6*change-h*prev.2)/pivot) :: rows
+
+def backSubstitute (seconds : List A) (row : A × A) :=
+  (row.2-row.1*seconds.headD 0) :: seconds
+
+/-- Natural endpoints have zero second derivative. -/
+def naturalSeconds (knots values : Array Rat) : List A :=
+  let rows := (List.range' 1 (knots.size-2)).foldl (eliminate knots values) []
+  0 :: rows.foldl backSubstitute [0]
+
+def cubicValue (knots values : Array Rat) (cell : Nat) (x : A) : A :=
+  let second : List A := naturalSeconds knots values
   let h : A := q (knots[cell+1]!-knots[cell]!)
   let t := (x-q knots[cell]!)/h
   let r := 1-t
-  return some (r*q values[cell]!+t*q values[cell+1]!
-    + h^2*((r^3-r)*second[cell]!+(t^3-t)*second[cell+1]!)/6)
+  r*q values[cell]!+t*q values[cell+1]!
+    + h^2*((r^3-r)*second.getD cell 0+(t^3-t)*second.getD (cell+1) 0)/6
+
+/-- Project interpolation rule on supplied cyclic Kerr ordinates. -/
+def naturalCubic (knots values : Array Rat) (x : A) : Option A :=
+  (naturalCell knots values x).map (fun cell => cubicValue knots values cell x)
 
 structure KerrSpline where
   knots : Array Rat
@@ -375,41 +393,84 @@ structure QNMData where
   cyclicDamp : Array Rat
   endpoints : Option (KerrSpline × KerrSpline) := none
 
-/-- de Boor recursion on supplied knots and coefficients. Repeated clamped
-knots are allowed. The upper endpoint belongs to the final active span. -/
-def bSpline (knots coeffs : Array Rat) (degree : Nat) (x : A) : Option A := Id.run do
+/-- Validate the knots, coefficient count and input range. The closed right
+endpoint selects the last active span, as in the project Kerr interpolation. -/
+private def bSplineSpanBy (knots : Array Rat) (count degree : Nat)
+    (below above : Nat → Bool) : Option Nat := Id.run do
   let n := knots.size-degree-1
-  if n ≤ degree || coeffs.size < n then return none
-  if Scalar.lt x (q knots[degree]!) || Scalar.lt (q knots[n]!) x then return none
+  if n ≤ degree || count < n then return none
+  if below degree || above n then return none
   let mut span := degree
   for j in [0:knots.size-1] do
     if knots[j]! > knots[j+1]! then return none
-    if degree ≤ j && j < n && !Scalar.lt x (q knots[j]!) then span := j
-  let mut d := (Array.range (degree+1)).map (fun j => (q coeffs[span-degree+j]! : A))
+    if degree ≤ j && j < n && !below j then span := j
+  return some span
+
+def bSplineSpan (knots : Array Rat) (count degree : Nat) (x : A) : Option Nat :=
+  bSplineSpanBy knots count degree
+    (fun i => knots[i]?.any fun k => Scalar.lt x (q k))
+    (fun i => knots[i]?.any fun k => Scalar.lt (q k) x)
+
+structure SplineStep (degree : Nat) where
+  index : Fin (degree+1)
+  left : Rat
+  width : Rat
+
+/-- The same de Boor updates, in row order and descending column order within
+each row. All denominators depend only on the static knots and the span. -/
+def bSplineSteps (knots : Array Rat) (degree span : Nat) : Option (List (SplineStep degree)) := Id.run do
+  let mut steps := #[]
   for r in [1:degree+1] do
     for back in [0:degree-r+1] do
       let j := degree-back
       let i := span-degree+j
       let width := knots[i+degree-r+1]!-knots[i]!
       if width = 0 then return none
-      let t := (x-q knots[i]!)/q width
-      d := d.set! j ((1-t)*d[j-1]!+t*d[j]!)
-  return some d[degree]!
+      steps := steps.push ⟨⟨j, by dsimp [j]; omega⟩, knots[i]!, width⟩
+  return some steps.toList
+
+def SplineStep.previous {degree : Nat} (s : SplineStep degree) : Fin (degree+1) :=
+  ⟨s.index.val-1, by have := s.index.isLt; omega⟩
+
+def SplineStep.apply {degree : Nat} (s : SplineStep degree) (x : A) (d : Vector A (degree+1)) :
+    Vector A (degree+1) :=
+  let t := (x-q s.left)/q s.width
+  d.set s.index.val ((1-t)*d[s.previous.val]+t*d[s.index.val])
+
+def bSplineEval (coeffs : Array Rat) (degree span : Nat) (steps : List (SplineStep degree))
+    (x : A) : A :=
+  let d := Vector.ofFn (fun j : Fin (degree+1) => (q coeffs[span-degree+j.val]! : A))
+  (steps.foldl (fun state step => step.apply x state) d)[degree]
+
+/-- De Boor interpolation on supplied coefficients. Repeated clamped knots
+are allowed, and an active zero-width update gives no value. -/
+def bSpline (knots coeffs : Array Rat) (degree : Nat) (x : A) : Option A := do
+  let span ← bSplineSpan knots coeffs.size degree x
+  let steps ← bSplineSteps knots degree span
+  return bSplineEval coeffs degree span steps x
+
+def activeSpline (data : QNMData) (spin : A) : Option KerrSpline := do
+  let (positive,negative) ← data.endpoints
+  if Scalar.lt (q 0.994) (absolute spin) then
+    return if Scalar.lt spin 0 then negative else positive
+  else none
+
+def endpointArgument (spin : A) := -Scalar.log (1-absolute spin)
 
 /-- DiffGW's Kerr continuation (docs/math/imrphenomd-intrinsic.md, 06198dbd).
 Above |a|=.994, provided endpoint data are angular in x=-ln(1-|a|).
 Use the signed branch and convert the negative imaginary frequency to damping. -/
 def cyclicQNM (data : QNMData) (spin : A) : Option (A × A) := do
-  if let some (positive,negative) := data.endpoints then
-    if Scalar.lt (q 0.994) (absolute spin) then
-      let curve := if Scalar.lt spin 0 then negative else positive
-      let x := -Scalar.log (1-absolute spin)
-      let re ← bSpline curve.knots curve.angularRe curve.degree x
-      let im ← bSpline curve.knots curve.angularIm curve.degree x
-      return (re/(2*Scalar.pi),-im/(2*Scalar.pi))
-  let re ← naturalCubic data.spins data.cyclicRe spin
-  let damp ← naturalCubic data.spins data.cyclicDamp spin
-  return (re,damp)
+  match activeSpline data spin with
+  | some curve =>
+    let x := endpointArgument spin
+    let re ← bSpline curve.knots curve.angularRe curve.degree x
+    let im ← bSpline curve.knots curve.angularIm curve.degree x
+    return (re/(2*Scalar.pi),-im/(2*Scalar.pi))
+  | none =>
+    let re ← naturalCubic data.spins data.cyclicRe spin
+    let damp ← naturalCubic data.spins data.cyclicDamp spin
+    return (re,damp)
 
 structure Source (B : Type) where
   m1 : B
@@ -429,12 +490,16 @@ structure Remnant (B : Type) where
   rd : B
   damp : B
 
+/-- Cap the spin at the tabulated project limit before the Kerr lookup. -/
+def capFinalSpin (raw : A) : A :=
+  let cap : A := q 0.999
+  if Scalar.lt raw (-cap) then -cap else if Scalar.lt cap raw then cap else raw
+
 def remnantQNM (data : QNMData) (s : Source A) : Option (Remnant A) := do
   let (total,eta,spin,hat) := remnantCoordinates s
   let mf := finalMass total (radiated eta hat)
   let raw := finalSpin eta spin
-  let cap : A := q 0.999
-  let a := if Scalar.lt raw (-cap) then -cap else if Scalar.lt cap raw then cap else raw
+  let a := capFinalSpin raw
   let (re,im) ← cyclicQNM data a
   return ⟨mf,a,qnmTotalMass total mf re,qnmTotalMass total mf im⟩
 

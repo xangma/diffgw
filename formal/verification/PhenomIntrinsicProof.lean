@@ -22,17 +22,17 @@ private theorem freeze_eq {j : Jet ℝ} {v : ℝ} (h : Tracks 0 (fun _ => v) j) 
     change Jet.mk v d = Jet.mk v (frozen v).slope
     rw [hs, Tracks.frozen_slope]
 
-private theorem frozen_add (a b : ℝ) : frozen a + frozen b = frozen (a+b) :=
+theorem frozen_add (a b : ℝ) : frozen a + frozen b = frozen (a+b) :=
   freeze_eq ((Tracks.constant 0 a).add (Tracks.constant 0 b))
-private theorem frozen_sub (a b : ℝ) : frozen a - frozen b = frozen (a-b) :=
+theorem frozen_sub (a b : ℝ) : frozen a - frozen b = frozen (a-b) :=
   freeze_eq ((Tracks.constant 0 a).sub (Tracks.constant 0 b))
-private theorem frozen_mul (a b : ℝ) : frozen a * frozen b = frozen (a*b) :=
+theorem frozen_mul (a b : ℝ) : frozen a * frozen b = frozen (a*b) :=
   freeze_eq ((Tracks.constant 0 a).mul (Tracks.constant 0 b))
-private theorem frozen_div (a b : ℝ) : frozen a / frozen b = frozen (a/b) :=
+theorem frozen_div (a b : ℝ) : frozen a / frozen b = frozen (a/b) :=
   freeze_eq ((Tracks.constant 0 a).divConst b)
-private theorem frozen_neg (a : ℝ) : -frozen a = frozen (-a) :=
+theorem frozen_neg (a : ℝ) : -frozen a = frozen (-a) :=
   freeze_eq (Tracks.constant 0 a).neg
-private theorem frozen_natPower (a : ℝ) (n : Nat) :
+theorem frozen_natPower (a : ℝ) (n : Nat) :
     @HPow.hPow (Jet ℝ) Nat (Jet ℝ) ⟨natPower⟩ (frozen a) n =
       frozen (@HPow.hPow ℝ Nat ℝ ⟨natPower⟩ a n) :=
   freeze_eq ((Tracks.constant 0 a).natPower n)

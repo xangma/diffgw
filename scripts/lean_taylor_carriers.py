@@ -276,7 +276,7 @@ def _run_lean(selected, formal, equations=False):
         lake = ["elan", "run", (formal / "lean-toolchain").read_text().strip(), "lake"]
         targets = ["+PhysicalTaylorAuthority"]
         if equations:
-            targets.extend(["+ExpressionDerivative", "+SourceCompositions"])
+            targets.extend(["+ExpressionDerivative", "+SourceCompositions", "+TaylorCoefficientRows"])
         subprocess.run([*lake, "build", *targets], cwd=staging, check=True,
                        stdout=subprocess.DEVNULL)
         result = subprocess.run([*lake, "env", "lean", "-DwarningAsError=true", "--stdin"],

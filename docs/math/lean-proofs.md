@@ -132,6 +132,19 @@ and the varying angular factors, respectively. The theorem concerns the
 unwindowed circular model with zero spin and no matter corrections.
 [Conversions](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorUnitsProof.lean) · [Parameter paths](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorParameterProof.lean) · [Amplitude](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorAmplitudeProof.lean) · [Physical strain](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorBinaryProof.lean)
 
+**TaylorF2 aligned spins and tides.** `TaylorSpinProof.strain_parameters`
+extends the path to both aligned spins and both component tidal
+deformabilities. Lean checks the expressions exported for all nine spin
+coefficients, the three tidal phase coefficients and the two effective tidal
+coordinates against the paper-based functions over the reals. It then
+checks the packed derivatives through the selected corrections, reference
+subtraction, amplitude and both polarizations. The logarithmic 2.5PN spin
+term follows the same switch as its companion. The switches stay fixed
+along the path. This result covers the unwindowed black-hole spin model
+and its tidal extension. Finite spin-induced quadrupole corrections are
+outside its scope.
+[Exported expressions](https://github.com/xangma/diffgw/blob/main/formal/TaylorCoefficientRows.lean) · [Coefficient proof](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorRawProof.lean) · [Spin and tidal strain](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorSpinStrainProof.lean)
+
 **IMRPhenomD frequency derivative.** `PhenomStrainProof.waveform_frequency`
 proves the frequency derivative of the physical evaluator's four real
 quadratures and reported phase, for either fixed phase convention. The
@@ -144,10 +157,30 @@ The scope is positive frequency, total mass, symmetric mass ratio and distance,
 ordered joins, nonzero ringdown width and $M_s f < 1/5$. The source, supplied
 ringdown and damping frequencies, and optional reference are fixed. Separate
 projection and phase-adapter theorems allow all their local inputs to vary.
-Differentiating the full remnant and QNM calculations with respect to masses
-or spins remains outside this proof. The real-arithmetic results for both
-models leave floating-point rounding and backend execution to numerical tests.
 [Intrinsic branches](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomIntrinsicProof.lean) · [Matching conditions](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomJoinProof.lean) · [Branch selection](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomFrequencyProof.lean) · [Phase and projection](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomProjectionProof.lean) · [Physical strain](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomStrainProof.lean)
+
+**IMRPhenomD mass and spin derivatives.** `PhenomParameterProof.strain_parameters`
+checks the result of `intrinsicDerivative` for the four polarization
+quadratures and the reported phase. Both component masses and both aligned
+spins can vary along the same path. The observer stays fixed. A fixed
+reference in Hz still moves in units of total mass. The separate
+`heldQNM` theorem covers supplied, fixed ringdown and damping frequencies.
+
+The proof follows the published fits through the capped remnant spin,
+Kerr interpolation, mass rescaling, moving amplitude peak and phase gauge.
+At each join it differentiates both the boundary value and its frequency
+slope. A nested jet records how that slope changes with the source.
+For example, varying a mass changes the phase at the reference frequency
+through both the coefficients and the dimensionless reference frequency.
+
+The source theorem requires positive masses, distance and frequencies,
+$M_s f < 1/5$, ordered joins and nonzero denominators. The signal and
+reference must lie inside their respective smooth branches. The proof
+excludes the spin-cap thresholds and $|\gamma_2|=1$. The selected Kerr
+branch and successful spline intervals must stay fixed locally. This
+allows a saturated spin with zero tangent. The Kerr tables are inputs.
+Numerical tests check floating-point rounding and backend execution.
+[Remnant](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomSourceProof.lean) · [Kerr interpolation](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomCyclicProof.lean) · [Mixed derivatives](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomMixedProof.lean) · [Moving joins](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomAssemblyProof.lean) · [Strain theorem](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomParameterProof.lean)
 
 Run the command below from a checkout or unpacked source distribution to
 compile the derivative generator, TaylorF2 and IMRPhenomD proofs.
@@ -383,20 +416,20 @@ python -m scripts.lean_taylor_carriers --native all
 | `phenomd.phase.merger_ringdown.v1` | [`PhenomDAuthority.phaseMR`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L284) | — |
 | `phenomd.phase.joins.v1` | [`PhenomFamilies.PhenomDPhaseJoins`](https://github.com/xangma/diffgw/blob/main/formal/PhenomFamilies.lean#L23) | [1](#lean-imrphenomd-theorems) |
 | `phenomd.phase.frontend_gauge.v1` | [`PhenomDAuthority.peakGauge`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L304) | — |
-| `phenomd.remnant.coordinates.v1` | [`PhenomDAuthority.remnantCoordinates`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L422) | — |
-| `phenomd.remnant.spin.v1` | [`PhenomDAuthority.finalSpin`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L309) | — |
-| `phenomd.remnant.energy.v1` | [`PhenomDAuthority.radiated`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L316) | — |
-| `phenomd.remnant.mass.v1` | [`PhenomDAuthority.finalMass`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L321) | — |
-| `phenomd.qnm.total_mass_scaling.v1` | [`PhenomDAuthority.qnmTotalMass`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L324) | — |
-| `phenomd.qnm.natural_cubic_compatibility.v1` | [`PhenomDAuthority.naturalCubic`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L336) | — |
-| `phenomd.waveform.physical_scale.v1` | [`PhenomDAuthority.physicalScale`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L457) | — |
-| `phenomd.waveform.phase_adapter.v1` | [`PhenomDAuthority.phaseAdapter`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L464) | — |
-| `phenomd.waveform.polarizations.v1` | [`PhenomDAuthority.polarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L472) | — |
-| `phenomd.waveform.default_cutoff.v1` | [`PhenomDAuthority.withinCutoff`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L479) | — |
-| `phenomd.waveform.polarization_derivatives.v1` | [`PhenomDAuthority.polarizationDerivative`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L500) | — |
-| `phenomd.intrinsic.remnant_qnm.v1` | [`PhenomDAuthority.remnantQNM`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L432) | — |
-| `phenomd.intrinsic.polarizations.v1` | [`PhenomDAuthority.intrinsicWaveform`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L503) | — |
-| `phenomd.intrinsic.derivatives.v1` | [`PhenomDAuthority.intrinsicDerivative`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L511) | — |
+| `phenomd.remnant.coordinates.v1` | [`PhenomDAuthority.remnantCoordinates`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L483) | — |
+| `phenomd.remnant.spin.v1` | [`PhenomDAuthority.finalSpin`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L313) | — |
+| `phenomd.remnant.energy.v1` | [`PhenomDAuthority.radiated`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L322) | — |
+| `phenomd.remnant.mass.v1` | [`PhenomDAuthority.finalMass`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L327) | — |
+| `phenomd.qnm.total_mass_scaling.v1` | [`PhenomDAuthority.qnmTotalMass`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L330) | — |
+| `phenomd.qnm.natural_cubic_compatibility.v1` | [`PhenomDAuthority.naturalCubic`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L378) | — |
+| `phenomd.waveform.physical_scale.v1` | [`PhenomDAuthority.physicalScale`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L522) | — |
+| `phenomd.waveform.phase_adapter.v1` | [`PhenomDAuthority.phaseAdapter`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L529) | — |
+| `phenomd.waveform.polarizations.v1` | [`PhenomDAuthority.polarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L537) | — |
+| `phenomd.waveform.default_cutoff.v1` | [`PhenomDAuthority.withinCutoff`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L544) | — |
+| `phenomd.waveform.polarization_derivatives.v1` | [`PhenomDAuthority.polarizationDerivative`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L565) | — |
+| `phenomd.intrinsic.remnant_qnm.v1` | [`PhenomDAuthority.remnantQNM`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L498) | — |
+| `phenomd.intrinsic.polarizations.v1` | [`PhenomDAuthority.intrinsicWaveform`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L568) | — |
+| `phenomd.intrinsic.derivatives.v1` | [`PhenomDAuthority.intrinsicDerivative`](https://github.com/xangma/diffgw/blob/main/formal/PhenomDAuthority.lean#L576) | — |
 
 <a id="lean-imrphenomd-theorems"></a>
 

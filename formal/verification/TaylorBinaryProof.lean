@@ -27,6 +27,17 @@ private theorem amplitude_eq {a : Analytic ℝ} (op : RealPhase a) (b : BinaryPa
   rw [WaveformDerivativeProof.amplitude_eq_typed a op.pi op.pow]
   rfl
 
+/-- The restricted amplitude is shared by the circular, spin and tidal branches. -/
+theorem amplitude_parameters {a : Analytic ℝ} (op : RealPhase a)
+    {b : BinaryPath} {x : ℝ} (h : b.Regular x) :
+    HasDerivAt (b.amp a) (b.ampTangent x) x ∧
+    Export "amplitude" (b.ampEnv x) (b.amp a x) (b.ampTangent x) := by
+  rw [amplitude_eq op]
+  exact ⟨amplitude_deriv h.ratio.hasDerivAt h.mass.hasDerivAt h.f.hasDerivAt
+    h.dist.hasDerivAt h.ratio_pos h.mass_pos h.positiveF (TaylorUnitsProof.distanceSeconds_pos h.positiveD),
+    amplitude_export h.ratio.hasDerivAt h.mass.hasDerivAt h.f.hasDerivAt
+    h.dist.hasDerivAt h.ratio_pos h.mass_pos h.positiveF (TaylorUnitsProof.distanceSeconds_pos h.positiveD)⟩
+
 /-- Arbitrary simultaneous mass, distance, inclination, time, phase,
     frequency and reference-frequency velocities. Each coordinate partial
     follows by fixing the other coordinates along the curve. -/
@@ -42,17 +53,11 @@ theorem strain_parameters {a : Analytic ℝ} (op : RealPhase a)
       (varyingTangent c (b.amp a x) (b.phase a on x) (b.inclination x)
         (b.ampTangent x) (b.phaseTangent a x) (deriv b.inclination x)) x := by
   have phase := phase_parameters op on h
-  have amp : HasDerivAt (b.amp a) (b.ampTangent x) x := by
-    rw [amplitude_eq op]
-    exact amplitude_deriv h.ratio.hasDerivAt h.mass.hasDerivAt h.f.hasDerivAt
-      h.dist.hasDerivAt h.ratio_pos h.mass_pos h.positiveF (TaylorUnitsProof.distanceSeconds_pos h.positiveD)
+  obtain ⟨amp, packed⟩ := amplitude_parameters op h
   have both := project_varying a hc hs amp phase.derivative h.inclination.hasDerivAt
-  refine ⟨phase, ?_, both, fun c => ?_⟩
-  · rw [amplitude_eq op]
-    exact amplitude_export h.ratio.hasDerivAt h.mass.hasDerivAt h.f.hasDerivAt
-      h.dist.hasDerivAt h.ratio_pos h.mass_pos h.positiveF (TaylorUnitsProof.distanceSeconds_pos h.positiveD)
-  · obtain ⟨_, _, _, _, _, physical⟩ := both c
-    exact physical
+  refine ⟨phase, packed, both, fun c => ?_⟩
+  obtain ⟨_, _, _, _, _, physical⟩ := both c
+  exact physical
 
 end
 end TaylorParameterProof.BinaryPath

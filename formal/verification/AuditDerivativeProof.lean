@@ -1,6 +1,7 @@
 import TaylorStrainProof
-import TaylorBinaryProof
+import TaylorSpinStrainProof
 import PhenomStrainProof
+import PhenomParameterProof
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
 
@@ -31,6 +32,8 @@ run_cmd do
     ``TaylorParameterProof.gauge_stage,
     ``TaylorParameterProof.BinaryPath.phase_parameters,
     ``TaylorParameterProof.BinaryPath.strain_parameters,
+    ``TaylorSpinProof.raw_stage, ``TaylorSpinProof.row_stage,
+    ``TaylorSpinProof.atFrequency_eq, ``TaylorSpinProof.strain_parameters,
     ``PhenomIntrinsicProof.amplitudeInspiral_frequency,
     ``PhenomIntrinsicProof.phasePN_frequency,
     ``PhenomIntrinsicProof.phaseInspiral_frequency,
@@ -43,7 +46,19 @@ run_cmd do
     ``PhenomJoinProof.amplitude_joins,
     ``PhenomFrequencyProof.phase_frequency,
     ``PhenomFrequencyProof.amplitude_frequency,
-    ``PhenomStrainProof.waveform_frequency
+    ``PhenomStrainProof.waveform_frequency,
+    ``PhenomSourceProof.coordinates_source, ``PhenomSourceProof.fitted_source,
+    ``PhenomSourceProof.remnantQNM_source,
+    ``PhenomNaturalProof.naturalCubic_source,
+    ``PhenomEndpointProof.StableSpan.of_interior, ``PhenomEndpointProof.bSpline_source,
+    ``PhenomCyclicProof.cyclicQNM_source,
+    ``PhenomMixedProof.amplitudeInspiral_mixed, ``PhenomMixedProof.amplitudeMR_mixed,
+    ``PhenomMixedProof.phaseInspiral_mixed, ``PhenomMixedProof.phaseIntermediate_mixed,
+    ``PhenomMixedProof.phaseMR_mixed, ``PhenomPeakProof.peak_tracks,
+    ``PhenomAssemblyProof.phase_source, ``PhenomAssemblyProof.amplitude_source,
+    ``PhenomAssemblyProof.gauge_source,
+    ``PhenomPhysicalProof.intrinsicDerivative_source,
+    ``PhenomParameterProof.heldQNM, ``PhenomParameterProof.strain_parameters
   ] do
     let axioms ← Lean.collectAxioms name
     let unexpected := axioms.filter (!allowed.contains ·)

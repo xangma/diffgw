@@ -313,20 +313,25 @@ theorem intrinsic_eq {a : Analytic ℝ} (op : RealPhase a) (s : Source ℝ) (on 
   rw [circular_eq a op.log, op.pi, op.pow]
   simp [speed]
 
-theorem observed_eq {a : Analytic ℝ} (op : RealPhase a) (s : Source ℝ) (on : Selection)
-    (ref : Option ℝ) : (fun f => observedPhase .circular a s on f ref) =
-      gauge s.tc s.phic (ref.map (atFrequency .circular a s on)) (atFrequency .circular a s on) := by
+theorem observed_eq_for (family : Family) {a : Analytic ℝ} (op : RealPhase a) (s : Source ℝ) (on : Selection)
+    (ref : Option ℝ) : (fun f => observedPhase family a s on f ref) =
+      gauge s.tc s.phic (ref.map (atFrequency family a s on)) (atFrequency family a s on) := by
   funext f
   cases ref with
   | none =>
-    change atFrequency .circular a s on f + 2*a.π*f*s.tc - 2*s.phic - a.π/4 = _
+    change atFrequency family a s on f + 2*a.π*f*s.tc - 2*s.phic - a.π/4 = _
     rw [op.pi]
     rfl
   | some r =>
-    change atFrequency .circular a s on f - atFrequency .circular a s on r +
+    change atFrequency family a s on f - atFrequency family a s on r +
       2*a.π*f*s.tc - 2*s.phic + 3*a.π/4 = _
     rw [op.pi]
     rfl
+
+theorem observed_eq {a : Analytic ℝ} (op : RealPhase a) (s : Source ℝ) (on : Selection)
+    (ref : Option ℝ) : (fun f => observedPhase .circular a s on f ref) =
+      gauge s.tc s.phic (ref.map (atFrequency .circular a s on)) (atFrequency .circular a s on) :=
+  observed_eq_for .circular op s on ref
 
 /-- The tangent returned by each named stage supplies the next stage's seed.
     The reference is fixed while the evaluation frequency varies. -/

@@ -8,22 +8,32 @@ open PhenomDAuthority PhenomProjectionProof PhenomIntrinsicProof
 attribute [local instance] PhenomProjectionProof.realScalar
 noncomputable section
 
+theorem collocation_tracks {x : ℝ} {u l r a m b da db : ℝ → ℝ}
+    {ju jl jr ja jm jb jda jdb : Jet ℝ}
+    (hu : Tracks x u ju) (hl : Tracks x l jl) (hr : Tracks x r jr)
+    (ha : Tracks x a ja) (hm : Tracks x m jm) (hb : Tracks x b jb)
+    (hda : Tracks x da jda) (hdb : Tracks x db jdb) (ordered : l x < r x) :
+    Tracks x (fun t => collocation (u t) (l t) (r t) (a t) (m t) (b t) (da t) (db t))
+      (collocation ju jl jr ja jm jb jda jdb) := by
+  let c := Tracks.constant x
+  let h := hr.sub hl
+  let t := (hu.sub hl).div h (sub_ne_zero.mpr ordered.ne')
+  let s := h.mul hda
+  let y := (hb.sub ha).sub s
+  let d := (h.mul hdb).sub s
+  let w := (c 16).mul ((hm.sub ha).sub (s.divConst 2))
+  let q2 := ((((c 5).neg.mul y).add d).add w)
+  let q3 := (((c 14).mul y).sub ((c 3).mul d)).sub ((c 2).mul w)
+  let q4 := (((c 2).mul d).sub ((c 8).mul y)).add w
+  exact ha.add (t.mul (s.add (t.mul (q2.add (t.mul (q3.add (t.mul q4)))))))
+
 theorem collocation_deriv {x : ℝ} (u l r a m b da db : InputAt x)
     (ordered : l.curve x < r.curve x) :
     Tracks x (fun t => collocation (u.curve t) (l.curve t) (r.curve t)
         (a.curve t) (m.curve t) (b.curve t) (da.curve t) (db.curve t))
-      (collocation u.jet l.jet r.jet a.jet m.jet b.jet da.jet db.jet) := by
-  let c := Tracks.constant x
-  let h := (Tracks.input r).sub (Tracks.input l)
-  let t := ((Tracks.input u).sub (Tracks.input l)).div h (sub_ne_zero.mpr ordered.ne')
-  let s := h.mul (Tracks.input da)
-  let y := ((Tracks.input b).sub (Tracks.input a)).sub s
-  let d := (h.mul (Tracks.input db)).sub s
-  let w := (c 16).mul (((Tracks.input m).sub (Tracks.input a)).sub (s.divConst 2))
-  let q2 := ((((c 5).neg.mul y).add d).add w)
-  let q3 := (((c 14).mul y).sub ((c 3).mul d)).sub ((c 2).mul w)
-  let q4 := (((c 2).mul d).sub ((c 8).mul y)).add w
-  exact (Tracks.input a).add (t.mul (s.add (t.mul (q2.add (t.mul (q3.add (t.mul q4)))))))
+      (collocation u.jet l.jet r.jet a.jet m.jet b.jet da.jet db.jet) :=
+  collocation_tracks (Tracks.input u) (Tracks.input l) (Tracks.input r) (Tracks.input a)
+    (Tracks.input m) (Tracks.input b) (Tracks.input da) (Tracks.input db) ordered
 
 /-- The real polynomial implements all five constraints, including the
     frequency slopes rather than derivatives in the normalized coordinate. -/

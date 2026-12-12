@@ -16,8 +16,11 @@ roots = [
   "GeneratorSemantics", "GeneratorProof", "DirectionalProof", "WaveformDerivativeProof",
   "TaylorPhaseProof", "TaylorProjectionProof", "TaylorStrainProof",
   "TaylorStageProof", "TaylorUnitsProof", "TaylorParameterProof", "TaylorAmplitudeProof", "TaylorBinaryProof",
+  "TaylorSpinPath", "TaylorRawProof", "TaylorSpinCorrectionProof", "TaylorSpinStrainProof",
   "PhenomProjectionProof", "PhenomIntrinsicProof", "PhenomJoinProof", "PhenomFrequencyProof",
-  "PhenomStrainProof",
+  "PhenomStrainProof", "PhenomSourceProof", "PhenomNaturalProof", "PhenomEndpointProof",
+  "PhenomMixedProof", "PhenomMovingProof", "PhenomPeakProof", "PhenomAssemblyProof",
+  "PhenomPhysicalProof", "PhenomCyclicProof", "PhenomParameterProof",
   "AuditDerivativeProof"
 ]
 leanOptions = {warningAsError = true}

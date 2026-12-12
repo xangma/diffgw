@@ -2,60 +2,24 @@ import PhysicalTaylorAuthority
 import SourceCompositions
 import ExpressionDerivative
 
-/-! Export arithmetic from the elaborated paper-based Lean declarations for the
-    ordinary numerical Taylor tests. Every operation below is interpreted from
-    Lean's expression. Closed natural powers and factorials are kernel-reduced.
-    Unknown terms are errors. Run through scripts.lean_taylor_carriers. -/
+import TaylorCoefficientRows
+
 open Lean Meta Elab Command Term
 
-private partial def encode (e : Expr) : MetaM Json := do
-  let e := e.consumeMData.headBeta
-  if e.isFVar then return toJson (← e.fvarId!.getUserName).toString
-  if let some n := e.rawNatLit? then return toJson n
-  if !e.hasFVar && (← inferType e).isConstOf ``Nat then
-    if let some n ← getNatValue? (← whnf e) then return toJson n
-  let f := e.getAppFn
-  let args := e.getAppArgs
-  let name := f.constName?.getD .anonymous
-  let op := [(``HAdd.hAdd, "+"), (``HSub.hSub, "-"),
-             (``HMul.hMul, "*"), (``HDiv.hDiv, "/")].lookup name
-  if let some o := op then return Json.arr #[toJson o, ← encode args[args.size-2]!, ← encode args.back!]
-  if name == ``NatCast.natCast || name == ``Nat.cast then return ← encode args.back!
-  if name == ``Neg.neg then return Json.arr #[toJson "neg", ← encode args.back!]
-  if name == ``HPow.hPow then
-    return Json.arr #[toJson "pow", ← encode args[args.size-2]!, ← encode args.back!, toJson 1]
-  if name == ``OfNat.ofNat then return ← encode args[1]!
-  if let .letE _ _ v b _ := e then return ← encode (b.instantiate1 v)
-  if !args.isEmpty && !f.isConst then
-    let head ← whnf f
-    if head.isLambda then return ← encode (head.beta args)
-  if let some e' ← unfoldDefinition? e then return ← encode e'
-  if let some e' ← reduceRecMatcher? e then return ← encode e'
-  if let some e' ← reduceProj? e then return ← encode e'
-  throwError "Cannot export Taylor oracle term {e} (head {name})"
+private def emit (name : String) (tree : WaveformExpression.Scalar) : MetaM Unit := do
+  let result := tree.json
+  logInfo m!"TF2 {name} {result.compress}"
+  let jet ← ofExcept (ExpressionDerivative.packed result)
+  logInfo m!"TF2G {name} {jet.compress}"
 
 elab "#equation" key:str t:term : command => liftTermElabM do
   let e ← instantiateMVars (← elabTerm t none)
-  lambdaTelescope e fun _ body => do
-    let result ← encode body
-    logInfo m!"TF2 {key.getString} {result.compress}"
-    let result ← ofExcept (ExpressionDerivative.packed result)
-    logInfo m!"TF2G {key.getString} {result.compress}"
+  lambdaTelescope e fun _ body => do emit key.getString (← TaylorEncoding.encode body)
 
-#equation "SO3" fun (delta chi1 chi2 : Rat) => ExistingAuthority.SO3 delta chi1 chi2
-#equation "SS4" fun (delta chi1 chi2 : Rat) => ExistingAuthority.SS4 delta chi1 chi2
-#equation "SO5" fun (delta chi1 chi2 : Rat) => ExistingAuthority.SO5 delta chi1 chi2
-#equation "SO5_log" fun (delta chi1 chi2 : Rat) => ExistingAuthority.SO5_log delta chi1 chi2
-#equation "SO6" fun (delta chi1 chi2 pi : Rat) => ExistingAuthority.SO6 delta chi1 chi2 pi
-#equation "SS6" fun (delta chi1 chi2 pi : Rat) => ExistingAuthority.SS6 delta chi1 chi2 pi
-#equation "SO7" fun (delta chi1 chi2 : Rat) => ExistingAuthority.SO7 delta chi1 chi2
-#equation "SS7" fun (delta chi1 chi2 pi : Rat) => ExistingAuthority.SS7 delta chi1 chi2 pi
-#equation "SSS7" fun (delta chi1 chi2 : Rat) => ExistingAuthority.SSS7 delta chi1 chi2
-#equation "lambda_tilde" fun (delta lambda1 lambda2 : Rat) => ExistingAuthority.lambda_tilde delta lambda1 lambda2
-#equation "delta_lambda_tilde" fun (delta lambda1 lambda2 : Rat) => ExistingAuthority.delta_lambda_tilde delta lambda1 lambda2
-#equation "T10" fun (delta lambda1 lambda2 pi : Rat) => ExistingAuthority.T10 delta lambda1 lambda2 pi
-#equation "T12" fun (delta lambda1 lambda2 pi : Rat) => ExistingAuthority.T12 delta lambda1 lambda2 pi
-#equation "T13" fun (delta lambda1 lambda2 pi : Rat) => ExistingAuthority.T13 delta lambda1 lambda2 pi
+run_cmd liftTermElabM do
+  for (key, tree) in TaylorCoefficientRows.rows do
+    emit key tree
+
 #equation "Q4" fun (delta chi1 chi2 cq1 cq2 pi : Rat) => ExistingAuthority.Q4 delta chi1 chi2 cq1 cq2 pi
 #equation "Q6" fun (delta chi1 chi2 cq1 cq2 pi : Rat) => ExistingAuthority.Q6 delta chi1 chi2 cq1 cq2 pi
 #equation "Q7_tail" fun (delta chi1 chi2 cq1 cq2 pi : Rat) => ExistingAuthority.Q7_tail delta chi1 chi2 cq1 cq2 pi
