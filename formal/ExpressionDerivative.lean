@@ -85,15 +85,17 @@ decreasing_by
   simp +arith
   omega
 
-def directional (e : Json) : Except String Json := do
-  let mut total := toJson 0
-  for name in (variables e).eraseDups do
-    let d ← ExpressionDerivative.derivative name e
-    unless isNatLiteral d 0 do
-      let seed := Json.str ("d:" ++ name)
-      let term := if isNatLiteral d 1 then seed else Json.arr #["*", d, seed]
-      total := if isNatLiteral total 0 then term else Json.arr #["+",total,term]
-  return total
+/-- Accumulate partial derivatives in the order of first occurrence. Using
+    the same simplifier as `derivative` keeps the zero and unit rules shared. -/
+def accumulate (e total : Json) : List String → Except String Json
+  | [] => .ok total
+  | name :: names => do
+    let d ← derivative name e
+    let term := bin "*" d (.str ("d:" ++ name))
+    accumulate e (bin "+" total term) names
+
+def directional (e : Json) : Except String Json :=
+  accumulate e (toJson 0) (variables e).eraseDups
 
 /-- Pack the primal and the seeded tangent in the order consumed by TF2G. -/
 def packed (e : Json) : Except String Json := do
