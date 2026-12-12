@@ -142,4 +142,18 @@ def expressions : Lean.Json := Lean.Json.mkObj <| (emriKernels ++ [
   ("distance_direct",directDistance (x "integral")),
   ("distance_from_luminosity",distanceFromLuminosity (x "i2") (x "i0"))
   ]).map fun (k,v) => (k,v.json)
+
+/-- Physical inputs shared by the Taylor test oracle and its verification.
+    Component masses are in solar masses and distance is in Mpc. -/
+def taylorPhysicalRows : List (String × Scalar) :=
+  let mass := x "mass1" + x "mass2"
+  [("phase_sum", x "base" + x "correction"),
+   ("mass_seconds", mass * solarSeconds),
+   ("distance_seconds", x "distance" * metresPerMpc / 299792458),
+   ("signed_delta", (x "mass1" - x "mass2") / mass),
+   ("symmetric_eta", x "mass1" * x "mass2" / mass^2)]
+
+def taylorPhysicalExpressions : Lean.Json :=
+  Lean.Json.mkObj (taylorPhysicalRows.map fun (k, v) => (k, v.json))
+
 end SourceCompositions

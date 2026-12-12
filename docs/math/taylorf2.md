@@ -202,6 +202,24 @@ The reference subtraction is constant in this derivative. The proof checks
 the packed derivatives from the coefficient rows through the polarization
 outputs. [Proof scope and commands](lean-proofs.md#derivatives-of-exported-expressions)
 
+The parameter theorem also permits simultaneous variations of both component
+masses, distance, inclination, time, orbital phase and both frequencies. A dot
+denotes differentiation along such a path. For $H=A e^{-i\Psi}$ it gives
+
+$$
+\frac{\dot A}{A} = \frac{\dot\eta}{2\eta} + \frac{5\dot M}{6M}
+ - \frac{7\dot f}{6f} - \frac{\dot D}{D},
+\qquad
+\dot h_k=\dot G_k H+G_k(\dot A-iA\dot\Psi)e^{-i\Psi}.
+$$
+
+The two angular derivatives are $-\sin\iota\cos\iota\,\dot\iota$ for plus
+and $i\sin\iota\,\dot\iota$ for cross. In reference mode, $\dot\Psi$
+subtracts the full change in $I(v_{\rm ref},\eta)$, including the dependence
+on the two masses. The proof starts with positive component masses in solar
+masses, positive distance in Mpc and positive frequencies in Hz.
+[Parameter theorem](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorBinaryProof.lean)
+
 The frontend Jacobian tests evaluate the derivatives exported by Lean. The Lean
 equations include the conversions from component masses in solar masses and distance
 in Mpc, and propagate their derivatives through the phase and strain. The separate

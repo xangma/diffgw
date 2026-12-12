@@ -68,7 +68,7 @@ class Scalar (A : Type) extends Add A, Sub A, Mul A, Div A, Neg A where
 variable {A : Type} [Scalar A]
 
 local instance (n : Nat) : OfNat A n := ⟨Scalar.rational n⟩
-private def natPower (a : A) : Nat → A
+def natPower (a : A) : Nat → A
   | 0 => 1
   | n+1 => a * natPower a n
 local instance : HPow A Nat A := ⟨natPower⟩
@@ -169,7 +169,7 @@ def coordinates (m1 m2 chi1 chi2 : A) : Coordinates A :=
   ⟨eta,x-y,(chi1+chi2)/2,(chi1-chi2)/2,x*chi1+y*chi2-38*eta*(chi1+chi2)/113,
    spin,spin/(1-2*eta)⟩
 
-private def liftCoordinates (c : Coordinates A) : Coordinates (Jet A) :=
+def liftCoordinates (c : Coordinates A) : Coordinates (Jet A) :=
   ⟨frozen c.eta,frozen c.delta,frozen c.chiS,frozen c.chiA,frozen c.chiPN,
    frozen c.spin,frozen c.spinHat⟩
 
@@ -191,10 +191,10 @@ def amplitudePN (c : Coordinates A) : Vector A 7 :=
       +(31*p/12-7*p*e/3)*s+(1614569/64512-61391*e/1344+57451*e^2/4032)*s^2
       +d*a*(31*p/12+(1614569/32256-165961*e/2688)*s)]
 
-private def polynomial (coefficients : Array A) (x : A) : A :=
+def polynomial (coefficients : Array A) (x : A) : A :=
   coefficients.foldr (fun coefficient rest => coefficient+x*rest) 0
 
-private def fitted (c : Coordinates A) (p : Parameter) := fit p c.eta c.chiPN
+def fitted (c : Coordinates A) (p : Parameter) := fit p c.eta c.chiPN
 
 /-- Khan (29–30). The phenomenological powers use u=Mf, not πu. -/
 def amplitudeInspiral (c : Coordinates A) (u : A) : A :=

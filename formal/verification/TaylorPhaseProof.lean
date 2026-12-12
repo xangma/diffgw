@@ -78,27 +78,28 @@ theorem speed_deriv {M f : ℝ} (hm : 0 < M) (hf : 0 < f) :
 
 /-- An export certificate identifies both fields of the actual packed row
     and evaluates them in a single environment including its input seeds. -/
-def Export (key : String) (ρ : String → ℂ) (p d : ℝ) : Prop :=
-  ∃ j t, expressions.getObjVal? key = .ok j ∧
+def Export (key : String) (ρ : String → ℂ) (p d : ℝ)
+    (table : Lean.Json := expressions) : Prop :=
+  ∃ j t, table.getObjVal? key = .ok j ∧
     ExpressionDerivative.packed j = .ok (.arr #[j, t]) ∧
     Eval ρ j p ∧ Eval ρ t d
 
-private theorem certify (key : String) (e : Term)
-    (row : expressions.getObjVal? key = .ok e.json)
+theorem certify (key : String) (e : Term) {table : Lean.Json}
+    (row : table.getObjVal? key = .ok e.json)
     (ρ : ℝ → String → ℂ) (seed : String → ℂ) {x d : ℝ} {g : ℝ → ℝ}
     (inputs : ∀ s, HasDerivAt (fun t => ρ t s) (seed s) x)
     (smooth : e.SmoothAt (ρ x))
     (constants : ∀ s ∈ ["pi","gamma","i"], seed s = 0)
     (slots : ∀ s ∈ ExpressionDerivative.variables e.json, ρ x ("d:" ++ s) = seed s)
     (primal : ∀ᶠ y in 𝓝 x, e.value (ρ y) = (g y : ℂ))
-    (h : HasDerivAt g d x) : Export key (ρ x) (g x) d := by
+    (h : HasDerivAt g d x) : Export key (ρ x) (g x) d table := by
   obtain ⟨t, ht, he⟩ := DirectionalProof.packed_sound e inputs smooth constants slots
   exact ⟨e.json, t, row, ht, ⟨e, rfl, primal.self_of_nhds⟩,
     (he _).mpr (h.ofReal_comp.congr_of_eventuallyEq primal)⟩
 
 /-- Read the original scalar syntax without re-entering coefficients. Only
     the subset needed by these rows can pass the subsequent JSON equality. -/
-private def readTerm : WaveformExpression.Scalar → Option Term
+def readTerm : WaveformExpression.Scalar → Option Term
   | .input s => some (.input s)
   | .integer n => some (.int n)
   | .add a b => do return .add (← readTerm a) (← readTerm b)
@@ -155,8 +156,8 @@ theorem coefficients_export (a : Analytic ℝ) (η : ℝ) : CoefficientExports a
     | (conv => arg 2; cbv)
       simp [Term.SmoothAt, Term.value]
 
-private def velocityTree := (readTerm velocity).get (by rfl)
-private def seriesTree := (readTerm intrinsicPhase).get (by rfl)
+def velocityTree := (readTerm velocity).get (by rfl)
+def seriesTree := (readTerm intrinsicPhase).get (by rfl)
 
 def velocityEnv (M f : ℝ) (s : String) : ℂ :=
   if s = "f" then f else if s = "pi" then Real.pi else if s = "mass" then M
@@ -190,7 +191,7 @@ def seriesEnv (c : Coefficients) (η dv v : ℝ) (s : String) : ℂ :=
   | "phi5" => c.p5 | "phi5_log" => c.l5 | "phi6" => c.p6 | "phi6_log" => c.l6
   | "phi7" => c.p7 | _ => 0
 
-private theorem series_value (c : Coefficients) (η dv v : ℝ) (hv : 0 < v) :
+theorem series_value (c : Coefficients) (η dv v : ℝ) (hv : 0 < v) :
     seriesTree.value (seriesEnv c η dv v) = (series c η v : ℂ) := by
   conv in seriesTree => cbv
   simp [Term.value, seriesEnv, series, Complex.ofReal_log hv.le,
@@ -235,8 +236,8 @@ def gaugeEnv (tc phic : ℝ) (ref : Option ℝ) (I : ℝ → ℝ) (d f : ℝ) (s
   | "atReference" => ref.getD 0 | "tc" => tc | "phic" => phic | "pi" => Real.pi
   | "d:intrinsic" => d | "d:f" => 1 | _ => 0
 
-private def coalTree := (readTerm coalescencePhase).get (by rfl)
-private def refTree := (readTerm referencePhase).get (by rfl)
+def coalTree := (readTerm coalescencePhase).get (by rfl)
+def refTree := (readTerm referencePhase).get (by rfl)
 
 theorem gauge_deriv (tc phic : ℝ) (ref : Option ℝ) {I : ℝ → ℝ} {d f : ℝ}
     (h : HasDerivAt I d f) :

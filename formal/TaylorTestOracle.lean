@@ -150,16 +150,9 @@ def testExpressions : List (String × Scalar) :=
   for (name,expr) in testExpressions do
     IO.println ("TF2 " ++ name ++ " " ++ expr.json.compress)
 
-  let mass := Scalar.input "mass1" + Scalar.input "mass2"
-  let physical : List (String × Scalar) := [
-    ("phase_sum",Scalar.input "base" + Scalar.input "correction"),
-    ("mass_seconds",mass * SourceCompositions.solarSeconds),
-    ("distance_seconds",Scalar.input "distance" * SourceCompositions.metresPerMpc / 299792458),
-    ("signed_delta",(Scalar.input "mass1" - Scalar.input "mass2") / mass),
-    ("symmetric_eta",Scalar.input "mass1" * Scalar.input "mass2" / mass^2)]
   let .obj carriers := TaylorCarrierAuthority.expressions | throw (IO.userError "missing Taylor carrier equations")
   let parts : List (String × Json) :=
-    (testExpressions ++ physical).map fun (p : String × Scalar) => (p.1,p.2.json)
+    (testExpressions ++ SourceCompositions.taylorPhysicalRows).map fun (p : String × Scalar) => (p.1,p.2.json)
   for (name,expr) in parts ++ carriers.toList do
     let jet ← IO.ofExcept (ExpressionDerivative.packed expr)
     IO.println ("TF2G " ++ name ++ " " ++ jet.compress)

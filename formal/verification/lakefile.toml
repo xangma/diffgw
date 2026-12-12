@@ -15,6 +15,9 @@ name = "WaveformDerivativeProof"
 roots = [
   "GeneratorSemantics", "GeneratorProof", "DirectionalProof", "WaveformDerivativeProof",
   "TaylorPhaseProof", "TaylorProjectionProof", "TaylorStrainProof",
-  "PhenomProjectionProof", "AuditDerivativeProof"
+  "TaylorStageProof", "TaylorUnitsProof", "TaylorParameterProof", "TaylorAmplitudeProof", "TaylorBinaryProof",
+  "PhenomProjectionProof", "PhenomIntrinsicProof", "PhenomJoinProof", "PhenomFrequencyProof",
+  "PhenomStrainProof",
+  "AuditDerivativeProof"
 ]
 leanOptions = {warningAsError = true}

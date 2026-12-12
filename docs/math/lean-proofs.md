@@ -112,18 +112,42 @@ terms. The source and optional reference frequency are held fixed.
 derivative and proves both complex polarizations of the physical evaluator.
 The inputs are positive frequency, total mass, symmetric mass ratio and distance,
 with mass and distance expressed in seconds. The theorem uses real arithmetic
-and the usual real functions. Backend rounding, unit conversion, cutoff windows
-and derivatives with respect to the source parameters have separate tests.
+and the usual real functions. The parameter proof below also covers the conversion from solar masses and Mpc.
 [Phase proof](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorPhaseProof.lean) · [Projection proof](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorProjectionProof.lean) · [Strain proof](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorStrainProof.lean)
 
-**IMRPhenomD phase and projection.** The real-valued proofs check the forward
-derivatives in `PhenomDAuthority.phaseAdapter` for both phase conventions and
-in `polarizations` for the four real quadratures and returned phase. The
-inclination and the two reference inputs can vary along the input curve.
-The theorems assume differentiable amplitude, intrinsic phase and peak-gauge
-inputs. They leave the fits, branch joins, remnant and QNM calculations, and
-cutoff outside their scope.
-[IMRPhenomD proof](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomProjectionProof.lean)
+**TaylorF2 parameter derivatives.** `TaylorParameterProof.BinaryPath.strain_parameters`
+proves both complex polarizations along any differentiable path in the two
+component masses, distance, inclination, coalescence time, orbital phase,
+frequency and optional reference frequency. Fix all but one input to obtain
+its partial derivative. The masses, distance and frequencies must be positive.
+The path keeps the same phase convention throughout. In reference mode both
+the evaluation and reference phase respond to mass changes, and the reference
+frequency can itself move.
+
+The proof checks the packed input conversions, all nine PN coefficients,
+velocity, intrinsic and observed phase, amplitude and both polarization
+outputs. A stage supplies the derivative that seeds the next stage. The
+distance and inclination derivatives include the amplitude normalization
+and the varying angular factors, respectively. The theorem concerns the
+unwindowed circular model with zero spin and no matter corrections.
+[Conversions](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorUnitsProof.lean) · [Parameter paths](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorParameterProof.lean) · [Amplitude](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorAmplitudeProof.lean) · [Physical strain](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorBinaryProof.lean)
+
+**IMRPhenomD frequency derivative.** `PhenomStrainProof.waveform_frequency`
+proves the frequency derivative of the physical evaluator's four real
+quadratures and reported phase, for either fixed phase convention. The
+inspiral, intermediate and merger–ringdown calculations include the two
+frequency-dependent PN logarithms, all five quartic interpolation conditions
+and the affine phase corrections. Lean checks the derivative at each of the
+four matching frequencies as well as inside the branches.
+
+The scope is positive frequency, total mass, symmetric mass ratio and distance,
+ordered joins, nonzero ringdown width and $M_s f < 1/5$. The source, supplied
+ringdown and damping frequencies, and optional reference are fixed. Separate
+projection and phase-adapter theorems allow all their local inputs to vary.
+Differentiating the full remnant and QNM calculations with respect to masses
+or spins remains outside this proof. The real-arithmetic results for both
+models leave floating-point rounding and backend execution to numerical tests.
+[Intrinsic branches](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomIntrinsicProof.lean) · [Matching conditions](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomJoinProof.lean) · [Branch selection](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomFrequencyProof.lean) · [Phase and projection](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomProjectionProof.lean) · [Physical strain](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomStrainProof.lean)
 
 Run the command below from a checkout or unpacked source distribution to
 compile the derivative generator, TaylorF2 and IMRPhenomD proofs.

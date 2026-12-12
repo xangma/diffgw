@@ -1,6 +1,8 @@
 import PhenomDAuthority
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Arctan
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.ArctanDeriv
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 import Mathlib.NumberTheory.Harmonic.EulerMascheroni
 
@@ -15,7 +17,7 @@ intrinsic branches, remnant/QNM data and cutoffs are outside these two functions
 namespace PhenomProjectionProof
 open PhenomDAuthority
 
-noncomputable local instance realScalar : Scalar ℝ where
+@[instance_reducible] noncomputable def realScalar : Scalar ℝ where
   toAdd := inferInstance
   toSub := inferInstance
   toMul := inferInstance
@@ -32,6 +34,8 @@ noncomputable local instance realScalar : Scalar ℝ where
   cos := Real.cos
   lt x y := decide (x < y)
 
+attribute [local instance] realScalar
+
 /-- An arbitrary real input curve and its derivative at the point under test. -/
 structure InputAt (t : ℝ) where
   curve : ℝ → ℝ
@@ -40,57 +44,110 @@ structure InputAt (t : ℝ) where
 
 def InputAt.jet {t : ℝ} (a : InputAt t) : Jet ℝ := ⟨a.curve t, a.tangent⟩
 
-private structure Tracks (t : ℝ) (f : ℝ → ℝ) (j : Jet ℝ) : Prop where
+/-- The jet stores both the scalar value and the derivative of a real curve. -/
+structure Tracks (t : ℝ) (f : ℝ → ℝ) (j : Jet ℝ) : Prop where
   value : j.val = f t
   deriv : HasDerivAt f j.slope t
 
 namespace Tracks
 variable {t : ℝ} {f g : ℝ → ℝ} {a b : Jet ℝ}
 
-private theorem input (c : InputAt t) : Tracks t c.curve c.jet := ⟨rfl, c.hasDeriv⟩
+theorem input (c : InputAt t) : Tracks t c.curve c.jet := ⟨rfl, c.hasDeriv⟩
 
-private theorem frozen_slope (c : ℝ) : (frozen c).slope = (0 : ℝ) := by
+/-- The unit seed for differentiating directly with respect to frequency. -/
+theorem identity (t : ℝ) : Tracks t id (⟨t,1⟩ : Jet ℝ) := ⟨rfl, hasDerivAt_id t⟩
+
+theorem frozen_slope (c : ℝ) : (frozen c).slope = (0 : ℝ) := by
   change ((0 : Rat) : ℝ) = 0
   exact Rat.cast_zero
 
-private theorem constant (t c : ℝ) : Tracks t (fun _ => c) (frozen c) := by
+theorem constant (t c : ℝ) : Tracks t (fun _ => c) (frozen c) := by
   refine ⟨rfl, ?_⟩
   rw [frozen_slope]
   exact hasDerivAt_const t c
 
-private theorem add (hf : Tracks t f a) (hg : Tracks t g b) :
+theorem add (hf : Tracks t f a) (hg : Tracks t g b) :
     Tracks t (fun s => f s + g s) (a+b) :=
   ⟨congrArg₂ (· + ·) hf.value hg.value, hf.deriv.add hg.deriv⟩
 
-private theorem sub (hf : Tracks t f a) (hg : Tracks t g b) :
+theorem sub (hf : Tracks t f a) (hg : Tracks t g b) :
     Tracks t (fun s => f s - g s) (a-b) :=
   ⟨congrArg₂ (· - ·) hf.value hg.value, hf.deriv.sub hg.deriv⟩
 
-private theorem neg (hf : Tracks t f a) : Tracks t (fun s => -f s) (-a) :=
+theorem neg (hf : Tracks t f a) : Tracks t (fun s => -f s) (-a) :=
   ⟨congrArg Neg.neg hf.value, hf.deriv.neg⟩
 
-private theorem mul (hf : Tracks t f a) (hg : Tracks t g b) :
+theorem mul (hf : Tracks t f a) (hg : Tracks t g b) :
     Tracks t (fun s => f s * g s) (a*b) := by
   refine ⟨congrArg₂ (· * ·) hf.value hg.value, ?_⟩
   change HasDerivAt _ (a.slope*b.val + a.val*b.slope) t
   rw [hf.value, hg.value]
   exact hf.deriv.mul hg.deriv
 
-private theorem divConst (hf : Tracks t f a) (c : ℝ) :
+theorem divConst (hf : Tracks t f a) (c : ℝ) :
     Tracks t (fun s => f s / c) (a / frozen c) := by
   refine ⟨congrArg (· / c) hf.value, ?_⟩
   change HasDerivAt _ ((a.slope - a.val/c*((frozen c).slope))/c) t
   rw [frozen_slope, mul_zero, sub_zero]
   exact hf.deriv.div_const c
 
-private theorem sin (hf : Tracks t f a) :
+theorem div (hf : Tracks t f a) (hg : Tracks t g b) (hn : g t ≠ 0) :
+    Tracks t (fun s => f s / g s) (a/b) := by
+  refine ⟨congrArg₂ (· / ·) hf.value hg.value, ?_⟩
+  change HasDerivAt _ ((a.slope-a.val/b.val*b.slope)/b.val) t
+  rw [hf.value, hg.value]
+  convert hf.deriv.div hg.deriv hn using 1
+  field_simp
+
+theorem exp (hf : Tracks t f a) : Tracks t (fun s => Real.exp (f s)) (Scalar.exp a) := by
+  refine ⟨congrArg Real.exp hf.value, ?_⟩
+  change HasDerivAt _ (Real.exp a.val*a.slope) t
+  rw [hf.value]
+  exact hf.deriv.exp
+
+theorem log (hf : Tracks t f a) (hn : f t ≠ 0) :
+    Tracks t (fun s => Real.log (f s)) (Scalar.log a) := by
+  refine ⟨congrArg Real.log hf.value, ?_⟩
+  change HasDerivAt _ (a.slope/a.val) t
+  rw [hf.value]
+  exact hf.deriv.log hn
+
+/-- The scalar authority computes integer powers by repeated multiplication. -/
+theorem natPower_real (a : ℝ) (n : Nat) : PhenomDAuthority.natPower a n = a^n := by
+  induction n with
+  | zero => change ((1 : Rat) : ℝ) = _; norm_num
+  | succ n ih => change a*PhenomDAuthority.natPower a n = _; rw [ih, pow_succ']
+
+theorem natPower (hf : Tracks t f a) (n : Nat) :
+    Tracks t (fun s => PhenomDAuthority.natPower (f s) n) (PhenomDAuthority.natPower a n) := by
+  induction n with
+  | zero => exact constant t 1
+  | succ n ih => exact hf.mul ih
+
+theorem powQ (hf : Tracks t f a) (r : Rat) (hp : 0 < f t) :
+    Tracks t (fun s => Scalar.powQ (f s) r) (Scalar.powQ a r) := by
+  refine ⟨congrArg (fun w : ℝ => w^(r : ℝ)) hf.value, ?_⟩
+  change HasDerivAt _ ((r : ℝ)*a.val^((r-1 : Rat) : ℝ)*a.slope) t
+  rw [hf.value, Rat.cast_sub, Rat.cast_one]
+  rw [mul_comm _ a.slope, ← mul_assoc]
+  exact hf.deriv.rpow_const (p := (r : ℝ)) (Or.inl hp.ne')
+
+theorem atan (hf : Tracks t f a) :
+    Tracks t (fun s => Real.arctan (f s)) (Scalar.atan a) := by
+  refine ⟨congrArg Real.arctan hf.value, ?_⟩
+  change HasDerivAt _ (a.slope / (1+PhenomDAuthority.natPower a.val 2)) t
+  rw [hf.value, natPower_real]
+  rw [div_eq_inv_mul, ← one_div]
+  exact hf.deriv.arctan
+
+theorem sin (hf : Tracks t f a) :
     Tracks t (fun s => Real.sin (f s)) (Scalar.sin a) := by
   refine ⟨congrArg Real.sin hf.value, ?_⟩
   change HasDerivAt _ (Real.cos a.val * a.slope) t
   rw [hf.value]
   exact hf.deriv.sin
 
-private theorem cos (hf : Tracks t f a) :
+theorem cos (hf : Tracks t f a) :
     Tracks t (fun s => Real.cos (f s)) (Scalar.cos a) := by
   refine ⟨congrArg Real.cos hf.value, ?_⟩
   change HasDerivAt _ (-Real.sin a.val * a.slope) t

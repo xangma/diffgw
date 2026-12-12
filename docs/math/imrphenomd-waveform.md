@@ -127,6 +127,14 @@ entry points, and a maintained test.
 
 ## Evidence and limitations
 
+Lean proves the frequency derivatives of both complex polarizations and
+the reported phase below the hard cutoff, including the amplitude and phase
+joins. It holds the source, supplied QNM pair and optional reference fixed.
+The interpolation proof checks the three values and two endpoint slopes.
+The phase proof checks that the affine corrections match both value and
+slope. These statements require ordered joins and nonzero ringdown width.
+[Full assumptions and verification command](lean-proofs.md#derivatives-of-exported-expressions)
+
 The FP64 cases include equal and unequal
 masses, aligned spins, both sides of the amplitude and phase joins, a supplied
 QNM pair, merger-ringdown, and a point beyond cutoff. Comparisons use direct
