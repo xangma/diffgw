@@ -187,6 +187,21 @@ $\partial_{\phi_c}\Psi=-2$, and $\partial_D A=-A/D$.
 The derivative with respect to $f_{\rm ref}$ includes the subtracted intrinsic
 phase. Zero spin values do not validate spin derivatives.
 
+For the unwindowed waveform at fixed source and fixed optional reference,
+Lean proves the frequency derivative of the physical phase and both complex
+polarizations. Write $G_+=(1+\cos^2\iota)/2$ and $G_\times=-i\cos\iota$.
+For either phase convention and either channel $k$,
+
+$$
+\frac{d\Psi}{df}=\frac{v}{3f}\frac{\partial I}{\partial v}+2\pi t_c,
+\qquad
+\frac{dh_k}{df}=G_k\left(-\frac{7A}{6f}-iA\frac{d\Psi}{df}\right)e^{-i\Psi}.
+$$
+
+The reference subtraction is constant in this derivative. The proof checks
+the packed derivatives from the coefficient rows through the polarization
+outputs. [Proof scope and commands](lean-proofs.md#derivatives-of-exported-expressions)
+
 The frontend Jacobian tests evaluate the derivatives exported by Lean. The Lean
 equations include the conversions from component masses in solar masses and distance
 in Mpc, and propagate their derivatives through the phase and strain. The separate

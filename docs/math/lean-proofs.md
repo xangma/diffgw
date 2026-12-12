@@ -103,8 +103,30 @@ theorem connects that tangent to the typed waveform evaluator. The exporter
 also reconstructs each expression from the instructions the Python tests use
 and checks it against the Lean output.
 
+**TaylorF2 frequency derivative.** For the unwindowed, nonspinning 3.5PN
+waveform, `TaylorPhaseProof.phase_frequency` connects the nine coefficient
+rows, velocity, intrinsic phase and selected phase convention to their packed
+derivatives. It differentiates the series analytically, including both log
+terms. The source and optional reference frequency are held fixed.
+`TaylorStrainProof.strain_frequency` combines this result with the amplitude
+derivative and proves both complex polarizations of the physical evaluator.
+The inputs are positive frequency, total mass, symmetric mass ratio and distance,
+with mass and distance expressed in seconds. The theorem uses real arithmetic
+and the usual real functions. Backend rounding, unit conversion, cutoff windows
+and derivatives with respect to the source parameters have separate tests.
+[Phase proof](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorPhaseProof.lean) · [Projection proof](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorProjectionProof.lean) · [Strain proof](https://github.com/xangma/diffgw/blob/main/formal/verification/TaylorStrainProof.lean)
+
+**IMRPhenomD phase and projection.** The real-valued proofs check the forward
+derivatives in `PhenomDAuthority.phaseAdapter` for both phase conventions and
+in `polarizations` for the four real quadratures and returned phase. The
+inclination and the two reference inputs can vary along the input curve.
+The theorems assume differentiable amplitude, intrinsic phase and peak-gauge
+inputs. They leave the fits, branch joins, remnant and QNM calculations, and
+cutoff outside their scope.
+[IMRPhenomD proof](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomProjectionProof.lean)
+
 Run the command below from a checkout or unpacked source distribution to
-compile the derivative generator proofs and their TaylorF2 applications.
+compile the derivative generator, TaylorF2 and IMRPhenomD proofs.
 Lean audits the axioms used by each theorem. The optional Lake project pins
 mathlib and fetches precompiled dependencies for the imports across all proof files.
 The combined `--with-lean` command includes this check.

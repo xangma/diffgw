@@ -12,5 +12,9 @@ rev = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
 
 [[lean_lib]]
 name = "WaveformDerivativeProof"
-roots = ["GeneratorSemantics", "GeneratorProof", "DirectionalProof", "WaveformDerivativeProof", "AuditDerivativeProof"]
+roots = [
+  "GeneratorSemantics", "GeneratorProof", "DirectionalProof", "WaveformDerivativeProof",
+  "TaylorPhaseProof", "TaylorProjectionProof", "TaylorStrainProof",
+  "PhenomProjectionProof", "AuditDerivativeProof"
+]
 leanOptions = {warningAsError = true}
