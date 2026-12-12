@@ -4,14 +4,14 @@ namespace ExpressionDerivative
 open Lean
 
 /-- Test an exact JSON natural without the opaque general-purpose JSON equality. -/
-private def isNatLiteral (v : Json) (n : Nat) : Bool :=
+def isNatLiteral (v : Json) (n : Nat) : Bool :=
   match v with
   | .num q => q == JsonNumber.fromNat n
   | _ => false
 
 /-- Eliminate inactive terms before evaluation. In particular, multiplying
     by a zero tangent must not introduce a logarithm or division at zero. -/
-private def bin (op : String) (a b : Json) : Json :=
+def bin (op : String) (a b : Json) : Json :=
   if op == "+" && isNatLiteral a 0 then b
   else if (op == "+" || op == "-") && isNatLiteral b 0 then a
   else if (op == "*" || op == "/") && isNatLiteral a 0 then toJson 0
@@ -21,7 +21,7 @@ private def bin (op : String) (a b : Json) : Json :=
   else if op == "pow" && isNatLiteral b 0 then toJson 1
   else .arr #[toJson op, a, b]
 
-private def neg (a : Json) := if isNatLiteral a 0 then a else Json.arr #["neg", a]
+def neg (a : Json) := if isNatLiteral a 0 then a else Json.arr #["neg", a]
 
 /-- Differentiate an exported scalar on its smooth branch. Fixed rational powers
     retain their exact numerator and denominator. Variable exponents use the
@@ -75,7 +75,7 @@ decreasing_by all_goals simp +arith <;> omega
 /-- Each local differential is an executable Lean expression, including the
     chain rule through its upstream arguments. The consumer supplies numerical
     values and tangent seeds and evaluates the emitted arithmetic verbatim. -/
-private def variables (j : Json) : List String := match j with
+def variables (j : Json) : List String := match j with
   | .str s => if ["pi", "gamma", "i"].contains s then [] else [s]
   | .arr ⟨_ :: xs⟩ => xs.attach.flatMap fun x => variables x.val
   | _ => []
