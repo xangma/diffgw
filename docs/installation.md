@@ -36,9 +36,16 @@ elan toolchain install "$(cat formal/lean-toolchain)"
 python -S scripts/check_waveform_authority.py
 ```
 
-To run the exact theorem checks, install the Python reference dependencies in
-your active virtual environment. The checker also compares the verified theorems
-with the packaged theorem index.
+To verify the derivative generator with mathlib, run the following from a
+checkout or unpacked source distribution. Lake fetches the pinned dependencies
+and compiles the axiom audit. This command uses Python's standard library.
+
+```sh
+python -S -m scripts.check_derivative_proof
+```
+
+To check the waveform-specific theorems and compare their statements with the
+packaged theorem index, install the Python reference dependencies.
 
 ```sh
 python -m pip install -e '.[reference]'

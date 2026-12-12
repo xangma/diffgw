@@ -1,11 +1,15 @@
+import GeneratorProof
+import DirectionalProof
 import WaveformDerivativeProof
 import Lean.Elab.Command
 import Lean.Util.CollectAxioms
 
-/- Check the dependencies recorded by Lean for the exported and typed amplitudes. -/
+/- Check the dependencies recorded by Lean for the generator and its Taylor application. -/
 run_cmd do
   let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
-  for name in #[``WaveformDerivativeProof.taylorAmplitude_frequency, ``WaveformDerivativeProof.typedAmplitude_frequency] do
+  for name in #[``GeneratorProof.derivative_sound, ``DirectionalProof.hasDerivAt_value,
+                ``DirectionalProof.packed_sound, ``WaveformDerivativeProof.taylorAmplitude_frequency,
+                ``WaveformDerivativeProof.typedAmplitude_frequency] do
     let axioms ← Lean.collectAxioms name
     let unexpected := axioms.filter (!allowed.contains ·)
     unless unexpected.isEmpty do

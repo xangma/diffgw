@@ -74,10 +74,11 @@ also reconstructs each expression from the instructions the Python tests use
 and checks it against the Lean output.
 
 Run the command below from a checkout or unpacked source distribution to
-compile both theorems and audit their axioms. The optional Lake project pins
-mathlib and fetches precompiled dependencies for the proof's imports.
+compile the derivative generator proofs and both TaylorF2 application theorems.
+Lean audits the axioms used by each theorem. The optional Lake project pins
+mathlib and fetches precompiled dependencies for the imports across all proof files.
 The combined `--with-lean` command includes this check.
-[Proof source](https://github.com/xangma/diffgw/blob/main/formal/verification/WaveformDerivativeProof.lean) · [mathlib cache documentation](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Cache/README.md)
+[TaylorF2 application](https://github.com/xangma/diffgw/blob/main/formal/verification/WaveformDerivativeProof.lean) · [Axiom audit](https://github.com/xangma/diffgw/blob/main/formal/verification/AuditDerivativeProof.lean) · [mathlib cache documentation](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Cache/README.md)
 
 ```sh
 python -S -m scripts.check_derivative_proof
