@@ -13,7 +13,7 @@ jax.config.update("jax_enable_x64", True)
 
 from diffgw_reference import memory_dominant_22 as ref
 from tests import lean_memory as lean
-from tests.lean_values import value
+from tests.lean_values import value as lean_value
 from jaxwave.approximants import memory as jm
 from torchwave.approximants import memory as tm
 
@@ -90,8 +90,10 @@ def test_nonuniform_nonlinear_direct_class_against_independent_sampled_scalar():
     with mp.workdps(70):
         expected_h20 = np.array([float(value) for value in scalar_at(mp.mpf(str(quadratic_real)))])
         expected_hp = np.array([float(lean.plus_from_h20(value, angle)) for value in expected_h20])
-        tangents = [value("sample_polynomial", wrt="quadratic", time=t, linear=SLOPE_REAL, quadratic=quadratic_real)
-                    for t in TIMES]
+        tangents = [
+            lean_value("sample_polynomial", wrt="quadratic", time=t, linear=SLOPE_REAL, quadratic=quadratic_real)
+            for t in TIMES
+        ]
         expected_gradient = float(scalar_at(mp.mpf(str(quadratic_real)), sample_tangents=tangents)[-1])
         independent = scalar_at(mp.mpf(str(quadratic_real)), ref.sampled_h20)
         np.testing.assert_allclose(np.asarray(independent, dtype=float), expected_h20, rtol=RTOL, atol=ATOL)
