@@ -11,9 +11,21 @@ import math
 
 from scripts.phenom_test_vectors import check, compare_values, read
 
-CASES = ((30.,30.,0.,0.), (45.,15.,.45,-.25), (150.,1.,.999,.999),
-         (1000.,1.,1.,1.), (2000.,1.,-1.,-1.), (1000.,1.,.9998,.9998),
-         (2000.,1.,-.999,-.999), (30.,30.,.35,-.2),(40.,20.,-.6,-.3))
+MULTI_GRID_CASES = (
+    (30., 30., 0., 0.), (45., 15., .45, -.25), (150., 1., .999, .999),
+    (1000., 1., 1., 1.), (2000., 1., -1., -1.), (1000., 1., .9998, .9998),
+    (2000., 1., -.999, -.999), (30., 30., .35, -.2), (40., 20., -.6, -.3),
+)
+# Physical remnant, native strain and first derivatives on the high.grid
+# probes. The reference Mf is converted to Hz once, before seeding jets.
+JOIN_REFERENCES = {
+    (35., 28., .8, .4): .011,
+    (40., 20., -.6, -.3): .024,
+    (45., 15., .45, -.25): .024,
+    (64., 8., -.8, .35): .090,
+    (90., 5., .1, .45): .020,
+}
+CASES = MULTI_GRID_CASES + tuple(c for c in JOIN_REFERENCES if c not in MULTI_GRID_CASES)
 HELD_GRID = (.010,.014-1e-6,.014+1e-6,.018-1e-6,.018+1e-6,.024,.045-1e-6,.045+1e-6,.070,.095,.150,.199,.201)
 SMOOTH = (.012,.028,.080)
 
@@ -41,13 +53,14 @@ def _program():
 
     script = _calibration_setup()
     script += ["""def secs (s : Source Float) := (s.m1+s.m2)*132712440000000000000/(299792458.0^3)
-def observer (s : Source Float) (u : Float) (anchor : Bool) : Observer Float :=
-  ⟨u/secs s,400,0.7,0.003,0.23,if anchor then some (0.024/secs s) else none⟩
+def observer (s : Source Float) (u : Float) (anchor : Bool) (refMf : Float := 0.024) : Observer Float :=
+  ⟨u/secs s,400,0.7,0.003,0.23,if anchor then some (refMf/secs s) else none⟩
 def seeds (s : Source Float) : List (String × Source Float) :=
   let ratio := s.m1/s.m2
   let dm := (s.m1+s.m2)/((1+ratio)*(1+ratio))
   [("mass_ratio", ⟨dm,-dm,0,0⟩),("chi1",⟨0,0,1,0⟩),("chi2",⟨0,0,0,1⟩)]
-def checkCase (idx : Nat) (s : Source Float) (heldGrid : List Float) : IO Unit := do
+def checkCase (idx : Nat) (s : Source Float) (heldGrid : List Float)
+    (joinRef : Option Float) (joinsOnly : Bool) : IO Unit := do
   let rem ← match remnantQNM kerrData s with
     | some r => pure r | none => throw (IO.userError "missing QNM datum")
   let peak := amplitudePeak rem.rd rem.damp (gamma2Fit s.coords.eta s.coords.chiPN)
@@ -72,6 +85,8 @@ def checkCase (idx : Nat) (s : Source Float) (heldGrid : List Float) : IO Unit :
   let near := [peak-0.0002,peak+0.0002,rem.rd/2-0.0002,rem.rd/2+0.0002]
   for (tag,grid) in [("held",heldGrid),("smooth",[0.012,0.028,0.080]),("near",near),
       ("high",[0.010,0.025,0.199,0.201] ++ joins.flatMap (fun u => [u-0.00001,u+0.00001]))] do
+    if joinsOnly && tag != "high" then continue
+    let physical := tag == "high" && joinRef.isSome
     emit (key++tag++".grid") grid
     for anchor in [false,true] do
       -- Gradients share the carrier rotation. These grids have no stored primal.
@@ -82,13 +97,24 @@ def checkCase (idx : Nat) (s : Source Float) (heldGrid : List Float) : IO Unit :
         emit (key++"frame.held."++toString anchor)
           (grid.map fun u => (waveform s (observer s u anchor) 0.09 0.014).phase)
       for (u,j) in grid.zipIdx do
-        let o := observer s u anchor
+        let o := if tag == "high" then observer s u anchor (joinRef.getD 0.024)
+          else observer s u anchor
         let label := key++tag++"."++toString anchor++"."++toString j
         if tag == "held" then
           emit label (strain (waveform s o 0.09 0.014))
         else if tag != "near" then
           emit label (strain (waveform s o rem.rd rem.damp))
-        if tag == "smooth" || tag == "near" then
+        if physical then
+          let fixed := liftSource s ⟨0,0,0,0⟩
+          let mass := liftSource s ⟨s.m1,s.m2,0,0⟩
+          let obs := liftObs o 0 0 0 0 0
+          emit (label++".mass_scale") ((intrinsicDerivative kerrData mass obs).toList.flatMap strain)
+          emit (label++".frequency_hz") ((intrinsicDerivative kerrData fixed
+            (liftObs o 1 0 0 0 0)).toList.flatMap strain)
+          if anchor then
+            let ref := {obs with referenceHz := o.referenceHz.map (fun f => ⟨f,1⟩)}
+            emit (label++".reference_hz") ((intrinsicDerivative kerrData fixed ref).toList.flatMap strain)
+        if tag == "smooth" || tag == "near" || physical then
           for (param,seed) in seeds s do
             emit (label++"."++param) ((intrinsicDerivative kerrData (liftSource s seed)
                 (liftObs o 0 0 0 0 0)).toList.flatMap strain)
@@ -101,7 +127,9 @@ def checkCase (idx : Nat) (s : Source Float) (heldGrid : List Float) : IO Unit :
 #eval do"""]
     for idx, c in enumerate(CASES):
         fixed = "["+",".join(format(x,".17g") for x in HELD_GRID)+"]" if idx in (0,1) else "[]"
-        script.append(f"  checkCase {idx} {authority._source(c)} {fixed}")
+        ref = f"(some {JOIN_REFERENCES[c]})" if c in JOIN_REFERENCES else "none"
+        script.append(f"  checkCase {idx} {authority._source(c)} {fixed} {ref} "
+                      f"{str(c not in MULTI_GRID_CASES).lower()}")
     return "\n".join([*script,"end PhenomDProbe",""])
 
 

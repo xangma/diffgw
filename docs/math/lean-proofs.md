@@ -253,7 +253,9 @@ corresponding slope cancellation in general. The proof requires strictly
 ordered positive masses, locally stable interpolation intervals and
 regular remnant fits. It excludes support edges, amplitude nodes and
 singular ratios.
-A mode mapped strictly beyond the D cutoff contributes zero locally.
+A mode whose amplitude maps strictly beyond the D cutoff contributes
+zero locally. If only the phase maps beyond the cutoff, the D phase
+input vanishes and the mode can still contribute to the strain.
 The N=61 polynomial coefficients and D tables are supplied data.
 [Physical carrier](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean) · [Remnant and reference](https://github.com/xangma/diffgw/blob/main/formal/verification/HMSourceProof.lean) · [Amplitude](https://github.com/xangma/diffgw/blob/main/formal/verification/HMEnvelopeProof.lean) · [Phase transfer](https://github.com/xangma/diffgw/blob/main/formal/verification/HMPhaseProof.lean) · [Mode support](https://github.com/xangma/diffgw/blob/main/formal/verification/HMModeProof.lean) · [Projection](https://github.com/xangma/diffgw/blob/main/formal/verification/HMProjectionProof.lean) · [Strain theorem](https://github.com/xangma/diffgw/blob/main/formal/verification/HMStrainProof.lean)
 
@@ -336,6 +338,16 @@ With the `reference` extra installed, the first command checks the exact theorem
 ```sh
 python -m scripts.check_waveform_lean
 python -m scripts.check_waveform_lean --show-source taylorf2
+```
+
+To run the [IMRPhenomD](imrphenomd-intrinsic.md#lean-derivatives-near-the-joins)
+and [IMRPhenomHM](imrphenomhm-waveform.md#lean-derivatives-near-the-mode-transitions)
+checks near moving joins, use the archived Lean values and derivatives.
+The following command needs pytest and at least one native backend.
+It runs without a Lean installation. Install both backends to check both.
+
+```sh
+python -m pytest -q tests/test_imrphenomd_waveform_math_reference.py::test_physical_join_jets tests/test_lean_phenomhm_carrier.py::test_physical_hm_native
 ```
 
 To compare the checked-in expectations with fresh Lean output, run the fixture checker from a source checkout. The generators run with Lean and the Python standard library. After an intentional equation or test-case change, pass `--write` and review the diff. The physical calibration data are inputs to this operation.

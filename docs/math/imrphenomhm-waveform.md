@@ -153,11 +153,16 @@ The source chain is:
    $h_+=\sum_{\ell m}C^+_{\ell m}h_{\ell m}$ and
    $h_\times=\sum_{\ell m}C^\times_{\ell m}h_{\ell m}$.
 
-The reference enforces the D hard cutoff at $Mf=0.2$. Mapped HM evaluations
-inherit the cutoff through their mapped D carrier; this is not a common
-cutoff for every physical mode frequency. Odd-mode zeros and the retained
-leading 33 mass-difference zero are evaluated explicitly. Mathematical support
-for a branch does not imply that every branch has a sampled qualification.
+With `calibration="published"`, each mode applies the D cutoff separately
+to the mapped amplitude and phase frequencies. Above $Mf=0.2$ the
+corresponding D contribution is zero. Equality stays in support. For the
+$(2,1)$ mode the phase map can cross the cutoff while the amplitude
+remains nonzero. In that case only the D phase input is zeroed before
+adding the ringdown correction and transferring the phase. This can
+produce a jump at the cutoff. Standalone D still exposes its unmasked
+diagnostic phase, and inherited HM retains its previous convention.
+Odd-mode zeros and the retained leading 33 mass-difference zero are
+evaluated explicitly.
 
 ### Orbital reference-phase extension
 
@@ -239,12 +244,40 @@ qualification requires separate evidence for this named variant.
 | `hm.waveform.spa_sxs.derivatives.v1` | Converged scalar derivatives of the SPA/SXS composition | Native autodiff; `test_spa_smooth_derivatives` and `test_spa_reference_derivatives` |
 
 Native D uses `diffgw_core.phenomd_published_fits`; the scalar reference retains
-its separate printed transcription. Neither runtime imports SymPy or the
-reference package. The reference imports no Torch/JAX evaluator, production
+its separate printed transcription. The native waveform code uses neither
+the symbolic evaluator nor the reference package. The reference imports no Torch/JAX evaluator, production
 fit helper or native phase/amplitude callback. It shares versioned numerical
 QNM data, not their evaluation algorithms.
 
 ## Evidence and limitations
+
+### Lean derivatives near the mode transitions
+
+The [physical carrier test](https://github.com/xangma/diffgw/blob/main/tests/test_lean_phenomhm_carrier.py)
+compares the native Torch and JAX outputs with [Lean samples](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomhm_carrier.py)
+for the published calibration and the Mishra PN variants. Eight unequal-mass
+binaries cover both transition settings, each with all four combinations
+of reference phase and Fourier convention. Each combination uses a
+different source. The mass ratios range from $31/29$ to $8$. Six cases
+use a finite reference frequency and two omit it.
+
+For each of the six modes, Lean locates the amplitude transition, phase
+transition and shared ringdown anchor. It samples $f_j(1\pm10^{-5})$
+around each anchor $f_j$. The test compares the projected plus and cross
+polarizations of the selected mode and the full six-mode sum. This checks
+a weak mode even when another mode dominates the total strain.
+
+A separate pair of frequencies brackets the $(2,1)$ phase cutoff for
+$(m_1,m_2,\chi_1,\chi_2)=(48,12,0.73,0.42)$ while the mapped amplitude
+is still active. In total each backend checks 290 source and frequency
+pairs and 580 directional derivatives. One direction changes both
+component masses and aligned spins. The other also varies the observation
+frequency, distance, angles, time and any finite reference frequency. The offsets select the initial
+frequencies. The derivative does not follow the motion of the anchor.
+The relative tolerances on each complex polarization are $5\times10^{-8}$
+for values and $2\times10^{-7}$ for derivatives. These comparisons probe
+both sides of a transition. The [continuity proofs](lean-proofs.md)
+explain why the amplitude map can have a corner at the transition itself.
 
 ### Implementation closure — 2026-09-28
 

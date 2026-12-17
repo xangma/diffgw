@@ -84,6 +84,7 @@ from diffgw_reference.taylor_gradients import waveform
 from diffgw_reference.kerr_angular import spherical_harmonic
 from diffgw_reference.kerr_lean import direct_class_polarizations
 from scripts import lean_phenomd_waveform_vectors as d, lean_phenomhm_waveform_vectors as hm
+from scripts import lean_phenomhm_carrier as carrier
 from scripts.phenomxas_waveform_oracle import compose
 from tests import lean_cw, lean_emri, lean_memory, lean_ppe
 
@@ -102,7 +103,15 @@ with mp.workdps(50):
     assert all(direct_class_polarizations("frequency", 35, 0, .0003, 100, .01, 150, 20,
                                           1, 1j, derivative="distance"))
     assert any(d.strain(d.CASES[1], "smooth", .028, "coalescence", "held.mass_scale"))
+    for case in d.JOIN_REFERENCES:
+        u = d.datum(case, "high.grid")[4]
+        assert any(d.strain(case, "high", u, "reference_frequency", "reference_hz")[:2])
     assert any(hm.records()["ref.0.6"])
+    physical = carrier.expectations()
+    for i in range(len(carrier.JOIN_CASES)):
+        for direction in carrier.JOIN_DIRECTIONS:
+            for _, _, _, expected in carrier._join_rows(physical, i, direction):
+                assert any(expected[2:4]) and any(expected[6:8])  # Sum and individual mode derivatives.
     spec = compose(30, 30, 0, 0, 500)
     assert any(spec.frequency_derivatives(80, inclination=.7, tc=.003, phic=.23, f_ref_hz=35))
 """
