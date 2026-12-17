@@ -1,0 +1,51 @@
+name: Reference and CUDA
+
+on:
+  push:
+    branches: [main, codex/lean-derivative-soundness]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: ${{ matrix.part }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {part: proofs, runner: diffgw-cpu}
+          - {part: preflight, runner: diffgw-cpu}
+          - {part: cpu-1, runner: diffgw-cpu}
+          - {part: cpu-2, runner: diffgw-cpu}
+          - {part: cpu-3, runner: diffgw-cpu}
+          - {part: cpu-4, runner: diffgw-cpu}
+          - {part: cuda, runner: diffgw-cuda}
+    steps:
+      - name: Check out the exact commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q .
+          git -c credential.helper='!f() { echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' \
+            fetch -q --no-tags --depth=1 "$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY.git" "$FORGEJO_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$FORGEJO_SHA"
+      - name: Verify
+        shell: bash
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          set -euo pipefail
+          unset FORGEJO_TOKEN GITHUB_TOKEN
+          export PYTHONPATH="$PWD/src"
+          if [[ "$PART" == cuda ]]; then
+            ci/forgejo/test-cuda.sh
+          else
+            if [[ "$PART" == preflight ]]; then
+              python -m pytest -q tests/test_ci_scope.py
+            fi
+            python -m scripts.run_math_reference_ci --with-lean --part "$PART"
+          fi
