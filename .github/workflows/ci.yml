@@ -4,10 +4,43 @@ on:
   push:
     branches: [ main ]
   pull_request: {}
+  workflow_dispatch: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    name: Select checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      plan: ${{ steps.select.outputs.plan }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 64
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test the CI selection rules
+        run: |
+          python -m pip install pytest
+          python -m pytest -q tests/test_ci_scope.py
+      - name: Select checks for the merge tree
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.ci_scope
+
   docs:
     name: Documentation (strict)
+    needs: scope
+    if: fromJSON(needs.scope.outputs.plan).docs
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -21,11 +54,18 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install '.[docs]'
+      - name: Check generated tables on focused PRs
+        if: ${{ !fromJSON(needs.scope.outputs.plan).full }}
+        run: |
+          python scripts/generate_waveform_library_table.py --check
+          python scripts/generate_waveform_coverage.py --check
       - name: Check site and links
         run: python -m mkdocs build --strict
 
   math-reference:
     name: Mathematical reference (CPU)
+    needs: scope
+    if: fromJSON(needs.scope.outputs.plan).math
     runs-on: ubuntu-latest
     env:
       JAX_ENABLE_X64: "1"
@@ -44,20 +84,30 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
           python -m pip install -e '.[reference,torch,jax,dev]'
       - name: Install the pinned Lean toolchain
+        if: fromJSON(needs.scope.outputs.plan).lean
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y elan
           elan toolchain install "$(cat formal/lean-toolchain)"
       - name: Cache pinned mathlib imports
+        if: fromJSON(needs.scope.outputs.plan).proof
         uses: actions/cache@v4
         with:
           path: ~/.cache/mathlib
           key: diffgw-mathlib-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/lean-toolchain', 'formal/verification/lake-manifest.json') }}
       - name: Verify the mathematical reference and public quickstart
+        if: fromJSON(needs.scope.outputs.plan).full
         run: python -m scripts.run_math_reference_ci --with-lean
+      - name: Verify the selected PR checks
+        if: ${{ !fromJSON(needs.scope.outputs.plan).full }}
+        env:
+          PLAN: ${{ needs.scope.outputs.plan }}
+        run: python -m scripts.run_math_reference_ci --pr-plan "$PLAN"
 
   lal-oracles:
     name: Binary oracle verification (CPU)
+    needs: scope
+    if: fromJSON(needs.scope.outputs.plan).full
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -123,6 +173,8 @@ jobs:
           if-no-files-found: error
 
   test:
+    needs: scope
+    if: fromJSON(needs.scope.outputs.plan).full
     name: "test (${{ matrix.os }}, py${{ matrix.python-version }})"
     runs-on: ${{ matrix.os }}
     strategy:

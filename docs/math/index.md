@@ -157,7 +157,7 @@ python -m scripts.run_math_reference_ci
 The command checks the generated artifacts, the public quickstart and the
 numerical reference tests. To also rebuild the definitions, check the packaged equations and test data
 against fresh Lean output and run the proofs, install the pinned toolchain with
-elan and add `--with-lean`. CI runs this combined check. [Optional Lean setup](../installation.md#optional-lean-verification)
+elan and add `--with-lean`. [Optional Lean setup](../installation.md#optional-lean-verification)
 
 ```sh
 elan toolchain install "$(cat formal/lean-toolchain)"
@@ -173,6 +173,29 @@ selected same-model IMRPhenomD intrinsic derivatives, TaylorF2 non-Kerr
 quadrupoles, and nonspinning TaylorF2 electric tides. Its
 [coverage and model boundaries](../validation.md) are distinct from the
 paper-based mathematical-reference gate.
+
+### Which checks run on pull requests?
+
+Pushes to `main` and manual runs of the **CI** workflow run the full suite.
+On pull requests, **Select checks** lists the comparison commit and the
+checks for the proposed merge. For an update to the same PR, it can compare
+against the previous head when that commit passed CI, contains the current
+base and is an ancestor of the new head. Otherwise it checks the whole PR
+against its base.
+
+| Change | Checks on the PR |
+| --- | --- |
+| Guide or tutorial | Strict documentation build and generated tables |
+| Mathematical specification | Documentation, catalog, generated artifacts and tests that read the page |
+| Reference test | The whole file and tests that use its helpers |
+| Phenom test vectors | Regenerate the vectors with Lean, check the affected consumers and inspect the release packages |
+| Derivative proofs in `formal/verification` | Rebuild the proof audit and inspect the release packages |
+| Runtime code, shared configuration, deletions or unrecognized paths | Full suite |
+
+Mixed changes combine their checks. A full run takes precedence. A selected
+reference run fails on a missing file, skipped test, expected failure or
+deselection. Its report covers only the listed files. Use the full command
+above to reproduce the complete CPU qualification.
 
 See the [TaylorF2 reproduction commands](taylorf2.md#reproduce-the-checks) and the
 broader [validation evidence](../validation.md).
