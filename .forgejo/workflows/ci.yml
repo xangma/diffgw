@@ -9,26 +9,66 @@ permissions:
   contents: read
 
 jobs:
+  scope:
+    name: Select checks
+    runs-on: diffgw-cpu
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      plan: ${{ steps.select.outputs.plan }}
+      tasks: ${{ steps.select.outputs.tasks }}
+    steps:
+      - name: Check out the triggering commit and inspect its history
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q .
+          fetch() {
+            # Let Git expand the temporary token inside the helper.
+            # shellcheck disable=SC2016
+            git -c credential.helper='!f() { echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' \
+              fetch -q --no-tags --depth=64 "$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY.git" "$1"
+          }
+          fetch "$FORGEJO_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$FORGEJO_SHA"
+          fetch refs/heads/main:refs/remotes/forgejo/main || echo "No main ref. Running all checks."
+      - name: Select checks for the mirror
+        id: select
+        shell: bash
+        env:
+          BEFORE: ${{ forgejo.event.before }}
+        run: |
+          set -euo pipefail
+          runs=$(mktemp)
+          trap 'rm -f "$runs"' EXIT
+          if [[ "$FORGEJO_EVENT_NAME" == push && "$FORGEJO_REF" != refs/heads/main &&
+                "$BEFORE" =~ ^[0-9a-f]{40}$ && -n "${FORGEJO_API_URL:-}" ]]; then
+            curl -fsS --max-time 10 -H @- \
+              "$FORGEJO_API_URL/repos/$FORGEJO_REPOSITORY/actions/runs?head_sha=$BEFORE&workflow_id=ci.yml" \
+              -o "$runs" <<< "Authorization: token $FORGEJO_TOKEN" || : > "$runs"
+          fi
+          unset FORGEJO_TOKEN GITHUB_TOKEN
+          python -m pytest -q tests/test_ci_scope.py tests/test_forgejo_scope.py
+          python -m scripts.forgejo_scope < "$runs"
+
   verify:
-    name: ${{ matrix.part }}
-    runs-on: ${{ matrix.runner }}
+    needs: scope
+    name: ${{ matrix.task.part }}
+    runs-on: ${{ matrix.task.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {part: proofs, runner: diffgw-cpu}
-          - {part: preflight, runner: diffgw-cpu}
-          - {part: cpu-1, runner: diffgw-cpu}
-          - {part: cpu-2, runner: diffgw-cpu}
-          - {part: cpu-3, runner: diffgw-cpu}
-          - {part: cpu-4, runner: diffgw-cpu}
-          - {part: cuda, runner: diffgw-cuda}
+        task: ${{ fromJSON(needs.scope.outputs.tasks) }}
     steps:
       - name: Check out the exact commit
         shell: bash
         run: |
           set -euo pipefail
           git init -q .
+          # Let Git expand the temporary token inside the helper.
+          # shellcheck disable=SC2016
           git -c credential.helper='!f() { echo username=x-access-token; echo "password=$FORGEJO_TOKEN"; }; f' \
             fetch -q --no-tags --depth=1 "$FORGEJO_SERVER_URL/$FORGEJO_REPOSITORY.git" "$FORGEJO_SHA"
           git checkout -q --detach FETCH_HEAD
@@ -36,16 +76,17 @@ jobs:
       - name: Verify
         shell: bash
         env:
-          PART: ${{ matrix.part }}
+          PART: ${{ matrix.task.part }}
+          PLAN: ${{ needs.scope.outputs.plan }}
         run: |
           set -euo pipefail
           unset FORGEJO_TOKEN GITHUB_TOKEN
           export PYTHONPATH="$PWD/src"
           if [[ "$PART" == cuda ]]; then
             ci/forgejo/test-cuda.sh
+          elif [[ "$PART" == tables ]]; then
+            python scripts/generate_waveform_library_table.py --check
+            python scripts/generate_waveform_coverage.py --check
           else
-            if [[ "$PART" == preflight ]]; then
-              python -m pytest -q tests/test_ci_scope.py
-            fi
-            python -m scripts.run_math_reference_ci --with-lean --part "$PART"
+            python -m scripts.run_math_reference_ci --pr-plan "$PLAN" --part "$PART"
           fi

@@ -38,7 +38,8 @@ def consumers(edited, inventory):
     if not edited:
         return set()
     sources = {p.relative_to(ROOT).as_posix(): p.read_text()
-               for p in (ROOT / "tests").rglob("*.py") if p.name != "test_ci_scope.py"}
+               for p in (ROOT / "tests").rglob("*.py")
+               if p.name not in {"test_ci_scope.py", "test_forgejo_scope.py"}}
     result = set(edited)
     pending = list(result)
     while pending:
@@ -91,6 +92,11 @@ def changed_files(event):
     start = event["before"] if incremental else base
     label = "previous successful PR head" if incremental else "base of the entire PR"
     print(f"Comparing the merge tree with the {label} ({start}).")
+    return changed_since(start)
+
+
+def changed_since(start):
+    """Compare committed trees without relying on event lists truncated by a forge."""
     diff = git("diff", "--name-status", "--no-renames", "-z", start, "HEAD", "--")
     parts = diff.decode().split("\0")[:-1]
     # A rename is a delete plus an add. A deleted file can hide a dependency.
