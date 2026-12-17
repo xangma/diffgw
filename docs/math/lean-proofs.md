@@ -225,6 +225,54 @@ allows a saturated spin with zero tangent. The Kerr tables are inputs.
 Numerical tests check floating-point rounding and backend execution.
 [Remnant](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomSourceProof.lean) · [Kerr interpolation](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomCyclicProof.lean) · [Mixed derivatives](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomMixedProof.lean) · [Moving joins](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomAssemblyProof.lean) · [Strain theorem](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomParameterProof.lean)
 
+**IMRPhenomHM.** `HMProof.strain_parameters` differentiates both complex
+polarizations for any fixed list of the six London modes, including the
+full sum. It follows the masses and spins through the D remnant and Kerr
+interpolation, the per-mode QNM polynomials, the two frequency maps and
+the phase attachment. The signal and reference frequencies, distance,
+inclination, azimuth, time and orbital phase can vary together. Both
+transition choices, both reference conventions and the optional SPA/SXS
+rotation use the same typed evaluator.
+
+The theorem assumes strictly ordered positive masses, locally stable
+interpolation intervals and smooth branches. It excludes the equal-mass
+continuation, amplitude nodes, singular ratios and moving boundaries.
+A mode mapped strictly beyond the D cutoff contributes zero locally.
+The N=61 polynomial coefficients and D tables are supplied data.
+[Physical carrier](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean) · [Remnant and reference](https://github.com/xangma/diffgw/blob/main/formal/verification/HMSourceProof.lean) · [Amplitude](https://github.com/xangma/diffgw/blob/main/formal/verification/HMEnvelopeProof.lean) · [Phase transfer](https://github.com/xangma/diffgw/blob/main/formal/verification/HMPhaseProof.lean) · [Mode support](https://github.com/xangma/diffgw/blob/main/formal/verification/HMModeProof.lean) · [Projection](https://github.com/xangma/diffgw/blob/main/formal/verification/HMProjectionProof.lean) · [Strain theorem](https://github.com/xangma/diffgw/blob/main/formal/verification/HMStrainProof.lean)
+
+**IMRPhenomXAS.** `XASProof.strain_parameters` proves the derivatives of
+both complex polarizations and the unwrapped Fourier phase of the
+[versioned carrier](imrphenomxas.md#composed-complex-polarizations).
+It includes the inspiral, intermediate and ringdown branches, physical
+scaling, phase gauge and optional moving reference. The signal and reference
+can occupy different branches. `masked_parameters` proves zero derivatives
+on a locally nonpositive frequency path.
+
+On the active branch the masses, distance and frequencies are positive,
+the denominators are nonzero and the selected intervals stay fixed locally.
+The v1 specification supplies calibration coefficients, joins, QNM data
+and offsets. Their derivatives enter the chain rule as inputs. For example,
+holding the fit values fixed when seeding a spin gives a partial derivative.
+A total spin derivative also needs the fit responses to that spin.
+[Typed evaluator](https://github.com/xangma/diffgw/blob/main/formal/XASAuthority.lean) · [Branch proofs](https://github.com/xangma/diffgw/blob/main/formal/verification/XASBranchProof.lean) · [Strain and mask](https://github.com/xangma/diffgw/blob/main/formal/verification/XASStrainProof.lean) · [Closed-form tangents](https://github.com/xangma/diffgw/blob/main/formal/verification/XASTangentProof.lean)
+
+**Kerr ringdown.** `KerrProof.strain_parameters` proves the time-domain
+and frequency-domain derivatives of the physical-energy 220 mode for both
+polarizations. The spin response comes from differentiating the coupled
+radial and angular equations, unit normalization and phase constraint.
+The proof propagates that response through the mode frequency, damping,
+spherical coefficients, mirror projection, energy normalization and delay.
+
+The theorem fixes the continued-fraction depth and angular basis size.
+It requires a continuous branch of exact roots of this finite system,
+regular residuals, a positive real anchor and a left inverse of the real
+Jacobian. It assumes positive mass, distance and energy and a damped
+positive-frequency mode. The time-domain result requires the same causal
+branch locally, which holds away from onset. The theorem does not establish
+numerical solver convergence, truncation error or interpolation accuracy.
+[Spectrum](https://github.com/xangma/diffgw/blob/main/formal/verification/KerrSpectrumProof.lean) · [Wigner basis](https://github.com/xangma/diffgw/blob/main/formal/verification/KerrAngleProof.lean) · [Physical carrier](https://github.com/xangma/diffgw/blob/main/formal/verification/KerrCarrierProof.lean) · [Strain theorem](https://github.com/xangma/diffgw/blob/main/formal/verification/KerrWaveformProof.lean)
+
 **Parameterized post-Einsteinian inspiral and dispersion.** Lean connects
 the 20 exported coordinate derivatives to the ppE and distance expressions.
 The multiplier proof allows variations of the masses, frequency and real
@@ -530,13 +578,13 @@ python -m scripts.lean_taylor_carriers --native all
 
 | Component ID | Lean declaration | Exact relations |
 | --- | --- | --- |
-| `hm.waveform.independent_published.v1` | [`PhenomHMCarrier.legacyPolarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L262) | [1](#lean-imrphenomhm-theorems) |
-| `hm.waveform.independent_published_derivatives.v1` | [`PhenomHMCarrier.legacyDerivatives`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L264) | — |
-| `hm.waveform.orbital_reference.polarizations.v1` | [`PhenomHMCarrier.orbitalPolarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L266) | — |
-| `hm.waveform.orbital_reference.derivatives.v1` | [`PhenomHMCarrier.orbitalDerivatives`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L268) | — |
-| `hm.waveform.orbital_reference.covariance.v1` | [`PhenomHMCarrier.orbitalCovariance`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L278) | — |
-| `hm.waveform.spa_sxs.polarizations.v1` | [`PhenomHMCarrier.spaPolarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L270) | — |
-| `hm.waveform.spa_sxs.derivatives.v1` | [`PhenomHMCarrier.spaDerivatives`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L272) | — |
+| `hm.waveform.independent_published.v1` | [`PhenomHMCarrier.legacyPolarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L372) | [1](#lean-imrphenomhm-theorems) |
+| `hm.waveform.independent_published_derivatives.v1` | [`PhenomHMCarrier.legacyDerivatives`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L374) | — |
+| `hm.waveform.orbital_reference.polarizations.v1` | [`PhenomHMCarrier.orbitalPolarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L376) | — |
+| `hm.waveform.orbital_reference.derivatives.v1` | [`PhenomHMCarrier.orbitalDerivatives`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L378) | — |
+| `hm.waveform.orbital_reference.covariance.v1` | [`PhenomHMCarrier.orbitalCovariance`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L388) | — |
+| `hm.waveform.spa_sxs.polarizations.v1` | [`PhenomHMCarrier.spaPolarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L380) | — |
+| `hm.waveform.spa_sxs.derivatives.v1` | [`PhenomHMCarrier.spaDerivatives`](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean#L382) | — |
 
 <a id="lean-imrphenomhm-theorems"></a>
 
@@ -562,33 +610,33 @@ python -m scripts.lean_taylor_carriers --native all
 | `phenomxas.amp.intermediate.constant_normalization.v1` | [`SourceCompositions.xasCarrier`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L15) | [2](#lean-imrphenomxas-theorems) |
 | `phenomxas.amp.intermediate.fifth_order.v1` | [`SourceCompositions.xasQuintic`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L16) | [2](#lean-imrphenomxas-theorems) |
 | `phenomxas.amp.intermediate.fifth_order_collocation.v1` | [`PhenomFamilies.XASQuinticData`](https://github.com/xangma/diffgw/blob/main/formal/PhenomFamilies.lean#L84) | [1](#lean-imrphenomxas-theorems) |
-| `phenomxas.amp.inspiral.pn.v1` | [`PhenomXASHMAuthority.ampPN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L49) | — |
-| `phenomxas.amp.inspiral.pseudo_pn.v1` | [`PhenomXASHMAuthority.ampPseudoPN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L54) | — |
-| `phenomxas.amp.inspiral.collocation.v1` | [`PhenomXASHMAuthority.ampCollocation`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L58) | — |
-| `phenomxas.amp.ringdown.lorentzian.v1` | [`PhenomXASHMAuthority.ringAmp`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L64) | — |
-| `phenomxas.amp.ringdown.peak_printed.v1` | [`PhenomXASHMAuthority.peakPrinted`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L74) | — |
-| `phenomxas.amp.ringdown.peak_stationary.v1` | [`PhenomXASHMAuthority.peakStationary`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L75) | — |
-| `phenomxas.phase.ringdown.ansatz.v1` | [`PhenomXASHMAuthority.ringPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L133) | — |
-| `phenomxas.phase.ringdown.collocation.v1` | [`PhenomXASHMAuthority.ringPhaseCollocation`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L143) | — |
-| `phenomxas.phase.intermediate.printed.v1` | [`PhenomXASHMAuthority.printedIntermediate`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L157) | — |
-| `phenomxas.phase.intermediate.collocation.v1` | [`PhenomXASHMAuthority.intermediateCollocation`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L164) | — |
-| `phenomxas.phase.intermediate.carrier_sign.v1` | [`PhenomXASHMAuthority.carrierIntermediate`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L158) | — |
+| `phenomxas.amp.inspiral.pn.v1` | [`PhenomXASHMAuthority.ampPN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.amp.inspiral.pseudo_pn.v1` | [`PhenomXASHMAuthority.ampPseudoPN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.amp.inspiral.collocation.v1` | [`PhenomXASHMAuthority.ampCollocation`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L249) | — |
+| `phenomxas.amp.ringdown.lorentzian.v1` | [`PhenomXASHMAuthority.ringAmp`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.amp.ringdown.peak_printed.v1` | [`PhenomXASHMAuthority.peakPrinted`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L259) | — |
+| `phenomxas.amp.ringdown.peak_stationary.v1` | [`PhenomXASHMAuthority.peakStationary`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L260) | — |
+| `phenomxas.phase.ringdown.ansatz.v1` | [`PhenomXASHMAuthority.ringPhase`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.phase.ringdown.collocation.v1` | [`PhenomXASHMAuthority.ringPhaseCollocation`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L286) | — |
+| `phenomxas.phase.intermediate.printed.v1` | [`PhenomXASHMAuthority.printedIntermediate`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L293) | — |
+| `phenomxas.phase.intermediate.collocation.v1` | [`PhenomXASHMAuthority.intermediateCollocation`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L300) | — |
+| `phenomxas.phase.intermediate.carrier_sign.v1` | [`PhenomXASHMAuthority.carrierIntermediate`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L294) | — |
 | `phenomxas.phase.intermediate_ringdown.join.v1` | [`PhenomFamilies.PhenomXASJoin`](https://github.com/xangma/diffgw/blob/main/formal/PhenomFamilies.lean#L46) | [1](#lean-imrphenomxas-theorems) |
-| `phenomxas.phase.inspiral.pn.v1` | [`PhenomXASHMAuthority.phasePN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L98) | — |
-| `phenomxas.phase.inspiral.spin_tail_4pn.v1` | [`PhenomXASHMAuthority.spinTail`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L102) | — |
-| `phenomxas.phase.inspiral.pseudo_pn.v1` | [`PhenomXASHMAuthority.phasePseudoPN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L109) | — |
-| `phenomxas.phase.inspiral.collocation.v1` | [`PhenomXASHMAuthority.inspCollocation`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L115) | — |
-| `phenomxas.phase.inspiral.join.v1` | [`PhenomXASHMAuthority.inspJoin`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L127) | — |
-| `phenomxas.waveform.branch_selection.v1` | [`PhenomXASHMAuthority.branch`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L185) | — |
-| `phenomxas.waveform.physical_scale.v1` | [`PhenomXASHMAuthority.spaScale`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L189) | — |
-| `phenomxas.waveform.phase_adapter.v1` | [`PhenomXASHMAuthority.phaseAdapter`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L193) | — |
-| `phenomxas.waveform.polarizations.v1` | [`PhenomXASHMAuthority.polarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L201) | — |
-| `phenomxas.waveform.nonpositive_mask.v1` | [`PhenomXASHMAuthority.maskWaveform`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L187) | — |
-| `phenomxas.waveform.extrinsic_derivatives.v1` | [`PhenomXASHMAuthority.extrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L211) | — |
-| `phenomxas.waveform.frequency_derivatives.v1` | [`PhenomXASHMAuthority.frequencyTangent`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L218) | — |
-| `phenomxas.waveform.mass_scaling.v1` | [`PhenomXASHMAuthority.massScaling`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L225) | — |
-| `phenomxas.waveform.mass_derivatives.v1` | [`PhenomXASHMAuthority.massTangent`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L228) | — |
-| `phenomxas.waveform.intrinsic_composition_derivatives.v1` | [`PhenomXASHMAuthority.intrinsicTangent`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L236) | — |
+| `phenomxas.phase.inspiral.pn.v1` | [`PhenomXASHMAuthority.phasePN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.phase.inspiral.spin_tail_4pn.v1` | [`PhenomXASHMAuthority.spinTail`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.phase.inspiral.pseudo_pn.v1` | [`PhenomXASHMAuthority.phasePseudoPN`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.phase.inspiral.collocation.v1` | [`PhenomXASHMAuthority.inspCollocation`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L264) | — |
+| `phenomxas.phase.inspiral.join.v1` | [`PhenomXASHMAuthority.inspJoin`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L276) | — |
+| `phenomxas.waveform.branch_selection.v1` | [`PhenomXASHMAuthority.branch`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.waveform.physical_scale.v1` | [`PhenomXASHMAuthority.spaScale`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.waveform.phase_adapter.v1` | [`PhenomXASHMAuthority.phaseAdapter`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.waveform.polarizations.v1` | [`PhenomXASHMAuthority.polarizations`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.waveform.nonpositive_mask.v1` | [`PhenomXASHMAuthority.maskWaveform`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L311) | — |
+| `phenomxas.waveform.extrinsic_derivatives.v1` | [`PhenomXASHMAuthority.extrinsic`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.waveform.frequency_derivatives.v1` | [`PhenomXASHMAuthority.frequencyTangent`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.waveform.mass_scaling.v1` | [`PhenomXASHMAuthority.massScaling`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean#L317) | — |
+| `phenomxas.waveform.mass_derivatives.v1` | [`PhenomXASHMAuthority.massTangent`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
+| `phenomxas.waveform.intrinsic_composition_derivatives.v1` | [`PhenomXASHMAuthority.intrinsicTangent`](https://github.com/xangma/diffgw/blob/main/formal/PhenomXASHMAuthority.lean) | — |
 
 <a id="lean-imrphenomxas-theorems"></a>
 

@@ -36,8 +36,8 @@ elan toolchain install "$(cat formal/lean-toolchain)"
 python -S scripts/check_waveform_authority.py
 ```
 
-To verify the derivative generator with mathlib, run the following from a
-checkout or unpacked source distribution. Lake fetches the pinned dependencies
+To verify the derivative generator and the [waveform derivative proofs](math/lean-proofs.md#derivatives-of-exported-expressions)
+with mathlib, run this from a checkout or unpacked source distribution. Lake fetches the pinned dependencies
 and compiles the axiom audit. This command uses Python's standard library.
 
 ```sh
