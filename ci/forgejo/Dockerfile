@@ -26,6 +26,6 @@ RUN elan run leanprover/lean4:${LEAN_RELEASE} lean --version
 
 # Only the pinned packages are reused. Each job has its own writable layer.
 COPY seed/ /opt/diffgw-lean/
-RUN cd /opt/diffgw-lean && python -S -m scripts.check_derivative_proof --dependencies-only && \
+RUN cd /opt/diffgw-lean && RAYON_NUM_THREADS=6 python -S -m scripts.check_derivative_proof --dependencies-only && \
     rm -rf /root/.cache/mathlib
 ENV DIFFGW_LEAN_SEED=/opt/diffgw-lean/formal/verification

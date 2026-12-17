@@ -19,6 +19,7 @@ cp ../../scripts/{check_derivative_proof,check_waveform_authority}.py "$seed/scr
 if (( $# == 0 )); then set -- cpu cuda; fi
 for target in "$@"; do
     case "$target" in cpu|cuda) ;; *) exit 2 ;; esac
-    docker build --network=host --target "$target" --build-arg LEAN_RELEASE="$release" \
+    # Mathlib's parallel extraction can exceed BuildKit's default file limit.
+    docker build --network=host --ulimit nofile=65536:65536 --target "$target" --build-arg LEAN_RELEASE="$release" \
         -t "${IMAGE_REPO:-diffgw-ci}:$target-$release" "$context"
 done

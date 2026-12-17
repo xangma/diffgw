@@ -34,7 +34,7 @@ WEIGHTS = {
     "test_math_reference_gate.py": 65,
     "test_imrphenomxas_waveform_math_reference.py": 47,
 }
-CPU_PARTS = ("cpu-1", "cpu-2", "cpu-3", "cpu-4")
+CPU_PARTS = tuple(f"cpu-{n}" for n in range(1, 7))
 REGEN = "tests/test_lean_vector_regeneration.py"
 
 

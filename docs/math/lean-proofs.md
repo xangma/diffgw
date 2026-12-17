@@ -359,7 +359,7 @@ The following command uses the same installation to check the
 python -m pytest -q \
   tests/test_imrphenomd_remnant_math_reference.py \
   tests/test_imrphenomd_waveform_math_reference.py \
-  tests/test_lean_phenomhm_carrier.py \
+  tests/test_phenomhm_boundaries_math_reference.py \
   -k 'kerr_knot or kerr_boundary or remnant_boundary or remnant_cap or remnant_switch_roundoff or hard_cutoff_neighbors or hm_boundaries'
 ```
 

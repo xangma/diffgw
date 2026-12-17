@@ -168,11 +168,17 @@ Both modes require every test in their inventory to execute and pass. Ordinary
 local `pytest` skips the toolchain-dependent tests unless you pass `--with-lean`.
 
 In a full CI run, the Lean derivative proofs and the preflight checks run
-alongside four groups of CPU tests. Each group runs complete files from
-`tests/math_reference_files.txt`. The selection tests check that the four
+alongside six groups of CPU tests. Each group runs complete files from
+`tests/math_reference_files.txt`. The selection tests check that the six
 groups together cover every required file exactly once. To reproduce one job,
 append `--part proofs`, `--part preflight` or `--part cpu-1` through
-`--part cpu-4` to the command above. Omit `--part` for the complete run.
+`--part cpu-6` to the command above. Omit `--part` for the complete run.
+
+The Lean job reuses compiled dependencies for the pinned toolchain and
+Lake manifests. It builds the project's proofs from the current checkout and
+runs the axiom audit on every scheduled proof check. GitHub keeps the Python
+download caches for documentation, reference tests, external oracles and
+installation tests separate. The proof job skips those caches.
 
 A separate CPU CI job installs current LALSuite and PyCBC releases, then runs
 maintained focused LAL tests and frozen strict binary-oracle comparisons. This includes

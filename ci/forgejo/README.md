@@ -4,6 +4,14 @@ GitHub hosts the source repository, PR reviews, packaging, documentation and
 binary-oracle jobs. The private Forgejo copy runs the reference suite and a
 CUDA check on trusted pushes. The workflow does not accept pull request events.
 
+Pushes to `main` and manual runs always run the full matrix. On the trusted
+topic branch, the selector first verifies the commit and its ancestry. It
+can reuse a successful push of the same workflow on the previous head.
+Otherwise it checks the cumulative changes from `main`. Missing history,
+deletions and unrecognized files trigger the full matrix. A guide edit alone
+checks the generated tables. Changes to the shared waveform inputs also run
+CUDA. The selector uses the temporary job token to read run history.
+
 ## Running the checks
 
 Build on Linux x86-64 with Docker, uv, elan and the toolchain pinned in
@@ -24,8 +32,16 @@ Use dedicated repository runners. With the current pin their labels are
 
 | Runner label and local Docker image | Capacity | Work |
 | --- | ---: | --- |
-| `diffgw-cpu:docker://diffgw-ci:cpu-v4.36.0` | 6 | Lean proofs, preflight checks and four CPU test groups |
+| `diffgw-cpu:docker://diffgw-ci:cpu-v4.36.0` | 8 | Lean proofs, preflight checks and six CPU test groups |
 | `diffgw-cuda:docker://diffgw-ci:cuda-v4.36.0` | 1 | PyTorch followed by JAX on one NVIDIA GPU |
+
+The CPU image prepares mathlib with
+`python -S -m scripts.check_derivative_proof --dependencies-only`.
+This command only prepares dependencies. The proof job still builds
+`AuditDerivativeProof` in the checkout. It reuses the image's packages when
+the Lean pin, both Lake configurations and the dependency manifest match.
+Missing imports are fetched as needed, and changed pins cause a fresh setup.
+Each job writes to its private Docker layer.
 
 Rebuild the images after dependency or toolchain changes. Update both label
 tags when the Lean pin changes. Keep `force_pull` off, privileged mode off,
@@ -67,5 +83,5 @@ Schedule this command with a user timer. The default copies only `main`.
 Pass additional reviewed branch names explicitly to include them. Keep the
 push list in `.forgejo/workflows/ci.yml` limited to trusted branches. The
 script does not copy tags, delete branches or force a push. If either side
-diverges, inspect the history before resuming. A removed topic branch stays archived on Forgejo. Do not run a sync script
-automatically from the checkout being mirrored.
+diverges, inspect the history before resuming. A removed topic branch stays
+archived on Forgejo. Keep the scheduled script outside the mirrored checkout.

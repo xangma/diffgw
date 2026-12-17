@@ -281,7 +281,7 @@ explain why the amplitude map can have a corner at the transition itself.
 
 ### Equal masses and mode support
 
-The [boundary tests](https://github.com/xangma/diffgw/blob/main/tests/test_lean_phenomhm_carrier.py)
+The [boundary tests](https://github.com/xangma/diffgw/blob/main/tests/test_phenomhm_boundaries_math_reference.py)
 compare Torch and JAX with [Lean values](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomhm_boundaries.py)
 for the six projected modes and their sum. They use both transition
 settings, the orbital reference phase at 52 Hz and the legacy Fourier
@@ -349,8 +349,9 @@ model-development scope; a physical-accuracy claim still requires its own
 successful validation. Inherited defaults, other carriers, XHM/XPHM and
 untested parameter regions gain no qualification from this closure.
 
-The maintained complete-composition test is
-`tests/test_imrphenomhm_waveform_math_reference.py`. Its original legacy sample is
+The complete-composition tests cover the published, orbital and stationary-phase
+conventions in separate files matching `tests/test_imrphenomhm_waveform*math_reference.py`.
+A fourth file checks the bindings across all three conventions. The legacy sample is
 $(m_1,m_2,\chi_1,\chi_2)=(35,20,0.2,-0.1)$ and
 $(30,30,0.35,-0.2)$, plus symmetric $(30,30,0.2,0.2)$ zeros, at 100 Mpc.
 It uses inclination $0.93$, azimuth $0.27$, orbital phase $0.37$ and time
@@ -448,7 +449,7 @@ discrepancy without promoting either physical qualification or a new model.
 Use the optional reference, Torch and JAX dependencies with FP64 enabled:
 
 ```sh
-JAX_ENABLE_X64=1 python -m pytest -q tests/test_imrphenomhm_waveform_math_reference.py tests/test_phenomd_published_calibration_math_reference.py tests/test_waveform_definitions.py
+JAX_ENABLE_X64=1 python -m pytest -q tests/test_imrphenomhm_waveform*math_reference.py tests/test_phenomd_published_calibration_math_reference.py tests/test_waveform_definitions.py
 python scripts/generate_waveform_library_table.py
 python scripts/generate_waveform_library_table.py --check
 ```

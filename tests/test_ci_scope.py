@@ -212,3 +212,18 @@ def test_parallel_numerical_checks_still_work_without_lean():
     assert not any("--with-lean" in cmd for cmd in steps)
     paths = [p for cmd in steps for p in cmd if p.startswith("tests/")]
     assert sorted(paths) == scope.math_reference_files(scope.ROOT, with_lean=False)
+
+
+def test_split_hm_checks_follow_shared_helpers_and_vectors():
+    published = "tests/test_imrphenomhm_waveform_math_reference.py"
+    orbital = "tests/test_imrphenomhm_waveform_orbital_math_reference.py"
+    spa = "tests/test_imrphenomhm_waveform_spa_math_reference.py"
+    bindings = "tests/test_imrphenomhm_waveform_bindings_math_reference.py"
+    carrier = "tests/test_lean_phenomhm_carrier.py"
+    boundaries = "tests/test_phenomhm_boundaries_math_reference.py"
+    assert set(scope.select({published})["files"]) == {published, orbital, spa, bindings}
+    assert set(scope.select({orbital})["files"]) == {orbital, bindings}
+    plan = scope.select({"scripts/lean_phenomhm_waveform_vectors.py"})
+    assert {published, orbital, spa, bindings, carrier, boundaries} <= set(plan["files"])
+    jobs = partition(scope.math_reference_files(scope.ROOT, with_lean=True))
+    assert not any({carrier, boundaries} <= set(files) for files in jobs.values())
