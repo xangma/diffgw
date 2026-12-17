@@ -74,9 +74,9 @@ def test_torch_jax_production_alignment_values_and_full_jacobians():
         return jnp.stack(offsets, axis=-1)
 
     t_rows = torch.tensor(inputs, dtype=torch.float64, requires_grad=True)
-    t_traced = torch.jit.trace(torch_evaluate, t_rows.detach(), check_trace=True)
-    t_values = t_traced(t_rows).detach().numpy()
-    t_jacobian = torch.autograd.functional.jacobian(t_traced, t_rows).detach().numpy()
+    t_compiled = torch.compile(torch_evaluate, backend="aot_eager", fullgraph=True)
+    t_values = t_compiled(t_rows).detach().numpy()
+    t_jacobian = torch.autograd.functional.jacobian(t_compiled, t_rows).detach().numpy()
     t_eager_values = torch_evaluate(t_rows).detach().numpy()
     t_eager_jacobian = torch.autograd.functional.jacobian(torch_evaluate, t_rows).detach().numpy()
     j_rows = jnp.asarray(inputs)
