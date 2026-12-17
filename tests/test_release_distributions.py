@@ -52,8 +52,15 @@ def test_derivative_proof_cache_includes_imports_from_each_source(tmp_path, monk
     for name in sources:
         (tmp_path / name).touch()
 
+    lake_calls = []
+
     def source_deps(args, *, cwd, env, text):
-        assert args[:-1] == ["lake", "env", "lean", "--src-deps"] and cwd == tmp_path
+        assert cwd == tmp_path
+        if args == ["lake", "env"]:
+            lake_calls.append(args)
+            return "LEAN_SRC_PATH=/some/path=with_equals\n"
+        assert args[:-1] == ["lean", "--src-deps"]
+        assert env["LEAN_SRC_PATH"] == "/some/path=with_equals"
         return "\n".join(map(str, sources[args[-1]]))
 
     monkeypatch.setattr(checker, "PROJECT", tmp_path)
@@ -61,6 +68,7 @@ def test_derivative_proof_cache_includes_imports_from_each_source(tmp_path, monk
     assert checker.mathlib_imports(["lake"], {}) == [
         "Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv", "Mathlib.Tactic.Ring",
     ]
+    assert len(lake_calls) == 1
 
 
 def test_release_archives_exclude_unvalidated_models(tmp_path):

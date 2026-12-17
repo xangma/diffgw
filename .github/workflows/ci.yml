@@ -47,10 +47,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: ./.github/actions/cpu-python
         with:
           python-version: "3.12"
-          cache: pip
+          cache-group: docs
       - name: Install documentation dependencies
         run: |
           python -m pip install --upgrade pip
@@ -78,11 +78,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: ./.github/actions/cpu-python
         with:
           python-version: "3.11"
-          cache: pip
+          cache-group: ${{ matrix.part == 'proofs' && 'none' || 'reference' }}
       - name: Install the proof driver
         if: matrix.part == 'proofs'
         run: python -m pip install pytest
@@ -98,12 +100,13 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y elan
           elan toolchain install "$(cat formal/lean-toolchain)"
-      - name: Cache pinned mathlib imports
+      - name: Cache compiled Lean dependencies
         if: matrix.part == 'proofs' || (matrix.part == 'all' && fromJSON(needs.scope.outputs.plan).proof)
         uses: actions/cache@v4
         with:
-          path: ~/.cache/mathlib
-          key: diffgw-mathlib-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/lean-toolchain', 'formal/verification/lake-manifest.json') }}
+          # Keep the project's build and audit outputs out of this cache.
+          path: formal/verification/.lake/packages
+          key: diffgw-lean-packages-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/lean-toolchain', 'formal/lakefile.toml', 'formal/verification/lakefile.toml', 'formal/verification/lake-manifest.json') }}
       - name: Verify the scheduled reference checks
         env:
           PLAN: ${{ needs.scope.outputs.plan }}
@@ -124,10 +127,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: ./.github/actions/cpu-python
         with:
           python-version: "3.11"
-          cache: pip
+          cache-group: oracles
       - name: Install frontends and pinned binary oracles
         run: |
           python -m pip install --upgrade pip
@@ -201,16 +204,20 @@ jobs:
           fi
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: ./.github/actions/cpu-python
         with:
           python-version: ${{ matrix.python-version }}
-          cache: 'pip'
+          cache-group: compatibility
 
       - name: "Step 1: Verify PyTorch without JAX"
         run: |
           python -m venv "$RUNNER_TEMP/diffgw-torch"
           source "$RUNNER_TEMP/diffgw-torch/bin/activate"
           python -m pip install --upgrade pip
+          # Keep NVIDIA wheels out of the Linux CPU matrix and its cache.
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+          fi
           python -m pip install '.[torch]' pytest
           python -c "import importlib.util; assert importlib.util.find_spec('jax') is None"
           python -m pytest tests/test_diffgw.py tests/test_diffgw_inference.py tests/test_mcmc.py tests/test_waveform_definitions.py

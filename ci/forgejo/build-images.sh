@@ -10,9 +10,15 @@ install -m 755 "$(command -v uv)" "$context/uv"
 install -m 755 "$(command -v elan)" "$context/elan"
 cp Dockerfile "$context"
 cp -aL "$(elan run "$pin" lean --print-prefix)" "$context/toolchain"
+# Copy only tracked proof inputs, without borrowing a checkout's .lake builds.
+seed="$context/seed"
+mkdir -p "$seed/formal/verification" "$seed/scripts"
+cp ../../formal/{*.lean,lean-toolchain,lakefile.toml} "$seed/formal/"
+cp ../../formal/verification/{*.lean,lakefile.toml,lake-manifest.json,lean-toolchain} "$seed/formal/verification/"
+cp ../../scripts/{check_derivative_proof,check_waveform_authority}.py "$seed/scripts/"
 if (( $# == 0 )); then set -- cpu cuda; fi
 for target in "$@"; do
     case "$target" in cpu|cuda) ;; *) exit 2 ;; esac
     docker build --network=host --target "$target" --build-arg LEAN_RELEASE="$release" \
-        -t "diffgw-ci:$target-$release" "$context"
+        -t "${IMAGE_REPO:-diffgw-ci}:$target-$release" "$context"
 done
