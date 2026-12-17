@@ -167,12 +167,34 @@ python -m scripts.run_math_reference_ci --with-lean
 Both modes require every test in their inventory to execute and pass. Ordinary
 local `pytest` skips the toolchain-dependent tests unless you pass `--with-lean`.
 
+In a full CI run, the Lean derivative proofs and the preflight checks run
+alongside four groups of CPU tests. Each group runs complete files from
+`tests/math_reference_files.txt`. The selection tests check that the four
+groups together cover every required file exactly once. To reproduce one job,
+append `--part proofs`, `--part preflight` or `--part cpu-1` through
+`--part cpu-4` to the command above. Omit `--part` for the complete run.
+
 A separate CPU CI job installs current LALSuite and PyCBC releases, then runs
 maintained focused LAL tests and frozen strict binary-oracle comparisons. This includes
 selected same-model IMRPhenomD intrinsic derivatives, TaylorF2 non-Kerr
 quadrupoles, and nonspinning TaylorF2 electric tides. Its
 [coverage and model boundaries](../validation.md) are distinct from the
 paper-based mathematical-reference gate.
+
+### Reproduce the CUDA checks
+
+With CUDA builds of PyTorch and JAX, run the following from an installed
+checkout on a Linux host with an NVIDIA GPU.
+
+```sh
+ci/forgejo/test-cuda.sh
+```
+
+The private Forgejo workflow runs the two backends in separate processes on
+the same GPU. It compares batched IMRPhenomD polarizations and spin derivatives
+with the checked-in Lean vectors, checks Kerr interpolation values and slopes,
+and tests IMRPhenomXAS across its frequency regions. The CUDA checks fail if
+a backend falls back to CPU. They require no local Lean installation.
 
 ### Which checks run on pull requests?
 
