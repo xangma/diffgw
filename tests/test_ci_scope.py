@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 from scripts import ci_scope as scope
-from scripts.run_math_reference_ci import CPU_PARTS, commands, partition, parts
+from scripts.run_math_reference_ci import CPU_PARTS, FORGEJO_PARTS, commands, partition, parts
 
 
 XHM = "tests/test_xhm_32_spheroidal_alignment_math_reference.py"
@@ -171,30 +171,34 @@ def test_previous_head_needs_success_and_ancestry(monkeypatch, scenario):
     assert plan["full"] == (scenario != "success")
 
 
+@pytest.mark.parametrize("forgejo", [False, True])
 @pytest.mark.parametrize("plan", [
     scope.FULL,
     scope.select({"scripts/lean_phenomd_waveform_vectors.py"}),
     scope.select({"formal/verification/Example.lean", "scripts/phenom_test_vectors.py"}),
 ])
-def test_parallel_jobs_cover_the_serial_checks_once(plan):
+def test_parallel_jobs_cover_the_serial_checks_once(plan, forgejo):
     serial = list(commands(plan))
     assert serial[-1][:2] == ["-m", "pytest"]
-    parallel = [cmd for job in parts(plan) for cmd in commands(plan, job)]
+    parallel = [cmd for job in parts(plan, forgejo=forgejo)
+                for cmd in commands(plan, job, forgejo=forgejo)]
     jobs = [cmd for cmd in parallel if "--require-selected-reference" in cmd]
-    assert len(jobs) == len(CPU_PARTS)
+    assert len(jobs) == len(FORGEJO_PARTS if forgejo else CPU_PARTS)
     assert sorted(cmd for cmd in parallel if cmd not in jobs) == sorted(serial[:-1])
     assert all("--with-lean" in cmd and "--reference-device=cpu" in cmd for cmd in jobs)
     paths = [path for cmd in jobs for path in cmd[2:] if path.startswith("tests/")]
     expected = scope.math_reference_files(scope.ROOT, with_lean=True) if plan["full"] else plan["files"]
     assert sorted(paths) == sorted(expected)
-    assert partition(expected) == partition(reversed(expected))
+    assert partition(expected, forgejo=forgejo) == partition(reversed(expected), forgejo=forgejo)
 
 
 def test_small_pr_and_invalid_job():
     plan = scope.select({XHM})
-    assert parts(plan) == ["all"]
+    assert parts(plan) == parts(plan, forgejo=True) == ["all"]
     with pytest.raises(ValueError, match="Unexpected job"):
         list(commands(plan, "cpu-1"))
+    with pytest.raises(ValueError, match="Unexpected job"):
+        list(commands(scope.FULL, FORGEJO_PARTS[-1]))
 
 
 def test_full_gate_rejects_missing_vector_regeneration(monkeypatch):
@@ -205,10 +209,12 @@ def test_full_gate_rejects_missing_vector_regeneration(monkeypatch):
         list(commands(scope.FULL))
 
 
-def test_parallel_numerical_checks_still_work_without_lean():
+@pytest.mark.parametrize("forgejo", [False, True])
+def test_parallel_numerical_checks_still_work_without_lean(forgejo):
     plan = dict(full=True, lean=False, proof=False)
-    assert parts(plan) == ["preflight", *CPU_PARTS]
-    steps = [cmd for part in parts(plan) for cmd in commands(plan, part)]
+    jobs = parts(plan, forgejo=forgejo)
+    assert jobs == ["preflight", *(FORGEJO_PARTS if forgejo else CPU_PARTS)]
+    steps = [cmd for part in jobs for cmd in commands(plan, part, forgejo=forgejo)]
     assert not any("--with-lean" in cmd for cmd in steps)
     paths = [p for cmd in steps for p in cmd if p.startswith("tests/")]
     assert sorted(paths) == scope.math_reference_files(scope.ROOT, with_lean=False)
@@ -219,11 +225,14 @@ def test_split_hm_checks_follow_shared_helpers_and_vectors():
     orbital = "tests/test_imrphenomhm_waveform_orbital_math_reference.py"
     spa = "tests/test_imrphenomhm_waveform_spa_math_reference.py"
     bindings = "tests/test_imrphenomhm_waveform_bindings_math_reference.py"
-    carrier = "tests/test_lean_phenomhm_carrier.py"
+    carrier = {f"tests/test_lean_phenomhm_{name}.py" for name in ("carrier", "derivatives", "joins")}
     boundaries = "tests/test_phenomhm_boundaries_math_reference.py"
     assert set(scope.select({published})["files"]) == {published, orbital, spa, bindings}
     assert set(scope.select({orbital})["files"]) == {orbital, bindings}
     plan = scope.select({"scripts/lean_phenomhm_waveform_vectors.py"})
-    assert {published, orbital, spa, bindings, carrier, boundaries} <= set(plan["files"])
-    jobs = partition(scope.math_reference_files(scope.ROOT, with_lean=True))
-    assert not any({carrier, boundaries} <= set(files) for files in jobs.values())
+    assert {published, orbital, spa, bindings, *carrier, boundaries} <= set(plan["files"])
+    for forgejo in (False, True):
+        jobs = partition(scope.math_reference_files(scope.ROOT, with_lean=True), forgejo=forgejo)
+        assert all(len(carrier.intersection(files)) <= 1 for files in jobs.values())
+        expensive = {boundaries, "tests/test_lean_phenomhm_joins.py", "tests/test_lean_phenomhm_derivatives.py"}
+        assert all(len(expensive.intersection(files)) <= 1 for files in jobs.values())

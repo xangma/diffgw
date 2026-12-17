@@ -60,7 +60,7 @@ def select(env, history):
 
 def jobs(plan):
     # Documentation-only pushes check generated tables. GitHub builds the site.
-    parts = scope.parts(plan) if plan["math"] else ["tables"]
+    parts = scope.parts(plan, forgejo=True) if plan["math"] else ["tables"]
     tasks = [dict(part=part, runner="diffgw-cpu") for part in parts]
     if plan["full"] or CUDA_INPUTS.intersection(plan["files"]):
         tasks.append(dict(part="cuda", runner="diffgw-cuda"))

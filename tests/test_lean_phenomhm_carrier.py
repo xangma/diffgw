@@ -13,7 +13,7 @@ def test_physical_hm_reference():
 @pytest.mark.parametrize("backend", ["torch", "jax"])
 def test_physical_hm_native(backend):
     pytest.importorskip(backend)
-    carrier.check_native(carrier.expectations(), backend)
+    carrier.check_native_values(carrier.expectations(), backend)
 
 
 def test_21_phase_cutoff_has_amplitude_support():

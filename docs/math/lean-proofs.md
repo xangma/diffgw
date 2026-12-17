@@ -347,7 +347,10 @@ The following command needs pytest and at least one native backend.
 It runs without a Lean installation. Install both backends to check both.
 
 ```sh
-python -m pytest -q tests/test_imrphenomd_waveform_math_reference.py::test_physical_join_jets tests/test_lean_phenomhm_carrier.py::test_physical_hm_native
+python -m pytest -q \
+  tests/test_imrphenomd_waveform_math_reference.py::test_physical_join_jets \
+  tests/test_lean_phenomhm_carrier.py::test_physical_hm_native \
+  tests/test_lean_phenomhm_derivatives.py tests/test_lean_phenomhm_joins.py
 ```
 
 The following command uses the same installation to check the

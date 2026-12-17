@@ -253,9 +253,12 @@ QNM data, not their evaluation algorithms.
 
 ### Lean derivatives near the mode transitions
 
-The [physical carrier test](https://github.com/xangma/diffgw/blob/main/tests/test_lean_phenomhm_carrier.py)
-compares the native Torch and JAX outputs with [Lean samples](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomhm_carrier.py)
-for the published calibration and the Mishra PN variants. Eight unequal-mass
+The physical carrier tests compare Torch and JAX with [Lean samples](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomhm_carrier.py)
+for the published calibration and the Mishra PN variants. They check
+[values](https://github.com/xangma/diffgw/blob/main/tests/test_lean_phenomhm_carrier.py),
+[smooth derivatives](https://github.com/xangma/diffgw/blob/main/tests/test_lean_phenomhm_derivatives.py)
+and [mode transitions](https://github.com/xangma/diffgw/blob/main/tests/test_lean_phenomhm_joins.py)
+in separate files. Eight unequal-mass
 binaries cover both transition settings, each with all four combinations
 of reference phase and Fourier convention. Each combination uses a
 different source. The mass ratios range from $31/29$ to $8$. Six cases

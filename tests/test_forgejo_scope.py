@@ -8,7 +8,7 @@ import pytest
 
 from scripts import ci_scope as scope
 from scripts import forgejo_scope as mirror
-from scripts.run_math_reference_ci import CPU_PARTS, commands
+from scripts.run_math_reference_ci import FORGEJO_PARTS, bind_forgejo_worker, commands
 
 
 HEAD, BEFORE, BASE = "a" * 40, "b" * 40, "c" * 40
@@ -26,13 +26,28 @@ def names(plan):
     return [job["part"] for job in mirror.jobs(plan)]
 
 
+def test_forgejo_affinity_uses_disjoint_available_cpu_blocks(monkeypatch):
+    cores = set(range(8, 64))
+    blocks = []
+    monkeypatch.setattr("os.sched_getaffinity", lambda pid: cores, raising=False)
+    monkeypatch.setattr("os.sched_setaffinity", lambda pid, cpus: blocks.append(cpus), raising=False)
+    for job in mirror.jobs(scope.FULL):
+        bind_forgejo_worker(job["part"])
+    assert len(blocks) == len(FORGEJO_PARTS)
+    assert all(len(block) == 4 and set(block) <= cores for block in blocks)
+    assert len(set().union(*blocks)) == 4 * len(blocks)
+    cores = {1, 2}
+    bind_forgejo_worker("cpu-1")
+    assert len(blocks) == len(FORGEJO_PARTS)
+
+
 @pytest.mark.parametrize("env", [
     {}, dict(ENV, FORGEJO_EVENT_NAME="workflow_dispatch"),
     dict(ENV, FORGEJO_REF="refs/heads/main"), dict(ENV, FORGEJO_REF="refs/heads/other"),
 ])
 def test_only_allowlisted_topic_push_can_narrow(env):
     assert mirror.select(env, history(GREEN)) == scope.FULL
-    assert names(scope.FULL) == ["proofs", "preflight", *CPU_PARTS, "cuda"]
+    assert names(scope.FULL) == ["proofs", "preflight", *FORGEJO_PARTS, "cuda"]
 
 
 @pytest.mark.parametrize("runs", [
@@ -100,7 +115,7 @@ def test_pr_rules_and_cuda_consumers():
                  "tests/test_imrphenomd_remnant_math_reference.py"):
         plan = scope.select({path})
         assert not plan["full"]
-        assert names(plan) == [*scope.parts(plan), "cuda"]
+        assert names(plan) == [*scope.parts(plan, forgejo=True), "cuda"]
         assert mirror.jobs(plan)[-1]["runner"] == "diffgw-cuda"
 
 

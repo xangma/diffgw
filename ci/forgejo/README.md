@@ -32,8 +32,14 @@ Use dedicated repository runners. With the current pin their labels are
 
 | Runner label and local Docker image | Capacity | Work |
 | --- | ---: | --- |
-| `diffgw-cpu:docker://diffgw-ci:cpu-v4.36.0` | 8 | Lean proofs, preflight checks and six CPU test groups |
+| `diffgw-cpu:docker://diffgw-ci:cpu-v4.36.0` | 14 | Lean proofs, preflight checks and twelve CPU test groups |
 | `diffgw-cuda:docker://diffgw-ci:cuda-v4.36.0` | 1 | PyTorch followed by JAX on one NVIDIA GPU |
+
+The CPU runner limits each container to six CPUs and 12 GiB of memory.
+When at least 48 CPUs are visible on Linux, `--forgejo` gives each numerical
+group a separate block of four CPUs so JAX sizes its thread pools accordingly.
+Smaller hosts retain their existing CPU affinity. Proofs and preflight checks
+use the container limits.
 
 The CPU image prepares mathlib with
 `python -S -m scripts.check_derivative_proof --dependencies-only`.
@@ -55,7 +61,7 @@ GitHub. For instance, reproduce the second group from a checkout with the
 reference dependencies and Lean installed using
 
 ```sh
-python -m scripts.run_math_reference_ci --with-lean --part cpu-2
+python -m scripts.run_math_reference_ci --with-lean --forgejo --part cpu-2
 ```
 
 The CUDA job runs the backends in separate processes. It checks for at least

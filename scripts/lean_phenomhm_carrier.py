@@ -378,8 +378,8 @@ def native_backend(backend):
         yield array, stack, jvp, jacobian, evaluate
 
 
-def check_native(e, backend):
-    with native_backend(backend) as (array, stack, jvp, jacobian, evaluate):
+def check_native_values(e, backend):
+    with native_backend(backend) as (array, _, _, _, evaluate):
         x = array(POINT)
         grid = array(FREQUENCIES)
         for mapping in range(2):
@@ -395,6 +395,11 @@ def check_native(e, backend):
                         key = f"pol.{mapping}.{anchor}.{f}.{gauge}"
                         dominant._equal(f"{backend} {key}", (complex(hp[i]), complex(hc[i])),
                                         _complexes(e.values[key]), rtol=5e-8)
+
+
+def check_native_derivatives(e, backend):
+    with native_backend(backend) as (array, stack, _, jacobian, evaluate):
+        x = array(POINT)
         groups = defaultdict(list)
         for j, options in enumerate(DERIVATIVES):
             groups[options].append(j)
@@ -408,7 +413,16 @@ def check_native(e, backend):
                 actual = _complexes([float(jac[k, j]) for k in range(4)])
                 dominant._equal(f"{backend} {key}", actual, _complexes(e.values[key]), rtol=2e-7)
 
+
+def check_native_joins(e, backend):
+    with native_backend(backend) as (array, stack, jvp, _, evaluate):
         _check_native_joins(e, backend, array, stack, jvp, evaluate)
+
+
+def check_native(e, backend):
+    check_native_values(e, backend)
+    check_native_derivatives(e, backend)
+    check_native_joins(e, backend)
 
 
 def main():
