@@ -103,7 +103,8 @@ def test_full_gate_on_main_and_manual_runs(monkeypatch, tmp_path, event_name):
     assert json.loads(matrix.removeprefix("parts=")) == ["proofs", "preflight", *CPU_PARTS]
     steps = list(commands(plan))
     assert ["-S", "-m", "scripts.check_derivative_proof"] in steps
-    assert ["-S", "-m", "scripts.check_lean_test_vectors"] in steps
+    assert ["-S", "-m", "scripts.check_lean_test_vectors"] not in steps
+    assert steps[-1].count(scope.REGEN) == 1
     assert "--require-math-reference" in steps[-1]
     assert set(scope.math_reference_files(scope.ROOT, with_lean=True)) <= set(steps[-1])
 
@@ -169,6 +170,7 @@ def test_previous_head_needs_success_and_ancestry(monkeypatch, scenario):
     plan = scope.select(scope.changed_files(payload))
     assert plan["full"] == (scenario != "success")
 
+
 @pytest.mark.parametrize("plan", [
     scope.FULL,
     scope.select({"scripts/lean_phenomd_waveform_vectors.py"}),
@@ -193,3 +195,20 @@ def test_small_pr_and_invalid_job():
     assert parts(plan) == ["all"]
     with pytest.raises(ValueError, match="Unexpected job"):
         list(commands(plan, "cpu-1"))
+
+
+def test_full_gate_rejects_missing_vector_regeneration(monkeypatch):
+    from scripts import run_math_reference_ci as driver
+
+    monkeypatch.setattr(driver, "math_reference_files", lambda root, with_lean: [XHM])
+    with pytest.raises(ValueError, match="Missing required Lean regeneration"):
+        list(commands(scope.FULL))
+
+
+def test_parallel_numerical_checks_still_work_without_lean():
+    plan = dict(full=True, lean=False, proof=False)
+    assert parts(plan) == ["preflight", *CPU_PARTS]
+    steps = [cmd for part in parts(plan) for cmd in commands(plan, part)]
+    assert not any("--with-lean" in cmd for cmd in steps)
+    paths = [p for cmd in steps for p in cmd if p.startswith("tests/")]
+    assert sorted(paths) == scope.math_reference_files(scope.ROOT, with_lean=False)

@@ -7,14 +7,13 @@ import re
 import subprocess
 
 from scripts.check_lean_test_vectors import GENERATORS
-from scripts.run_math_reference_ci import parts
+from scripts.run_math_reference_ci import REGEN, parts
 from tests.conftest import math_reference_files
 
 
 ROOT = Path(__file__).resolve().parents[1]
 FULL = dict(full=True, docs=True, math=True, lean=True, proof=True)
 CATALOG = "tests/test_waveform_definitions.py"
-REGEN = "tests/test_lean_vector_regeneration.py"
 # The PhenomD authority also produces theorems, so edits there require full CI.
 VECTOR_SCRIPTS = {
     f"scripts/{name}.py" for name in GENERATORS

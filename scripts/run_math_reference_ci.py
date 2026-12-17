@@ -30,6 +30,7 @@ WEIGHTS = {
     "test_imrphenomxas_waveform_math_reference.py": 47,
 }
 CPU_PARTS = ("cpu-1", "cpu-2", "cpu-3", "cpu-4")
+REGEN = "tests/test_lean_vector_regeneration.py"
 
 
 def parts(plan):
@@ -66,13 +67,15 @@ def commands(plan, part="all"):
     files = inventory if full else plan["files"]
     if not set(files) <= set(inventory) or (not files and not plan["proof"]):
         raise ValueError("Expected complete reference files or a derivative proof check")
+    # The required regeneration test runs check_lean_test_vectors under -S
+    # with an extra import guard. Don't rebuild every vector a second time.
+    if full and lean and REGEN not in files:
+        raise ValueError(f"Missing required Lean regeneration test: {REGEN}")
     if preflight and full and lean:
         yield ["-S", "scripts/check_waveform_authority.py"]
+        yield ["-m", "scripts.check_waveform_lean"]
     if plan["proof"] and part in ("all", "proofs"):
         yield ["-S", "-m", "scripts.check_derivative_proof"]
-    if preflight and full and lean:
-        yield ["-S", "-m", "scripts.check_lean_test_vectors"]
-        yield ["-m", "scripts.check_waveform_lean"]
     if preflight and (full or plan["docs"]):
         for module in (
             "artifacts", "aligned_spin_artifacts", "tidal_artifacts", "spin_quadrupole_artifacts",
@@ -85,11 +88,13 @@ def commands(plan, part="all"):
         yield ["examples/01_quickstart_and_parity.py"]
     elif preflight and plan["package"]:
         yield ["-m", "pytest", "tests/test_release_distributions.py", "-ra"]
+    if part in ("proofs", "preflight"):
+        return
     if part in CPU_PARTS:
         files = partition(files)[part]
         if not files:
             raise ValueError(f"Empty reference shard {part}")
-    if files and (part == "all" or part in CPU_PARTS):
+    if files:
         gate = "--require-math-reference" if full and part == "all" else "--require-selected-reference"
         yield ["-m", "pytest", *files, gate, "--reference-device=cpu", "-ra",
                *(["--with-lean"] if lean else [])]
