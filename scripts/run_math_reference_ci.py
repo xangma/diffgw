@@ -14,25 +14,30 @@ from tests.conftest import math_reference_files
 ROOT = Path(__file__).resolve().parents[1]
 
 
-# Approximate seconds for the long files in GitHub Actions run 50137959295.
-# These influence balance only. The manifest determines membership, including
-# new files which share the default weight.
+# Approximate seconds from GitHub Actions run 50176602614. The two long
+# HM files (446 and 301 seconds) are apportioned across their new modules
+# until individual timings are available. Only the manifest controls coverage.
 WEIGHTS = {
-    # Split the previous HM carrier (681 s) and waveform (434 s) totals
-    # provisionally until CI has timings for each separate file.
-    "test_lean_phenomhm_carrier.py": 450,
-    "test_phenomhm_boundaries_math_reference.py": 231,
-    "test_imrphenomhm_waveform_math_reference.py": 140,
-    "test_imrphenomhm_waveform_orbital_math_reference.py": 120,
-    "test_imrphenomhm_waveform_spa_math_reference.py": 174,
-    "test_taylorf2_family_lean.py": 234,
-    "test_lean_vector_regeneration.py": 208,
-    "test_xp_phi0_frame_map_math_reference.py": 175,
-    "test_xp_msa_remnant_boundary_policy.py": 136,
-    "test_lean_xas_hm_authority.py": 113,
-    "test_imrphenomd_waveform_math_reference.py": 83,
-    "test_math_reference_gate.py": 65,
-    "test_imrphenomxas_waveform_math_reference.py": 47,
+    "test_lean_phenomhm_carrier.py": 295,
+    "test_taylorf2_family_lean.py": 266,
+    "test_phenomhm_boundaries_math_reference.py": 151,
+    "test_lean_xas_hm_authority.py": 136,
+    "test_xp_msa_remnant_boundary_policy.py": 134,
+    "test_lean_vector_regeneration.py": 123,
+    "test_imrphenomhm_waveform_spa_math_reference.py": 121,
+    "test_xp_phi0_frame_map_math_reference.py": 116,
+    "test_imrphenomhm_waveform_math_reference.py": 97,
+    "test_imrphenomhm_waveform_orbital_math_reference.py": 83,
+    "test_math_reference_gate.py": 67,
+    "test_imrphenomd_waveform_math_reference.py": 65,
+    "test_phenomt_inspiral_time_adapter_math_reference.py": 34,
+    "test_imrphenomxas_waveform_math_reference.py": 32,
+    "test_taylorf2_tidal_math_reference.py": 30,
+    "test_imrphenomhm_projection_math_reference.py": 30,
+    "test_lean_phenomd_authority.py": 30,
+    "test_taylorf2_aligned_spin_math_reference.py": 28,
+    "test_phenomt_ringdown_amplitude_math_reference.py": 28,
+    "test_imrphenomhm_amplitude_ratio_math_reference.py": 26,
 }
 CPU_PARTS = tuple(f"cpu-{n}" for n in range(1, 7))
 REGEN = "tests/test_lean_vector_regeneration.py"
@@ -54,7 +59,7 @@ def partition(files):
     loads = dict.fromkeys(CPU_PARTS, 0)
 
     def weight(path):
-        return WEIGHTS.get(Path(path).name, 8)
+        return WEIGHTS.get(Path(path).name, 6)
 
     for path in sorted(files, key=lambda f: (-weight(f), f)):
         name = min(loads, key=loads.get)
@@ -102,6 +107,7 @@ def commands(plan, part="all"):
     if files:
         gate = "--require-math-reference" if full and part == "all" else "--require-selected-reference"
         yield ["-m", "pytest", *files, gate, "--reference-device=cpu", "-ra",
+               *(["--durations=10"] if part in CPU_PARTS else []),
                *(["--with-lean"] if lean else [])]
 
 
