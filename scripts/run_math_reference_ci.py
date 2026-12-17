@@ -18,8 +18,13 @@ ROOT = Path(__file__).resolve().parents[1]
 # These influence balance only. The manifest determines membership, including
 # new files which share the default weight.
 WEIGHTS = {
-    "test_lean_phenomhm_carrier.py": 681,
-    "test_imrphenomhm_waveform_math_reference.py": 434,
+    # Split the previous HM carrier (681 s) and waveform (434 s) totals
+    # provisionally until CI has timings for each separate file.
+    "test_lean_phenomhm_carrier.py": 450,
+    "test_phenomhm_boundaries_math_reference.py": 231,
+    "test_imrphenomhm_waveform_math_reference.py": 140,
+    "test_imrphenomhm_waveform_orbital_math_reference.py": 120,
+    "test_imrphenomhm_waveform_spa_math_reference.py": 174,
     "test_taylorf2_family_lean.py": 234,
     "test_lean_vector_regeneration.py": 208,
     "test_xp_phi0_frame_map_math_reference.py": 175,
