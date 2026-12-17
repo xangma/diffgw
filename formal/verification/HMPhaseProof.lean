@@ -1,4 +1,6 @@
+import HMPhaseSlope
 import HMEnvelopeProof
+import HMRingJoinProof
 
 namespace HMProof
 open PhenomDAuthority PhenomHMCarrier PhenomProjectionProof PhenomSourceProof
@@ -48,13 +50,13 @@ theorem mapped_tracks (ph : Bool) (l : Multipole) (hu : Tracks t u ju) (hf : Tra
 def ShapeAt (c : Carrier ℝ) := Shape c.coords c.rem.rd c.rem.damp
 
 structure PhaseDomain (c : Carrier ℝ) (u : ℝ) : Prop where
-  point : PhasePoint c.rem.rd u
+  positive : 0 < u
   support : (q (1/5) : ℝ) ≠ u
 
 theorem carrier_phase (hc : CarrierTracks t c jc) (hu : Tracks t u ju)
     (shape : ShapeAt (c t)) (ok : PhaseDomain (c t) (u t)) :
     Tracks t (fun x => carrierPhase (c x) (u x)) (carrierPhase jc ju) := by
-  have ph := phase_source hc.coords hc.rem.rd hc.rem.damp hu shape ok.point
+  have ph := phase_source hc.coords hc.rem.rd hc.rem.damp hu shape ok.positive
   let k := Tracks.constant t
   exact chooseNot (k (q (1/5))) hu ok.support
     (((ph.sub ((k Real.pi).divConst 4)).sub (hc.slope.mul hu)).add hc.offset) (k 0)
@@ -68,8 +70,7 @@ private theorem sum_sq_ne {a : ℝ} (h : a ≠ 0) (d : ℝ) : a*a+d*d ≠ 0 :=
   (add_pos_of_pos_of_nonneg (mul_self_pos.mpr h) (mul_self_nonneg d)).ne'
 
 theorem ring_tracks (hc : CarrierTracks t c jc) (hr : Tracks t r jr) (hw : Tracks t w jw)
-    (hu : Tracks t u ju) (shape : ShapeAt (c t)) (ok : RingDomain (c t) (r t) (w t))
-    (point : PhasePoint (c t).rem.rd (u t)) :
+    (hu : Tracks t u ju) (shape : ShapeAt (c t)) (ok : RingDomain (c t) (r t) (w t)) :
     Tracks t (fun x => ringCorrection (c x) (r x) (w x) (u x)) (ringCorrection jc jr jw ju) := by
   have h : Shape (c t).coords (c t).rem.rd (c t).rem.damp := shape
   let join := hc.rem.rd.divConst 2
@@ -83,19 +84,35 @@ theorem ring_tracks (hc : CarrierTracks t c jc) (hr : Tracks t r jr) (hw : Track
   let atJoin := (ratio.mul (d.div width ok.width).atan).sub (d.div hc.rem.damp h.damp_ne).atan
   let slope := ((ratio.mul width).div ((width.mul width).add (d.mul d)) (sum_sq_ne ok.width _)).sub
     (hc.rem.damp.div ((hc.rem.damp.mul hc.rem.damp).add (d.mul d)) (sum_sq_ne h.damp_ne _))
-  exact chooseNot join hu point.right (Tracks.constant t 0)
-    (scale.mul ((δ.sub atJoin).sub ((hu.sub join).mul slope)))
+  refine PhenomMovingJoin.chooseNot_eq join hu (Tracks.constant t 0)
+    (scale.mul ((δ.sub atJoin).sub ((hu.sub join).mul slope))) ?_
+  intro eq
+  let ratioJ := jc.rd22 / jr
+  let widthJ := jc.rem.damp * ratioJ * jw / jc.damp22
+  have wn : widthJ.val ≠ 0 := width.value.symm ▸ ok.width
+  have dn : jc.rem.damp.val ≠ 0 := hc.rem.damp.value.symm ▸ h.damp_ne
+  have zero := ring_attachment ju (jc.rem.rd / frozen (2:ℝ))
+    (fitted jc.coords .alpha5 * jc.rem.rd) ratioJ widthJ jc.rem.damp wn dn eq
+  have scaled (x y : D) (hy : y = frozen 0) : frozen 0 = x * y := by
+    subst y
+    apply PhenomJetShift.jet_eq
+    · change (0 : ℝ) = x.val * 0
+      ring
+    · change (0 : ℝ) = x.slope * 0 + x.val * 0
+      ring
+  exact scaled (fitted jc.coords .alpha4 / jc.coords.eta) _ zero
 
 theorem raw_phase (hc : CarrierTracks t c jc) (hr : Tracks t r jr) (hw : Tracks t w jw)
     (hu : Tracks t u ju) (shape : ShapeAt (c t)) (ok : RingDomain (c t) (r t) (w t))
     (pt : PhaseDomain (c t) (u t)) :
     Tracks t (fun x => carrierPhase (c x) (u x) + ringCorrection (c x) (r x) (w x) (u x))
       (carrierPhase jc ju + ringCorrection jc jr jw ju) :=
-  (carrier_phase hc hu shape pt).add (ring_tracks hc hr hw hu shape ok pt.point)
+  (carrier_phase hc hu shape pt).add (ring_tracks hc hr hw hu shape ok)
 
 
 structure TransferDomain (l : Multipole) (c : Carrier ℝ) (u f r w : ℝ) : Prop where
-  map : MapDomain u f r c.rd22
+  order : f < r
+  anchor : c.rd22 ≠ 0
   ring : RingDomain c r w
   width : c.rd22-2*f/q (l.order : Rat) ≠ 0
   here : PhaseDomain c (mapped true (q (l.order : Rat)) u f r c.rd22)
@@ -105,6 +122,25 @@ structure TransferDomain (l : Multipole) (c : Carrier ℝ) (u f r w : ℝ) : Pro
 def ModePhaseDomain (l : Multipole) (c : Carrier ℝ) (u f r w : ℝ) :=
   if l == .m22 then PhaseDomain c u else TransferDomain l c u f r w
 
+private theorem transfer_eq {A : Type} [Scalar A] (l : Multipole) (u f r b : A) (raw : A → A) :
+    transferPhase l u f r b raw =
+      let m : A := q (l.order : Rat)
+      let two : A := q 2
+      let (k0,k1,k2) := phaseStretches two m f r b
+      let y0 := two*f/m
+      let base := Scalar.pi*(q ((3*l.ell+(l.ell+l.order)%2-2 : Nat) : Rat))/two
+      let first := base+k0*raw y0
+      if !Scalar.lt f u then base+k0*raw (two*u/m)
+      else if !Scalar.lt r u then first+k1*(raw (y0+(b-y0)*(u-f)/(r-f))-raw y0)
+      else first+k1*(raw b-raw y0)+k2*(raw (b*u/r)-raw b) := by
+  simp only [transferPhase, phaseStretches, mapped]
+  split_ifs <;> rfl
+
+private theorem test_le_iff (x y : ℝ) : (!Scalar.lt x y) = true ↔ y ≤ x := by
+  change (!decide (x < y)) = true ↔ _
+  simp
+
+open PhenomMovingJoin in
 theorem mode_phase (l : Multipole) (hc : CarrierTracks t c jc) (hr : Tracks t r jr)
     (hw : Tracks t w jw) (hu : Tracks t u ju) (hf : Tracks t f jf) (shape : ShapeAt (c t))
     (ok : ModePhaseDomain l (c t) (u t) (f t) (r t) (w t)) :
@@ -116,18 +152,53 @@ theorem mode_phase (l : Multipole) (hc : CarrierTracks t c jc) (hr : Tracks t r 
   · let k := Tracks.constant t
     let m : ℝ := q (l.order : Rat)
     let first := ((k 2).mul hf).divConst m
-    let here := mapped_tracks true l hu hf hr hc.rd ok.map
+    let lo := ((k 2).mul hu).divConst m
+    let mid := first.add (((hc.rd.sub first).mul (hu.sub hf)).div (hr.sub hf)
+      (sub_ne_zero.mpr ok.order.ne'))
+    let hi := (hc.rd.mul hu).div hr ok.ring.rd
     let a := raw_phase hc hr hw first shape ok.ring ok.first
     let b := raw_phase hc hr hw hc.rd shape ok.ring ok.last
-    let y := raw_phase hc hr hw here shape ok.ring ok.here
     let k0 := (k m).divConst 2
     let k1 := (hr.sub hf).div (hc.rd.sub first) ok.width
-    let k2 := hr.div hc.rd ok.map.base
+    let k2 := hr.div hc.rd ok.anchor
     let base := ((k Real.pi).mul (k (q ((3*l.ell+(l.ell+l.order)%2-2 : Nat) : Rat)))).divConst 2
     let start := base.add (k0.mul a)
-    let mid := start.add (k1.mul (y.sub a))
-    let last := (start.add (k1.mul (b.sub a))).add (k2.mul (y.sub b))
-    exact chooseNot hf hu ok.map.first (base.add (k0.mul y)) (chooseNot hr hu ok.map.last mid last)
+    have ord := ordered hf hr ok.order
+    have pole : jr.val ≠ 0 := hr.value.symm ▸ ok.ring.rd
+    have anchor : jc.rd22.val ≠ 0 := hc.rd.value.symm ▸ ok.anchor
+    have span : jc.rd22.val - 2*jf.val/m ≠ 0 := by
+      rw [hc.rd.value, hf.value]
+      exact ok.width
+    let raw := fun v => carrierPhase jc v + ringCorrection jc jr jw v
+    let offset := (frozen Real.pi * frozen (q ((3*l.ell+(l.ell+l.order)%2-2 : Nat) : Rat) : ℝ))
+      / frozen (2:ℝ)
+    have left := transfer_left m ju jf jr jc.rd22 offset raw (raw_affine jc jr jw)
+      (order_pos l).ne' ord pole anchor span
+    have right := transfer_right m ju jf jr jc.rd22 offset raw (raw_affine jc jr jw)
+      (order_pos l).ne' ord pole anchor span
+    have here := ok.here
+    simp only [mapped, test_le_iff, ↓reduceIte] at here
+    simp only [transfer_eq]
+    refine chooseNot_on hf hu ?_ ?_ (fun e => (left e).trans (low_eq' ord e).symm)
+    · intro le
+      rw [ite_eq_left le] at here
+      exact base.add (k0.mul (raw_phase hc hr hw lo shape ok.ring here))
+    intro ge
+    refine chooseNot_on hr hu ?_ ?_ right
+    · intro le
+      refine start.add (k1.mul ((raw_phase hc hr hw mid shape ok.ring ?_).sub a))
+      rcases ge.eq_or_lt with e | lt
+      · rw [← e, sub_self, mul_zero, zero_div, add_zero]
+        exact ok.first
+      rw [ite_eq_right lt.not_ge, ite_eq_left le] at here
+      exact here
+    · intro le
+      refine (start.add (k1.mul (b.sub a))).add (k2.mul ((raw_phase hc hr hw hi shape ok.ring ?_).sub b))
+      rcases le.eq_or_lt with e | lt
+      · rw [← e, mul_div_cancel_right₀ _ ok.ring.rd]
+        exact ok.last
+      rw [ite_eq_right (ok.order.trans lt).not_ge, ite_eq_right lt.not_ge] at here
+      exact here
   · exact carrier_phase hc hu shape ok
 
 end

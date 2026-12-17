@@ -19,7 +19,6 @@ structure Active (l : Multipole) (c : Carrier ℝ) (u g f r w : ℝ) : Prop wher
   mass : 0 < c.mSec
   distance : 0 < c.dSec
   eta : 0 < c.coords.eta
-  amp : AmpPoint c.coords c.rem.rd c.rem.damp g
   node : physicalScale (g/c.mSec) c.mSec c.dSec c.coords.eta *
     amplitude c.coords c.rem.rd c.rem.damp g ≠ 0
   ratio : RatioDomain l c.coords u g
@@ -31,7 +30,7 @@ theorem amplitude_tracks {l : Multipole} {y z a b : ℝ} (hc : CarrierTracks t c
     Tracks t (fun x => carrierAmplitude (c x) (g x)) (carrierAmplitude jc jg) ∧
     carrierAmplitude (c t) (g t) ≠ 0 := by
   let k := Tracks.constant t
-  have amp := amplitude_source hc.coords hc.rem.rd hc.rem.damp hg ok.shape ok.ratio.mapped ok.amp
+  have amp := amplitude_source hc.coords hc.rem.rd hc.rem.damp hg ok.shape ok.ratio.mapped
   have factor := PhenomPhysicalProof.physicalScale_source (hg.div hc.mass ok.mass.ne')
     hc.mass hc.distance hc.coords.eta (div_pos ok.ratio.mapped ok.mass) ok.mass ok.distance ok.eta
   have pos := div_pos (show (0:ℝ) < 5 by norm_num) (mul_pos (show (0:ℝ) < 16 by norm_num) Real.pi_pos)

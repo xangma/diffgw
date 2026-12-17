@@ -5,7 +5,7 @@ assembly of archived branch expressions with the pinned author samples.
 import numpy as np
 import pytest
 
-from scripts.lean_xas_calibration import HEADER, SEEDS, run_lean, samples
+from scripts.lean_xas_calibration import AXES, CASES, HEADER, run_lean, samples
 from scripts.lean_xas_surfaces import _rows, _tree
 from scripts.phenom_test_vectors import read
 from scripts.phenomxas_author_samples import data, key
@@ -49,7 +49,7 @@ def test_surface_reader_rejects_untrusted_data(tmp_path):
     assert _tree("-2 spin^2") == "(.mul (.neg (.literal (2/1))) (.pow (.arg .spin) 2))"
 
 
-@pytest.mark.parametrize("axis", SEEDS)
+@pytest.mark.parametrize("axis", AXES)
 def test_surface_jets_against_neighboring_author_samples(axis):
     # The shifted samples are an independent numerical cross-check only.
     jets = read("phenomxas_fit_jets")
@@ -60,13 +60,30 @@ def test_surface_jets_against_neighboring_author_samples(axis):
         params[axis] += sign * 2e-5
         points.append(data()[key(*params.values())])
     lo, mid, hi = points
-    assert jets[axis].keys() == mid.keys()
-    for name, (value, slope) in jets[axis].items():
+    sample = jets[f"mixed_{axis}"]
+    assert sample.keys() == mid.keys()
+    for name, (value, slope) in sample.items():
         np.testing.assert_allclose(value, mid[name], rtol=1e-12, atol=1e-14, err_msg=name)
         np.testing.assert_allclose(slope, (hi[name] - lo[name]) / 4e-5, rtol=1e-8, atol=1e-8, err_msg=name)
 
 
+@pytest.mark.parametrize("label", CASES)
+def test_surface_jet_inputs(label):
+    jets = read("phenomxas_fit_jets")
+    sample = jets[f"{label}_q"]
+    assert (sample["final_spin"][0] < 0) == (label == "retrograde")
+    for axis in AXES:
+        rows = jets[f"{label}_{axis}"]
+        assert rows.keys() == jets["mixed_q"].keys()
+        for name, (value, slope) in rows.items():
+            assert value == sample[name][0]
+            assert np.isfinite(slope)
+
+
 _PROBE = """
+def source (a b x y : Float) : Source (Jet Float) :=
+  ⟨⟨50,a⟩,⟨10,b⟩,⟨0.5,x⟩,⟨-0.3,y⟩⟩
+
 def probe (p : Fits (Jet Float)) (f : Float) (r : Option Float) : IO Unit := do
   let s : Source Float := ⟨50,10,0.5,-0.3⟩
   let o : Observer Float := ⟨f,470,0.7,0.003,0.23,r⟩
@@ -85,7 +102,8 @@ def test_assembly_and_jets(lean_toolchain):
     models = [compose(50, 10, 0.5 + j * step, -0.3, 470) for j in (-1, 0, 1)]
     lo, mid, hi = map(_inputs, models)
     model = models[1]
-    code = [HEADER, _PROBE, samples("chi1"), "def fits := calibrate (source 0 0 1 0) samples_chi1"]
+    code = [HEADER, _PROBE, samples("mixed_chi1", read("phenomxas_fit_jets")),
+            "def fits := calibrate (source 0 0 1 0) samples_mixed_chi1"]
     code.append("#eval do")
     for name in mid:
         code.append(f"  let j := fits (.{name})")

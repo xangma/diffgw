@@ -79,14 +79,14 @@ structure AssemblyDomain (a : Assets) (p : Physical ℝ) (r : Remnant ℝ) : Pro
   shape : Shape p.source.coords r.rd r.damp
   pole22 : PoleDomain a .m22 r.spin r.mass
   ref : ∀ f, p.observer.referenceHz = some f →
-    PhasePoint r.rd (massTime (p.source.m1+p.source.m2)*f)
+    0 < massTime (p.source.m1+p.source.m2)*f
 
 theorem reference_tracks {c : ℝ → Coordinates ℝ} {jc : Coordinates D}
     {f : ℝ → Option ℝ} {jf : Option D}
     (hc : CoordinateTracks t c jc) (hr : RemnantTracks t rem jrem)
     (hs : Tracks t s js) (hm : Tracks t m jm) (hf : Reference t f jf)
     (shape : Shape (c t) (rem t).rd (rem t).damp)
-    (ok : ∀ z, f t = some z → PhasePoint (rem t).rd (m t*z)) :
+    (ok : ∀ z, f t = some z → 0 < m t*z) :
     PairTracks t (fun x => referenceShift (c x) (rem x) (s x) (m x) (f x))
       (referenceShift jc jrem js jm jf) := by
   cases hf with

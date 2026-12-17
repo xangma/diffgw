@@ -216,9 +216,15 @@ slope. A nested jet records how that slope changes with the source.
 For example, varying a mass changes the phase at the reference frequency
 through both the coefficients and the dimensionless reference frequency.
 
+The signal may cross either amplitude or phase join. The reference may
+cross either phase join. Lean proves that the adjacent expressions give
+the same value and path derivative at equality, even when the observation
+and the join move at different rates. The proof adds the frequency slope
+times the relative velocity to the derivative along the join.
+[Relative velocity](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomJetShift.lean) · [Matching derivatives](https://github.com/xangma/diffgw/blob/main/formal/verification/PhenomMovingJoin.lean)
+
 The source theorem requires positive masses, distance and frequencies,
-$M_s f < 1/5$, ordered joins and nonzero denominators. The signal and
-reference must lie inside their respective smooth branches. The proof
+$M_s f < 1/5$, ordered joins and nonzero denominators. The proof
 excludes the spin-cap thresholds and $|\gamma_2|=1$. The selected Kerr
 branch and successful spline intervals must stay fixed locally. This
 allows a saturated spin with zero tangent. The Kerr tables are inputs.
@@ -234,9 +240,19 @@ inclination, azimuth, time and orbital phase can vary together. Both
 transition choices, both reference conventions and the optional SPA/SXS
 rotation use the same typed evaluator.
 
-The theorem assumes strictly ordered positive masses, locally stable
-interpolation intervals and smooth branches. It excludes the equal-mass
-continuation, amplitude nodes, singular ratios and moving boundaries.
+Both London frequency maps are continuous at their moving anchors.
+For fixed anchors a map is differentiable there exactly when its adjacent
+slopes agree. In the transferred phase, the reciprocal stretches cancel
+the slope changes even when the anchors move. The ringdown correction
+also has zero value and path derivative where it attaches to the D phase.
+[Frequency maps](https://github.com/xangma/diffgw/blob/main/formal/verification/HMMapJoinProof.lean) · [Phase matching](https://github.com/xangma/diffgw/blob/main/formal/verification/HMTransferJet.lean) · [Ringdown attachment](https://github.com/xangma/diffgw/blob/main/formal/verification/HMRingJoinProof.lean)
+
+The full strain theorem still excludes amplitude-map anchors, including
+the ringdown anchor shared with the phase map. The amplitude map has no
+corresponding slope cancellation in general. The proof requires strictly
+ordered positive masses, locally stable interpolation intervals and
+regular remnant fits. It excludes support edges, amplitude nodes and
+singular ratios.
 A mode mapped strictly beyond the D cutoff contributes zero locally.
 The N=61 polynomial coefficients and D tables are supplied data.
 [Physical carrier](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean) · [Remnant and reference](https://github.com/xangma/diffgw/blob/main/formal/verification/HMSourceProof.lean) · [Amplitude](https://github.com/xangma/diffgw/blob/main/formal/verification/HMEnvelopeProof.lean) · [Phase transfer](https://github.com/xangma/diffgw/blob/main/formal/verification/HMPhaseProof.lean) · [Mode support](https://github.com/xangma/diffgw/blob/main/formal/verification/HMModeProof.lean) · [Projection](https://github.com/xangma/diffgw/blob/main/formal/verification/HMProjectionProof.lean) · [Strain theorem](https://github.com/xangma/diffgw/blob/main/formal/verification/HMStrainProof.lean)
@@ -249,14 +265,21 @@ specify are those of the source and observer. Lean differentiates the
 spin coordinates, remnant, QNM frequencies, moving collocation systems,
 quartic amplitude, phase joins and time shift. The proof then applies
 `XASProof.strain_parameters` to the reconstructed coefficients. The signal
-and optional moving reference can occupy different branches.
+and optional moving reference can occupy different branches or sit on
+their respective joins. For arbitrary supplied coefficients the strain
+theorem requires matching values and derivatives at a crossing.
+`calibrated_matches` proves this condition for the reconstructed waveform
+at both amplitude joins and both phase joins. It also proves that the
+inverse-amplitude denominator is nonzero at the two endpoints.
+[Amplitude matching](https://github.com/xangma/diffgw/blob/main/formal/verification/XASMovingAmp.lean) · [Phase matching](https://github.com/xangma/diffgw/blob/main/formal/verification/XASMovingPhase.lean)
+
 `masked_parameters` gives zero derivatives on a locally nonpositive
 frequency path.
 
 The active-branch theorem requires positive masses, distance and frequencies,
-valid roots, nonzero divisors and elimination pivots, and smooth branches.
+valid roots, ordered joins, nonzero divisors and nonzero elimination pivots.
 It covers the stationary peak with $0 < \gamma_2 < 1$ and excludes the
-spin-cap thresholds, zero ISCO spin and observations at moving joins.
+spin-cap thresholds and zero ISCO spin.
 The proof concerns real arithmetic for the supplied expression trees.
 Selecting and parsing the [author rows](imrphenomxas.md#author-fit-surface-cross-check)
 and running binary64 arithmetic are separate numerical checks.

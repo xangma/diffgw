@@ -1,3 +1,4 @@
+import HMMapJoinProof
 import XASCalibrationProof
 import XASTangentProof
 import HMStrainProof
@@ -121,6 +122,23 @@ run_cmd do
     ``PhenomMixedProof.amplitudeInspiral_mixed, ``PhenomMixedProof.amplitudeMR_mixed,
     ``PhenomMixedProof.phaseInspiral_mixed, ``PhenomMixedProof.phaseIntermediate_mixed,
     ``PhenomMixedProof.phaseMR_mixed, ``PhenomPeakProof.peak_tracks,
+    ``PhenomJetShift.amplitude_low, ``PhenomJetShift.amplitude_high,
+    ``PhenomJetShift.phase_low, ``PhenomJetShift.phase_mid,
+    ``PhenomJetShift.phase_high,
+    ``PhenomMovingJoin.glue, ``PhenomMovingJoin.chooseNot_on,
+    ``PhenomMovingJoin.collocation_left, ``PhenomMovingJoin.collocation_right,
+    ``PhenomMovingJoin.match_first, ``PhenomMovingJoin.match_last,
+    ``PhenomMovingJoin.phase_first, ``PhenomMovingJoin.phase_last,
+    ``HMProof.mapped_anchors, ``HMProof.mapped_continuous,
+    ``HMProof.mapped_differentiable_iff, ``HMProof.transferPhase_joins,
+    ``HMProof.ring_attachment, ``HMProof.raw_affine,
+    ``HMProof.transfer_left, ``HMProof.transfer_right,
+    ``XASProof.calibrated_shape_joins, ``XASProof.calibrated_raw_joins,
+    ``XASProof.ringAt_frequency, ``XASProof.midAt_frequency,
+    ``XASProof.joinSigma_frequency, ``XASProof.moving_den_left,
+    ``XASProof.moving_den_right, ``XASProof.moving_amp_left,
+    ``XASProof.moving_amp_right, ``XASProof.moving_phase_left,
+    ``XASProof.moving_phase_right, ``XASProof.calibrated_matches,
     ``PhenomAssemblyProof.phase_source, ``PhenomAssemblyProof.amplitude_source,
     ``PhenomAssemblyProof.gauge_source,
     ``PhenomPhysicalProof.intrinsicDerivative_source,

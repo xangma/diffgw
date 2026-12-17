@@ -15,9 +15,8 @@ noncomputable section
 No derivative of a fitted coefficient or boundary value is an input. -/
 structure SmoothBranches (s : Source ℝ) (o : Observer ℝ) (rd damp : ℝ) : Prop where
   shape : Shape s.coords rd damp
-  phase : PhasePoint rd (mf s o.frequency)
-  amplitude : AmpPoint s.coords rd damp (mf s o.frequency)
-  reference : ∀ f, o.referenceHz = some f → PhasePoint rd (mf s f)
+  phase : 0 < mf s o.frequency
+  reference : ∀ f, o.referenceHz = some f → 0 < mf s f
 
 variable {t : ℝ} {s : ℝ → Source ℝ} {js : Source (Jet ℝ)}
 
@@ -27,7 +26,7 @@ theorem branches (o : Observer ℝ) (hs : SourceTracks t s js)
     (h : SmoothBranches (s t) o (rd t) (damp t)) : BranchTracks t s js o rd damp jr jd := by
   have hc := coordinates_source hs hm hn
   have hu := mf_source hs o.frequency
-  exact ⟨amplitude_source hc hr hd hu h.shape h.phase.positive h.amplitude,
+  exact ⟨amplitude_source hc hr hd hu h.shape h.phase,
     phase_source hc hr hd hu h.shape h.phase, gauge_source hc hr hd h.shape,
     fun f hf => phase_source hc hr hd (mf_source hs f) h.shape (h.reference f hf)⟩
 

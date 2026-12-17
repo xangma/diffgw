@@ -1,13 +1,12 @@
-import PhenomJoinProof
+import PhenomMovingJoin
 import PhenomMovingProof
-import PhenomPeakProof
 
 /-! IMRPhenomD with moving masses and spins. The slope of each matching
 correction follows the frequency jet along the changing source path. The
-signal and its reference can occupy different open phase intervals. -/
+signal and its reference can occupy different phase intervals or lie on the moving joins. -/
 namespace PhenomAssemblyProof
 open PhenomDAuthority PhenomProjectionProof PhenomSourceProof PhenomMovingProof
-open PhenomMixedProof PhenomPeakProof PhenomJoinProof
+open PhenomJetShift PhenomMovingJoin PhenomMixedProof PhenomPeakProof PhenomJoinProof
 attribute [local instance] PhenomProjectionProof.realScalar
 noncomputable section
 
@@ -17,15 +16,6 @@ structure Shape (c : Coordinates ℝ) (rd damp : ℝ) : Prop where
   ampOrder : ampLeft < peak c rd damp
   width : fitted c .gamma3 * damp ≠ 0
   gamma : |fitted c .gamma2| ≠ 1
-
-structure PhasePoint (rd u : ℝ) : Prop where
-  positive : 0 < u
-  left : phaseLeft ≠ u
-  right : rd/2 ≠ u
-
-structure AmpPoint (c : Coordinates ℝ) (rd damp u : ℝ) : Prop where
-  left : ampLeft ≠ u
-  right : peak c rd damp ≠ u
 
 variable {t : ℝ} {c : ℝ → Coordinates ℝ} {jc : Coordinates (Jet ℝ)}
 variable {u rd damp : ℝ → ℝ} {ju jr jd : Jet ℝ}
@@ -54,10 +44,9 @@ theorem gauge_source (hc : CoordinateTracks t c jc) (hr : Tracks t rd jr) (hd : 
     (ampLeft_pos.trans h.ampOrder) h.eta h.damp_ne
   exact ((fitted_source hc .alpha1).div hc.eta h.eta).add gauge.slope
 
-set_option maxHeartbeats 1500000 in
+set_option maxHeartbeats 5500000 in
 theorem amplitude_source (hc : CoordinateTracks t c jc) (hr : Tracks t rd jr) (hd : Tracks t damp jd)
-    (hu : Tracks t u ju) (h : Shape (c t) (rd t) (damp t)) (pos : 0 < u t)
-    (point : AmpPoint (c t) (rd t) (damp t) (u t)) :
+    (hu : Tracks t u ju) (h : Shape (c t) (rd t) (damp t)) (pos : 0 < u t) :
     Tracks t (fun v => amplitude (c v) (rd v) (damp v) (u v)) (amplitude jc jr jd ju) := by
   let l := Tracks.constant t ampLeft
   have r := peak_source hc hr hd h
@@ -67,28 +56,47 @@ theorem amplitude_source (hc : CoordinateTracks t c jc) (hr : Tracks t rd jr) (h
   have mid := collocation_tracks hu l r left.val (fitted_source hc .v2) right.val
     left.slope right.slope h.ampOrder
   have upper := amplitudeMR_fitted_source hc hu hr hd h.width
-  exact chooseNot l hu point.left (amplitudeInspiral_source hc hu pos)
-    (choose r hu point.right upper mid)
+  let p := frozen ampLeft
+  let z := amplitudePeak jr jd (fitted jc .gamma2) (fitted jc .gamma3)
+  let a := amplitudeInspiral (liftCoordinates jc) (Mixed.unit p)
+  let b := amplitudeMR (Mixed.unit z) (frozen jr) (frozen jd)
+    (frozen (fitted jc .gamma1)) (frozen (fitted jc .gamma2)) (frozen (fitted jc .gamma3))
+  have ord := ordered l r h.ampOrder
+  have last := choose_eq r hu upper mid (fun e =>
+    (amplitude_high e jr jd (fitted jc .gamma1) (fitted jc .gamma2) (fitted jc .gamma3)).symm.trans
+      (collocation_right ju p z (fitted jc .v2) a b ord e).symm)
+  refine chooseNot_eq l hu (amplitudeInspiral_source hc hu pos) last ?_
+  intro e
+  exact ((amplitude_low jc e).symm.trans
+    (collocation_left ju p z (fitted jc .v2) a b ord e).symm).trans (low_eq ord e).symm
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 5500000 in
 theorem phase_source (hc : CoordinateTracks t c jc) (hr : Tracks t rd jr) (hd : Tracks t damp jd)
-    (hu : Tracks t u ju) (h : Shape (c t) (rd t) (damp t)) (point : PhasePoint (rd t) (u t)) :
+    (hu : Tracks t u ju) (h : Shape (c t) (rd t) (damp t)) (pos : 0 < u t) :
     Tracks t (fun v => phase (c v) (rd v) (damp v) (u v)) (phase jc jr jd ju) := by
   let l := Tracks.constant t phaseLeft
   let r := hr.divConst 2
   have pr := phaseLeft_pos.trans h.phaseOrder
   have diff := (phaseInspiral_mixed hc l phaseLeft_pos h.eta).sub
     (phaseIntermediate_mixed hc l phaseLeft_pos h.eta)
-  have mid := ((phaseIntermediate_source hc hu point.positive h.eta).add diff.val).add
+  have mid := ((phaseIntermediate_source hc hu pos h.eta).add diff.val).add
     (diff.slope.mul (hu.sub l))
   have midR := phaseIntermediate_mixed hc r pr h.eta
   have ringR := phaseMR_mixed hc hr hd r pr h.eta h.damp_ne
-  have offset := (((midR.val.add diff.val).add (diff.slope.mul (r.sub l))).sub ringR.val)
+  have onMid := phaseIntermediate_source hc r pr h.eta
+  have onRing := phaseMR_source hc hr hd r pr h.eta h.damp_ne
+  have offset := (((onMid.add diff.val).add (diff.slope.mul (r.sub l))).sub onRing)
   have tangent := (midR.slope.add diff.slope).sub ringR.slope
-  have ring := phaseMR_source hc hr hd hu point.positive h.eta h.damp_ne
+  have ring := phaseMR_source hc hr hd hu pos h.eta h.damp_ne
   have upper := (ring.add offset).add (tangent.mul (hu.sub r))
-  exact chooseNot l hu point.left (phaseInspiral_source hc hu point.positive h.eta)
-    (chooseNot r hu point.right mid upper)
+  let p := frozen phaseLeft
+  let z := jr / frozen (2 : ℝ)
+  let diffJ := phaseInspiral (liftCoordinates jc) (Mixed.unit p) -
+    phaseIntermediate (liftCoordinates jc) (Mixed.unit p)
+  have last := chooseNot_eq r hu mid upper (phase_last jc jr jd ju z p diffJ.val diffJ.slope)
+  have ord := ordered l r h.phaseOrder
+  exact chooseNot_eq l hu (phaseInspiral_source hc hu pos h.eta) last
+    (fun e => (phase_first jc ju p e).trans (low_eq' ord e).symm)
 
 end
 end PhenomAssemblyProof

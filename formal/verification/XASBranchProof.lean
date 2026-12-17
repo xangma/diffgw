@@ -1,3 +1,4 @@
+import PhenomMovingJoin
 import XASIntrinsicProof
 
 /-! Selected intrinsic XAS branches, including independent, moving joins
@@ -49,86 +50,65 @@ theorem inspiral_phase (_hs : SourceTracks t s js)
     (((k ((0.6 : Rat) : ℝ)).mul (g 3)).mul (r.natPower 2))).add (((g 4).mul hu).divConst 2)))
   exact (pn.add tail).add (fit.div hc.eta eta.ne')
 
-/-- A moving frequency stays strictly on the same side of each moving join. -/
-structure Interior (u l h : ℝ) : Prop where
-  order : l < h
-  left : u ≠ l
-  right : u ≠ h
+/-- A join is safe along the actual direction when the two one-sided
+jets agree. Strictly interior evaluations discharge both implications. -/
+structure ShapeMatch (s : Source (Jet ℝ)) (p : Fits (Jet ℝ)) (u : Jet ℝ) : Prop where
+  left_ne : u.val = (p .ampLeft).val → (denominator p u).val ≠ 0
+  right_ne : u.val = (p .ampRight).val → (denominator p u).val ≠ 0
+  left : u.val = (p .ampLeft).val →
+    ampPseudoPN u s.coords.eta s.coords.delta s.chi1 s.chi2 #v[p (.rho 0),p (.rho 1),p (.rho 2)] =
+      Scalar.powQ u (7/6) / denominator p u
+  right : u.val = (p .ampRight).val →
+    Scalar.powQ u (7/6) / denominator p u =
+      ringAmp u (p .rd) (p .damp) (p .width / p .damp) (p .lam) (p .ringHeight)
+
+structure PhaseMatch (s : Source (Jet ℝ)) (p : Fits (Jet ℝ)) (u : Jet ℝ) : Prop where
+  left : u.val = (p .phaseLeft).val →
+    insp s.coords p u =
+      (intermediate (q 1) u s.coords.eta (p .rd) (p .damp) (p (.ring 4)) (five p .mid))[1]
+  right : u.val = (p .phaseRight).val →
+    (intermediate (q 1) u s.coords.eta (p .rd) (p .damp) (p (.ring 4)) (five p .mid))[1] =
+      (ringPhase u s.coords.eta (p .rd) (p .damp) (q 1) (five p .ring))[1] + p .dt*u + p .dphi
 
 private def pick {A : Type} [Scalar A] (v l h a b c : A) :=
   match branch v l h with | 0 => a | 1 => b | _ => c
 
-private theorem pick_eq {l h : ℝ → ℝ} {jl jh : Jet ℝ} (hu : Tracks t u ju)
-    (hl : Tracks t l jl) (hh : Tracks t h jh)
-    (reg : Interior (u t) (l t) (h t)) :
-    ∀ᶠ v in 𝓝 t, branch (u v) (l v) (h v) = branch ju jl jh := by
-  have eq : branch ju jl jh = branch (u t) (l t) (h t) := by
-    change branch ju.val jl.val jh.val = _
-    rw [hu.value, hl.value, hh.value]
-  rw [eq]
-  have stable {a : ℝ → ℝ} {ja : Jet ℝ} (ha : Tracks t a ja) (hn : u t ≠ a t) :
-      ∀ᶠ v in 𝓝 t, Ops.le (u v) (a v) = Ops.le (u t) (a t) := by
-    have cu := hu.deriv.continuousAt
-    have ca := ha.deriv.continuousAt
-    rcases hn.lt_or_gt with lt | gt
-    · filter_upwards [cu.eventually_lt ca lt] with v hv
-      change (!decide (a v < u v)) = (!decide (a t < u t))
-      simp [not_lt.mpr lt.le, not_lt.mpr hv.le]
-    · filter_upwards [ca.eventually_lt cu gt] with v hv
-      change (!decide (a v < u v)) = (!decide (a t < u t))
-      simp [gt,hv]
-  filter_upwards [stable hl reg.left, stable hh reg.right] with v a b
-  simp only [branch,a,b]
+private theorem pick_eq {A : Type} [Scalar A] (v l h a b c : A) :
+    pick v l h a b c =
+      if !Scalar.lt l v then a else if !Scalar.lt h v then b else c := by
+  unfold pick branch
+  change (match (if !Scalar.lt l v then 0 else if !Scalar.lt h v then 1 else 2 : Nat) with
+    | 0 => a | 1 => b | _ => c) = _
+  split_ifs <;> rfl
 
 private theorem picked {l h a b c : ℝ → ℝ} {jl jh ja jb jc : Jet ℝ}
     (hu : Tracks t u ju) (hl : Tracks t l jl) (hh : Tracks t h jh)
-    (reg : Interior (u t) (l t) (h t))
-    (ha : Tracks t a ja) (hb : l t < u t → u t < h t → Tracks t b jb) (hc : Tracks t c jc) :
+    (order : l t < h t)
+    (ha : Tracks t a ja) (hb : l t ≤ u t → u t ≤ h t → Tracks t b jb) (hc : Tracks t c jc)
+    (left : ju.val = jl.val → ja = jb) (right : ju.val = jh.val → jb = jc) :
     Tracks t (fun v => pick (u v) (l v) (h v) (a v) (b v) (c v))
       (pick ju jl jh ja jb jc) := by
-  have stable := pick_eq hu hl hh reg
-  have eq := stable.self_of_nhds
-  have transfer {d : ℝ → ℝ} {jd : Jet ℝ} (hd : Tracks t d jd)
-      (ek : pick ju jl jh ja jb jc = jd)
-      (ev : ∀ᶠ v in 𝓝 t, pick (u v) (l v) (h v) (a v) (b v) (c v) = d v) :
-      Tracks t (fun v => pick (u v) (l v) (h v) (a v) (b v) (c v)) (pick ju jl jh ja jb jc) := by
-    rw [ek]
-    exact ⟨hd.value.trans ev.self_of_nhds.symm, hd.deriv.congr_of_eventuallyEq ev⟩
-  cases hk : branch ju jl jh with
-  | zero =>
-    apply transfer ha (by simp [pick,hk])
-    filter_upwards [stable] with v hv using by simp [pick,hv,hk]
-  | succ n => cases n with
-    | zero =>
-      have mid : l t < u t ∧ u t < h t := by
-        rw [hk] at eq
-        change (if !decide (l t < u t) then 0 else if !decide (h t < u t) then 1 else 2) = (1 : Nat) at eq
-        rcases reg.left.lt_or_gt with lt | gt
-        · simp [not_lt.mpr lt.le] at eq
-        rcases reg.right.lt_or_gt with lt | gt'
-        · exact ⟨gt,lt⟩
-        simp [gt,gt'] at eq
-      apply transfer (hb mid.1 mid.2) (by simp [pick,hk])
-      filter_upwards [stable] with v hv using by simp [pick,hv,hk]
-    | succ n =>
-      apply transfer hc (by simp [pick,hk])
-      filter_upwards [stable] with v hv using by simp [pick,hv,hk]
+  simp only [pick_eq]
+  exact PhenomMovingJoin.chooseNot_on hl hu (fun _ => ha)
+    (fun lo => PhenomMovingJoin.chooseNot_on hh hu (hb lo) (fun _ => hc) right) (fun e =>
+    (left e).trans (PhenomMovingJoin.low_eq' (PhenomMovingJoin.ordered hl hh order) e).symm)
 
 structure ShapeDomain (p : Fits ℝ) (u : ℝ) : Prop where
   pos : 0 < u
   damp : p .damp ≠ 0
   width : p .width ≠ 0
-  joins : Interior u (p .ampLeft) (p .ampRight)
+  order : p .ampLeft < p .ampRight
   nonzero : p .ampLeft < u → u < p .ampRight → denominator p u ≠ 0
 
 structure PhaseDomain (p : Fits ℝ) (u : ℝ) : Prop where
   pos : 0 < u
   damp : p .damp ≠ 0
-  joins : Interior u (p .phaseLeft) (p .phaseRight)
+  order : p .phaseLeft < p .phaseRight
 
 theorem shape_parameters (hs : SourceTracks t s js)
     (hc : CoordinateTracks t (fun v => (s v).coords) js.coords)
-    (hu : Tracks t u ju) (hp : FitTracks t p jp) (dom : ShapeDomain (p t) (u t)) :
+    (hu : Tracks t u ju) (hp : FitTracks t p jp) (dom : ShapeDomain (p t) (u t))
+    (matched : ShapeMatch js jp ju) :
     Tracks t (fun v => shape (s v) (p v) (u v)) (shape js jp ju) := by
   let k := Tracks.constant t
   let left := hp .ampLeft
@@ -143,15 +123,23 @@ theorem shape_parameters (hs : SourceTracks t s js)
   have positive (x : ℝ) : 1 + natPower x 2 ≠ 0 := by rw [Tracks.natPower_real]; positivity
   let bottom := w.mul ((k 1).add (z.natPower 2))
   let ring := top.div bottom (mul_ne_zero nw (positive _))
-  let x := (hu.sub left).div (right.sub left) (sub_pos.mpr dom.joins.order).ne'
+  let x := (hu.sub left).div (right.sub left) (sub_pos.mpr dom.order).ne'
   let coefficients := five_series hp .quartic x
-  exact picked hu left right dom.joins (inspiral_shape hs hc hu dom.pos hp)
-    (fun a b => (hu.powQ (7/6) dom.pos).div coefficients (dom.nonzero a b)) ring
+  have nz (a : p t .ampLeft ≤ u t) (b : u t ≤ p t .ampRight) : denominator (p t) (u t) ≠ 0 := by
+    rcases a.eq_or_lt with e | lt
+    · have h := matched.left_ne (by rw [hu.value, left.value, e])
+      exact fun hz => h (coefficients.value.trans hz)
+    rcases b.eq_or_lt with e | gt
+    · have h := matched.right_ne (by rw [hu.value, right.value, e])
+      exact fun hz => h (coefficients.value.trans hz)
+    exact dom.nonzero lt gt
+  exact picked hu left right dom.order (inspiral_shape hs hc hu dom.pos hp)
+    (fun a b => (hu.powQ (7/6) dom.pos).div coefficients (nz a b)) ring matched.left matched.right
 
 theorem raw_parameters (hs : SourceTracks t s js)
     (hc : CoordinateTracks t (fun v => (s v).coords) js.coords)
     (hu : Tracks t u ju) (hp : FitTracks t p jp) (dom : PhaseDomain (p t) (u t))
-    (eta : 0 < (s t).coords.eta) :
+    (matched : PhaseMatch js jp ju) (eta : 0 < (s t).coords.eta) :
     Tracks t (fun v => raw (s v) (p v) (u v)) (raw js jp ju) := by
   let k := Tracks.constant t
   let b := fun i => hp (.mid i)
@@ -174,8 +162,8 @@ theorem raw_parameters (hs : SourceTracks t s js)
     (hu.powQ (2/3) dom.pos))).sub ((c 2).div hu dom.pos.ne')
   let r := ((ring.sub ((c 3).div three (nz 3.0 (by norm_num) 3))).add
     ((((c 4).mul (k 1)).div d dom.damp).mul zr.atan)).div hc.eta eta.ne'
-  exact picked hu (hp .phaseLeft) (hp .phaseRight) dom.joins (inspiral_phase hs hc hu dom.pos eta hp)
-    (fun _ _ => m) ((r.add ((hp .dt).mul hu)).add (hp .dphi))
+  exact picked hu (hp .phaseLeft) (hp .phaseRight) dom.order (inspiral_phase hs hc hu dom.pos eta hp)
+    (fun _ _ => m) ((r.add ((hp .dt).mul hu)).add (hp .dphi)) matched.left matched.right
 
 end
 end XASProof

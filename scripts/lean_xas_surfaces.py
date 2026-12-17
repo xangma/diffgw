@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 
 from scripts import verify_xas_author_fits as deposit
-from scripts.lean_xas_calibration import EXTRA, HEADER, SEEDS, probes, run_lean, tangents
+from scripts.lean_xas_calibration import AXES, CASES, EXTRA, HEADER, probes, run_lean, tangents
 from scripts.phenom_test_vectors import check
 
 VARIABLES = {"eta", "delta", "m1", "m2", "chi1", "chi2", "spin"}
@@ -123,16 +123,17 @@ def check_asset(asset, write=False):
         expr = f"sourceSurface s row_{k}" if k in EXTRA else f"surfaces table s .{k}"
         lines.append(f"  emitFit ({expr})")
     lines.append("#eval do")
-    lines.extend(f"  probe (source {seed})" for seed in SEEDS.values())
+    sources = {f"{label}_{axis}": case.source(axis) for label, case in CASES.items() for axis in AXES}
+    lines.extend(f"  probe {source}" for source in sources.values())
     lines.append(probes(direct=True))
     outputs = run_lean("\n".join(lines))
-    fit_count = len(rows) * len(SEEDS)
-    data = {name: {} for name in SEEDS}
-    keys = [(axis, key) for axis in SEEDS for key in rows]
-    for (axis, key), pair in zip(keys, outputs[:fit_count], strict=True):
+    fit_count = len(rows) * len(sources)
+    data = {name: {} for name in sources}
+    keys = [(name, key) for name in sources for key in rows]
+    for (name, key), pair in zip(keys, outputs[:fit_count], strict=True):
         if len(pair) != 2:
             raise ValueError("unexpected Lean fit result")
-        data[axis][key] = pair
+        data[name][key] = pair
     waveform = tangents(outputs[fit_count:])
     check("phenomxas_fit_jets", lambda: {"source_sha256": deposit.SHA256, **data}, write)
     check("phenomxas_calibration", lambda: waveform, write)

@@ -133,7 +133,9 @@ find an interior stencil; it raises if none is found. A center on or within
 floating-point resolution of a knot or switch, or at a physical spin endpoint,
 is rejected. Tests check the guard and stencil convergence. They compare
 derivatives on each side of moving joins without assigning a derivative at a
-join. Opt-in tapers remain outside this qualification.
+join. The [Lean source derivative proof](lean-proofs.md) separately covers
+the joins themselves by matching the two branch values and derivatives.
+Opt-in tapers remain outside this qualification.
 
 ## Implementation mapping
 

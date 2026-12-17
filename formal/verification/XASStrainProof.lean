@@ -31,6 +31,13 @@ structure ObserverTracks (t : ℝ) (o : ℝ → Observer ℝ) (jo : Observer (Je
   phic : Tracks t (fun v => (o v).phic) jo.phic
   ref : ReferenceTracks t o jo
 
+/-- For externally supplied coefficients, check the incident branches only
+at the actual signal and reference. Calibration proves these conditions. -/
+structure Matched (s : Source (Jet ℝ)) (p : Fits (Jet ℝ)) (o : Observer (Jet ℝ)) : Prop where
+  amp : ShapeMatch s p (mass s * o.frequency)
+  phase : PhaseMatch s p (mass s * o.frequency)
+  ref : ∀ f, o.referenceHz = some f → PhaseMatch s p (mass s * f)
+
 structure Regular (s : Source ℝ) (p : Fits ℝ) (o : Observer ℝ) : Prop where
   m1 : 0 < s.m1
   m2 : 0 < s.m2
@@ -67,20 +74,20 @@ theorem scale_parameters {m f d e : ℝ → ℝ} {jm jf jd je : Jet ℝ}
       positivity)).ne'
 
 theorem amplitude_parameters (hs : SourceTracks t s js) (hp : FitTracks t p jp)
-    (ho : ObserverTracks t o jo) (h : Regular (s t) (p t) (o t)) :
+    (ho : ObserverTracks t o jo) (h : Regular (s t) (p t) (o t)) (hmatches : Matched js jp jo) :
     Tracks t (fun v => XASAuthority.amplitude (s v) (p v) (o v)) (XASAuthority.amplitude js jp jo) := by
   let hc := coordinates_source hs h.m1 h.m2
   let hm := massSec_source hs
-  let ha := shape_parameters hs hc (hm.mul ho.f) hp h.amp
+  let ha := shape_parameters hs hc (hm.mul ho.f) hp h.amp hmatches.amp
   exact (scale_parameters ho.f hm ho.dist hc.eta h.f h.massPos h.dist h.etaPos).mul ha
 
 theorem phase_parameters (hs : SourceTracks t s js) (hp : FitTracks t p jp)
-    (ho : ObserverTracks t o jo) (h : Regular (s t) (p t) (o t)) :
+    (ho : ObserverTracks t o jo) (h : Regular (s t) (p t) (o t)) (hmatches : Matched js jp jo) :
     Tracks t (fun v => XASAuthority.phase (s v) (p v) (o v)) (XASAuthority.phase js jp jo) := by
   let k := Tracks.constant t
   let hc := coordinates_source hs h.m1 h.m2
   let hm := massSec_source hs
-  let sig := raw_parameters hs hc (hm.mul ho.f) hp h.phase h.etaPos
+  let sig := raw_parameters hs hc (hm.mul ho.f) hp h.phase hmatches.phase h.etaPos
   let shift := hm.mul (hp .shift)
   let time := (((k 2).mul (k Real.pi)).mul ho.f).mul ho.tc
   let orbit := (k 2).mul ho.phic
@@ -92,7 +99,7 @@ theorem phase_parameters (hs : SourceTracks t s js) (hp : FitTracks t p jp)
     exact ((((sig.sub (k 0)).add (shift.mul (ho.f.sub (k 0)))).add time).sub orbit).add offset
   | present r jr hr eq je =>
     simp only [eq,je, Option.map_some]
-    let ref := raw_parameters hs hc (hm.mul hr) hp (h.ref _ (eq t)) h.etaPos
+    let ref := raw_parameters hs hc (hm.mul hr) hp (h.ref _ (eq t)) (hmatches.ref _ je) h.etaPos
     exact ((((sig.sub ref).add (shift.mul (ho.f.sub hr))).add time).sub orbit).add offset
 
 theorem polarization_parameters {a ψ i : ℝ → ℝ} {ja jψ ji : Jet ℝ}
@@ -107,7 +114,7 @@ theorem polarization_parameters {a ψ i : ℝ → ℝ} {ja jψ ji : Jet ℝ}
 /-- All five real outputs of the full composition, in any smooth direction
 through the component masses, spins, observation and supplied fit data. -/
 theorem strain_parameters (hs : SourceTracks t s js) (hp : FitTracks t p jp)
-    (ho : ObserverTracks t o jo) (h : Regular (s t) (p t) (o t)) :
+    (ho : ObserverTracks t o jo) (h : Regular (s t) (p t) (o t)) (hmatches : Matched js jp jo) :
     StrainDerivatives t (fun v => XASAuthority.waveform (s v) (p v) (o v))
       (tangent js jp jo) := by
   let z := fun v => strain (XASAuthority.amplitude (s v) (p v) (o v))
@@ -123,8 +130,8 @@ theorem strain_parameters (hs : SourceTracks t s js) (hp : FitTracks t p jp)
     rw [ho.f.value]
     change (!decide ((0 : ℝ) < (o t).frequency)) = false
     simp [h.f]
-  have hd := (polarization_parameters (amplitude_parameters hs hp ho h)
-    (phase_parameters hs hp ho h) ho.inc).derivatives
+  have hd := (polarization_parameters (amplitude_parameters hs hp ho h hmatches)
+    (phase_parameters hs hp ho h hmatches) ho.inc).derivatives
   unfold tangent
   simp only [XASAuthority.waveform, unmask, Bool.false_eq_true, ↓reduceIte]
   exact ⟨hd.plusRe.congr_of_eventuallyEq (localEq.mono fun v hv => congrArg Strain.plusRe hv),

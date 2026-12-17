@@ -453,9 +453,10 @@ polarization's inclination factor, the scalar reference computes
 where `Psi_M=u*phi'(u)-u_ref*phi'(u_ref)
 +tshift_sec*(f-f_ref)`. The reference terms are absent when `f_ref` is
 absent. At `f=f_ref`, `Psi_M=0` exactly. A prime here means differentiation
-with respect to dimensionless `u`. These formulas apply only to smooth
-positive-frequency branch interiors; neither `f` nor `f_ref` may lie on a
-moving join. The [maintained test](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomxas_waveform_math_reference.py)
+with respect to dimensionless `u`. The closed-form numerical check uses
+positive frequencies away from moving joins. The [Lean proof](lean-proofs.md)
+also covers equality at a join for the calibrated waveform.
+The [maintained test](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomxas_waveform_math_reference.py)
 checks the similarity for both frontends at equal and unequal masses, and
 compares the closed full-carrier mass tangent against Torch/JAX automatic
 derivatives through carrier construction at unequal mass, across amplitude
@@ -487,17 +488,27 @@ of mass ratio or spin. Lean reconstructs all 35 entries consumed by
 the waveform, including the inverse-amplitude quartic, both phase offsets
 and the time alignment.
 
-At $q=5$, $\chi_1=0.5$, $\chi_2=-0.3$ and total mass $60 M_\odot$, the
-[intrinsic derivative test](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomxas_waveform_math_reference.py)
-compares Torch and JAX automatic derivatives with the archived Lean
-derivatives of both complex polarizations and the unwrapped phase.
-It varies each of the three intrinsic coordinates at fixed total mass
-and physical frequency. The probes use 60, 150 and 315 Hz with a 132 Hz
-reference. The [assembly test](https://github.com/xangma/diffgw/blob/main/tests/test_lean_xas_assembly.py)
+The [intrinsic derivative test](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomxas_waveform_math_reference.py)
+compares Torch and JAX with archived Lean values and derivatives of both
+complex polarizations and the unwrapped phase.
+
+| $q$ | $(m_1,m_2)$ in $M_\odot$ | $(\chi_1,\chi_2)$ | Reference phase |
+| --- | --- | --- | --- |
+| 2 | (40, 20) | (0.75, 0.55) | 30 Hz, inspiral |
+| 3 | (90, 30) | (−0.4, −0.6) | No reference |
+| 5 | (50, 10) | (0.5, −0.3) | 132 Hz, intermediate |
+| 8 | (64, 8) | (−0.8, 0.2) | 230 Hz, ringdown |
+
+For each source, Lean selects three interior frequencies and a pair at
+$0.999 f_j$ and $1.001 f_j$ around each of the four joins $f_j$.
+The test holds those frequencies in Hz and total mass fixed while varying
+$q$, $\chi_1$ and $\chi_2$ separately. Each backend checks 44 waveform
+samples and 132 directional derivatives. The numerical pairs test both
+sides of each switch. Lean proves equality of the values and derivatives
+at the joins themselves under the [theorem assumptions](lean-proofs.md).
+The [assembly test](https://github.com/xangma/diffgw/blob/main/tests/test_lean_xas_assembly.py)
 uses neighboring author samples as a separate numerical cross-check.
-The [real derivative theorem and smoothness conditions](lean-proofs.md)
-are independent of this choice of probes. Neither check determines the
-physical accuracy of the empirical fits.
+These checks do not determine the physical accuracy of the empirical fits.
 
 | Component ID | Evidence | Native relationship | Maintained check |
 | --- | --- | --- | --- |
