@@ -279,6 +279,35 @@ for values and $2\times10^{-7}$ for derivatives. These comparisons probe
 both sides of a transition. The [continuity proofs](lean-proofs.md)
 explain why the amplitude map can have a corner at the transition itself.
 
+### Equal masses and mode support
+
+The [boundary tests](https://github.com/xangma/diffgw/blob/main/tests/test_lean_phenomhm_carrier.py)
+compare Torch and JAX with [Lean values](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomhm_boundaries.py)
+for the six projected modes and their sum. They use both transition
+settings, the orbital reference phase at 52 Hz and the legacy Fourier
+convention. Each backend checks 156 samples, including directional
+derivatives at 96 of them.
+
+| Samples | Boundary | What the test checks |
+| ---: | --- | --- |
+| 56 | Equal masses | Exchanging spins multiplies mode $m$ by $(-1)^m$. Odd modes vanish for equal spins. The retained $(3,3)$ amplitude also vanishes for unequal spins. |
+| 48 | $(m_1-m_2)/(m_1+m_2)=10^{-3},10^{-6}$ | Strain and directional derivatives as the ordered masses approach equality for three spin pairs. |
+| 48 | Each mode's mapped amplitude cutoff | Strain and directional derivatives at factors $1\pm10^{-6}$ around the edge. Only the crossing mode switches off. |
+| 4 | $(2,2)$ cutoff at $M_s f=0.2$ | The dominant mode remains active at equality. |
+
+For odd $m$, the mass difference sets the sign until the masses are
+equal, when the spin difference breaks the tie. With fixed body labels
+and $\chi_1<\chi_2$, the nonzero $(2,1)$ and $(4,3)$ modes therefore
+change sign at equality. The ordered limit test accounts for that sign
+and checks that each polarization approaches its equal-mass value as the
+fractional mass difference decreases from $10^{-3}$ to $10^{-6}$.
+
+For a mode with ringdown frequency $r_{\ell m}$ in total-mass units, the
+upper amplitude map is $g_A(u)=r_{22}+u-r_{\ell m}$. The two support
+probes therefore bracket $u=r_{\ell m}+0.2-r_{22}$. The derivative
+calculations vary both masses, both spins and the observer parameters.
+At mass equality and at the cutoff itself the tests check values only.
+
 ### Implementation closure — 2026-09-28
 
 The bounded implementation review is **closed for the 22 recorded

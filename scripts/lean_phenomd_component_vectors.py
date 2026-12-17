@@ -1,10 +1,35 @@
 """Lean inputs/values for D amplitude, phase, remnant and QNM unit-level grids."""
 from functools import lru_cache
+import math
+import struct
+
 from scripts.phenom_test_vectors import check, read
 
 CASES = ((30.,30.,0.,0.), (45.,15.,.45,-.25), (60.,15.,.99,.99),
          (75.,25.,.8,.6), (15.,45.,-.25,.45),(150.,1.,.999,.999),(1000.,1.,1.,1.))
 SPINS = (-.7312,-.1234,.1234,.7312,-.999,-.998,-.9941,-.994,.994,.9941,.998,.999,-.9971,.9971)
+
+
+# A common degree-five knot on both signed continuation curves in
+# x = -log(1-|a|). Keep the exact binary64 spin when passing it to Lean.
+SPLINE_KNOT = .9970146173810889
+SWITCH = .994
+CAP = .999
+STEP = 1e-7
+KNOTS = (0., -.72, .72, -.992, .992, -SPLINE_KNOT, SPLINE_KNOT)
+BOUNDARIES = (*KNOTS, -SWITCH, SWITCH, -CAP, CAP)
+SIDES = tuple(a + sign*STEP for a in BOUNDARIES for sign in (-1, 1))
+ADJACENT = tuple(math.nextafter(a, sign) for a in (-SWITCH, SWITCH) for sign in (-1., 1.))
+SPINS += (*KNOTS, *SIDES, *ADJACENT)
+
+# Reach both signs of the cap with physical component spins. These large
+# ratios are numerical stress cases outside the model calibration range.
+REMNANT_EDGES = (-.72, .72, -SWITCH, SWITCH, -SPLINE_KNOT, SPLINE_KNOT, -CAP, CAP)
+
+
+def _float(value):
+    bits, = struct.unpack(">Q", struct.pack(">d", value))
+    return f"(Float.ofBits {bits})"
 
 
 def _produce():
@@ -62,11 +87,56 @@ def _produce():
 """]
     for fit in authority.FITS:
         s.append(f'  emit (tag "{fit}") [get .{fit}]')
-    s.append("#eval do")
+    s.append("""
+-- Choose inputs by bisecting the independent Lean final-spin fit. No
+-- backend values or fitted waveform residuals enter these probes.
+def rawSpin (s : Source Float) := finalSpin s.coords.eta s.coords.spin
+def sourceAt (ratio target : Float) : Source Float := Id.run do
+  let source (x : Float) : Source Float := ⟨ratio,1,x,0⟩
+  let mut lo : Float := -1
+  let mut hi : Float := 1
+  for _ in [0:56] do
+    let mid := (lo + hi) / 2
+    let a := rawSpin (source mid)
+    if a == target then return source mid
+    if a < target then lo := mid else hi := mid
+  return source ((lo + hi) / 2)
+
+def edgeProbe (key : String) (ratio target : Float) (tangent : Bool) : IO Unit := do
+  let s := sourceAt ratio target
+  if (rawSpin s - target).abs > 1e-14 then
+    throw (IO.userError "unreachable final spin")
+  let rem := remnantQNM kerrData s
+  emit key ([s.m1,s.m2,s.chi1,s.chi2,rawSpin s] ++ rems rem)
+  if tangent then
+    emit (key ++ ".chi1") (remSlopes (remnantQNM kerrData (liftSource s ⟨0,0,1,0⟩)))
+
+-- Use exactly the same source and remnant mass on each side of the
+-- compatibility switch. Vary only the input to the signed Kerr lookup.
+def adjacentProbe (key : String) (ratio target spin : Float) : IO Unit := do
+  let s := sourceAt ratio target
+  let total := s.m1+s.m2
+  let mass := finalMass total (radiated s.coords.eta s.coords.spinHat)
+  let some (rd,damp) := cyclicQNM kerrData spin | throw (IO.userError "missing QNM data")
+  emit key [spin, qnmTotalMass total mass rd, qnmTotalMass total mass damp]
+
+#eval do""")
     for i,c in enumerate(CASES):
         s.append(f'  seriesProbe "{i}" {authority._source(c)}')
     for i,spin in enumerate(SPINS):
-        s += [f"  let a : Jet Float := ⟨{spin},1⟩",f'  emit "qnm.{i}" ((cyclicQNM kerrData a).toList.flatMap (fun (p : Jet Float × Jet Float) => [p.1.val,p.2.val,p.1.slope,p.2.slope]))']
+        s += [f"  let a : Jet Float := ⟨{_float(spin)},1⟩",
+              f'  emit "qnm.{i}" ((cyclicQNM kerrData a).toList.flatMap',
+              '    (fun (p : Jet Float × Jet Float) => [p.1.val,p.2.val,p.1.slope,p.2.slope]))']
+    for edge in REMNANT_EDGES:
+        ratio = 31 if abs(edge) == .72 else 8191
+        for side in (-1, 1):
+            s.append(f'  edgeProbe "edge.{edge}.{side}" {ratio} {_float(edge+side*STEP)} true')
+        if abs(edge) in (CAP, SWITCH):
+            s.append(f'  edgeProbe "edge.{edge}.0" {ratio} {_float(edge)} false')
+        if abs(edge) == SWITCH:
+            for side in (-1, 1):
+                neighbor = math.nextafter(edge, side)
+                s.append(f'  adjacentProbe "switch.{edge}.{side}" {ratio} {_float(edge)} {_float(neighbor)}')
     src = "\n".join([*s,"end PhenomDProbe",""])
     return {k:list(v) for k,v in authority._compile_expectations(src).values.items()}
 

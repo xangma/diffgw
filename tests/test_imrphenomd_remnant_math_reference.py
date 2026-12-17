@@ -7,13 +7,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-sp = pytest.importorskip("sympy")
-pytest.importorskip("mpmath")
-pytest.importorskip("scipy")
-
-from diffgw_reference import imrphenomd_remnant as ref
-
-
 from scripts import lean_phenomd_component_vectors as lean
 
 
@@ -65,8 +58,16 @@ def backend(request, reference_device):
         jax.config.update("jax_enable_x64", previous)
 
 
+def _paper_reference():
+    pytest.importorskip("sympy")
+    from diffgw_reference import imrphenomd_remnant
+
+    return imrphenomd_remnant
+
+
 def inherited_expressions():
     """Bind production's extra inherited digits explicitly to paper algebra."""
+    ref = _paper_reference()
     from diffgw_core.fits import (
         FINAL_SPIN_ETA_POLY, FINAL_SPIN_S_COEFFS, ERAD_ETA_NUMERATOR,
         ERAD_S_NUMERATOR, ERAD_S_DENOMINATOR,
@@ -86,6 +87,7 @@ def inherited_expressions():
 
 
 def bound_expressions(*, inherited=True):
+    ref = _paper_reference()
     total, eta, spin, s_hat = ref.coordinates()
     a, energy = inherited_expressions() if inherited else (
         ref.final_spin_expr(), ref.radiated_fraction_expr())
@@ -95,6 +97,7 @@ def bound_expressions(*, inherited=True):
 
 
 def substitutions(case):
+    ref = _paper_reference()
     return dict(zip((ref.M1, ref.M2, ref.CHI1, ref.CHI2), map(ref.exact, case)))
 
 
@@ -113,6 +116,7 @@ def generated_cyclic_qnm(name, array, spin):
 
 
 def test_component_bindings_are_complete_and_resolve():
+    ref = _paper_reference()
     assert set(ref.COMPONENT_BINDINGS) == set(ref.COMPONENT_SOURCES)
     for binding in ref.COMPONENT_BINDINGS.values():
         assert callable(getattr(ref, binding["reference"]))
@@ -127,6 +131,8 @@ def test_component_bindings_are_complete_and_resolve():
 
 
 def test_paper_decimal_transcription_and_limiting_cases():
+    ref = _paper_reference()
+    import sympy as sp
     assert ref.SOURCES["husa2016"]["arxiv"] == "1508.07250v2"
     assert set(ref.COMPONENT_IDS.values()) == set(ref.COMPONENT_SOURCES)
     assert all(isinstance(ref.exact(c), sp.Rational) for row in (
@@ -145,6 +151,7 @@ def test_paper_decimal_transcription_and_limiting_cases():
 
 def test_inherited_digits_are_separate_from_printed_fits():
     """Audit every printed fit digit; only the spin eta*S² term disagrees."""
+    ref = _paper_reference()
     from diffgw_core.fits import (
         FINAL_SPIN_ETA_POLY, FINAL_SPIN_S_COEFFS, ERAD_ETA_NUMERATOR,
         ERAD_S_NUMERATOR, ERAD_S_DENOMINATOR,
@@ -177,6 +184,8 @@ def test_inherited_digits_are_separate_from_printed_fits():
 
 def test_historical_b2_difference_has_a_bounded_symbolic_effect():
     """Isolate the compatibility coefficient without altering the paper spec."""
+    ref = _paper_reference()
+    import sympy as sp
     from diffgw_core.fits import FINAL_SPIN_S_COEFFS
 
     inherited_b2 = str(FINAL_SPIN_S_COEFFS[1][0])
@@ -214,6 +223,8 @@ def test_remnant_against_published_and_inherited_equations(backend, case):
 
 @pytest.mark.parametrize("spin", (-0.7312, -0.1234, 0.1234, 0.7312))
 def test_qnm_interpolation_and_mass_units(backend, spin):
+    ref = _paper_reference()
+    import sympy as sp
 
     _, _, qnm, array = backend
     expected = lean.qnm_at(spin)[:2]
@@ -227,6 +238,8 @@ def test_qnm_interpolation_and_mass_units(backend, spin):
 
 
 def test_qnm_reference_rejects_unvalidated_extrapolation():
+    pytest.importorskip("scipy")
+    ref = _paper_reference()
     with pytest.raises(ValueError, match="outside"):
         ref.natural_cubic_qnm((-.9, 0, .9), ((.04, .01), (.06, .01), (.1, .008)), 1.)
 
@@ -273,6 +286,7 @@ def test_remnant_high_spin_and_clamp_policy(backend, case, clamped):
 
 def test_qnm_schwarzschild_against_author_published_datum(backend):
     """Berti's s2l2.dat row 0 is in 2M angular units, not cyclic units."""
+    ref = _paper_reference()
     _, _, qnm, array = backend
     assert ref.SOURCES["berti_schwarzschild"]["row"] == 0
     expected = np.array([float(value) for value in
@@ -397,3 +411,119 @@ def test_remnant_spin_and_qnm_spin_derivative(backend):
                                             chi1, array(case[3]))
         actual = np.array(jax.jacfwd(fn)(array(case[2])), dtype=float)
     np.testing.assert_allclose(actual, expected, rtol=2e-9, atol=2e-10)
+
+
+def _slopes(name, function, x):
+    """Elementwise derivatives of each independent channel in a vector of probes."""
+    if name == "torch":
+        import torch
+        x = x.detach().requires_grad_()
+        return [torch.autograd.grad(channel.sum(), x, retain_graph=True)[0]
+                for channel in function(x)]
+    import jax
+    import jax.numpy as jnp
+    return jax.jvp(function, (x,), (jnp.ones_like(x),))[1]
+
+
+def _columns(name, channels):
+    return np.stack([x.detach().cpu().numpy() if name == "torch" else np.asarray(x)
+                     for x in channels], axis=-1)
+
+
+def test_kerr_boundary_grid_uses_actual_knots():
+    from diffgw_core.kerr_qnm_220_data import KNOTS_220, KNOTS_2M20
+    from diffgw_core.qnm_data import KNOT_SPINS
+
+    for spin in lean.KNOTS:
+        if abs(spin) < lean.SWITCH:
+            assert spin in KNOT_SPINS
+        else:
+            knots = KNOTS_220 if spin > 0 else KNOTS_2M20
+            x = -np.log1p(-abs(spin))
+            assert min(abs(x-k) for k in knots) <= np.spacing(x)
+
+
+def test_kerr_knot_and_switch_values(backend):
+    """Treat equality and both binary64 neighbors of the .994 switch as values."""
+    name, _, qnm, array = backend
+    spins = (*lean.BOUNDARIES, *lean.SIDES, *lean.ADJACENT)
+    expected = np.array([lean.qnm_at(a)[:2] for a in spins])
+    np.testing.assert_allclose(_columns(name, qnm(array(spins))), expected,
+                               rtol=3e-12, atol=2e-12)
+
+
+def test_kerr_knot_and_side_slopes(backend):
+    """Simple spline knots are smooth. Exclude exact switches and caps from AD."""
+    name, _, qnm, array = backend
+    spins = (*lean.KNOTS, *lean.SIDES)
+    expected = np.array([lean.qnm_at(a)[2:] for a in spins])
+    actual = _columns(name, _slopes(name, qnm, array(spins)))
+    # At large negative spins neighboring damping coefficients nearly agree.
+    # Resolve differences to one ULP of the damping per de Boor stage, divided
+    # by the local knot spacing and scaled by |dx/da| = 1/(1-|a|).
+    from diffgw_core.kerr_qnm_220_data import DEGREE, KNOTS_2M20
+    np.testing.assert_allclose(actual[:, 0], expected[:, 0], rtol=2e-10)
+    for spin, value, target in zip(spins, actual[:, 1], expected[:, 1], strict=True):
+        atol = 0.
+        if spin < -lean.SWITCH:
+            i = np.searchsorted(KNOTS_2M20, -np.log1p(spin), side="right")
+            width = KNOTS_2M20[i] - KNOTS_2M20[i-1]
+            atol = DEGREE * np.spacing(lean.qnm_at(spin)[1]) / (width * (1 + spin))
+        np.testing.assert_allclose(value, target, rtol=2e-10, atol=atol, err_msg=f"spin={spin}")
+
+
+@pytest.mark.parametrize("edge", lean.REMNANT_EDGES)
+def test_remnant_boundary_sides(backend, edge):
+    """Propagate the primary spin through the fit, cap, lookup and mass scaling."""
+    name, model, _, array = backend
+    keys = [f"edge.{edge}.{side}" for side in (-1, 1)]
+    samples = np.array([lean.records()[key] for key in keys])
+    m1, m2, chi1, chi2, raw = samples[:, :5].T
+    assert np.all(np.abs(chi1) < 1)
+    np.testing.assert_allclose(raw-edge, [-lean.STEP, lean.STEP], rtol=0, atol=1e-14)
+
+    def remnant(x):
+        return model.remnant_properties(array(m1), array(m2), x, array(chi2))
+
+    values = _columns(name, remnant(array(chi1)))
+    np.testing.assert_allclose(values, samples[:, 5:], rtol=3e-11, atol=2e-12)
+    tangents = _columns(name, _slopes(name, remnant, array(chi1)))
+    expected = np.array([lean.records()[key+".chi1"] for key in keys])
+    np.testing.assert_allclose(tangents, expected, rtol=2e-9, atol=2e-10)
+    np.testing.assert_array_equal(tangents[:, 1] == 0, np.abs(raw) > lean.CAP)
+
+
+@pytest.mark.parametrize("edge", (-lean.CAP, lean.CAP))
+def test_remnant_cap_equality_value(backend, edge):
+    """The raw spin is at the cap, where no two-sided derivative is claimed."""
+    name, model, _, array = backend
+    sample = lean.records()[f"edge.{edge}.0"]
+    assert sample[4] == edge
+    values = model.remnant_properties(*(array(v) for v in sample[:4]))
+    np.testing.assert_allclose(_columns(name, values), sample[5:], rtol=3e-11, atol=2e-12)
+
+
+@pytest.mark.parametrize("edge", (-lean.SWITCH, lean.SWITCH))
+def test_remnant_switch_roundoff(backend, edge):
+    """Distinguish one-ULP fit disagreement from an incorrect lookup at that spin."""
+    name, model, _, array = backend
+    sample = lean.records()[f"edge.{edge}.0"]
+    assert sample[4] == sample[6] == edge
+    actual = _columns(name, model.remnant_properties(*(array(v) for v in sample[:4])))
+    np.testing.assert_allclose(actual[0], sample[5], rtol=3e-11, atol=2e-12)
+    spin = actual[1]
+    assert abs(spin - edge) <= np.spacing(abs(edge))
+
+    # For q=8191, chi1=.9940836830182123, both CPU frontends can land
+    # one ULP above +.994 while Lean lands on +.994. The resulting jump
+    # is real. Require the exact branch for the spin each frontend returns.
+    target = sample[7:]
+    if spin != edge:
+        side = 1 if spin > edge else -1
+        neighbor, *target = lean.records()[f"switch.{edge}.{side}"]
+        assert spin == neighbor
+    np.testing.assert_allclose(actual[2:], target, rtol=3e-11, atol=2e-12)
+    if abs(spin) > lean.SWITCH:
+        jump = actual[2:] - sample[7:]
+        assert np.all(np.abs(jump) > 1e-9)
+        print(f"{name} switch {edge} shifted to {spin}, total-mass QNM jump {jump}")

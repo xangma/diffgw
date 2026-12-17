@@ -204,6 +204,48 @@ parameter space is not established here. The
 high-spin inputs propagate through the complete complex waveform; the
 [phase reference](imrphenomd-phase.md) covers the intrinsic phase separately.
 
+### Interpolation boundaries and spin caps
+
+The [boundary tests](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomd_remnant_math_reference.py)
+check the spin lookup separately from the full remnant fit. The
+[Lean exporter](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_component_vectors.py)
+uses the archived inherited coefficients and QNM data. It passes spins
+by their binary64 bits to preserve adjacent representable values.
+
+- The direct lookup checks natural cubic knots at $0$, $\pm0.72$ and
+  $\pm0.992$, plus a knot on each signed degree-five spline near
+  $|a|=0.9970146173810889$. It checks values and slopes at the knots
+  and on either side. At $|a|=0.994$ the test includes both adjacent
+  floating-point values and enforces the cubic choice at equality.
+  This gives 37 direct values and 29 direct slopes per backend.
+- For the full remnant, Lean bisects the primary spin at fixed mass
+  ratio and $\chi_2=0$ to put the raw fitted spin $10^{-7}$ to either
+  side of each chosen boundary. Both backends differentiate the final
+  mass, capped spin, ringdown frequency and damping frequency with
+  respect to $\chi_1$. The capped spin has zero slope beyond the cap.
+  The full fit contributes 16 samples with derivatives and four
+  value-only samples at the cap and interpolation switch.
+- The large mass ratios $31$ and $8191$ let the probes reach both signs
+  of the fitted spin with physical component spins. They test the
+  numerical implementation outside the model's calibration range.
+
+For large negative spins, neighboring damping coefficients are close
+enough that subtraction loses precision. For the new damping-slope
+samples with $a<-0.994$, the relative tolerance of $2\times10^{-10}$
+includes an additional absolute allowance. It scales one binary64 step
+in the damping value by the spline degree, the inverse knot spacing in
+$x=-\log(1-|a|)$ and the coordinate derivative $1/(1-|a|)$.
+
+**Rounding at the switch.** With
+$(m_1,m_2,\chi_1,\chi_2)=(8191,1,0.9940836830182123,0)$, evaluating the same polynomial in
+different orders can give $0.994$ or the next higher binary64 spin.
+These select different tables. The corresponding total-mass ringdown
+and damping frequencies differ by about $1.48\times10^{-8}$ and
+$-4.29\times10^{-9}$, respectively. The value test bounds the spin
+difference to one representable step, then compares the frequencies
+with Lean at the exact returned spin. This keeps the branch choice
+testable even when the preceding fit rounds differently.
+
 ## Reproduce the checks
 
 Run `pytest -q tests/test_imrphenomd_remnant_math_reference.py`; the maintained

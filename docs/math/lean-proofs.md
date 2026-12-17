@@ -350,6 +350,19 @@ It runs without a Lean installation. Install both backends to check both.
 python -m pytest -q tests/test_imrphenomd_waveform_math_reference.py::test_physical_join_jets tests/test_lean_phenomhm_carrier.py::test_physical_hm_native
 ```
 
+The following command uses the same installation to check the
+[Kerr interpolation and spin caps](imrphenomd-remnant-qnm.md#interpolation-boundaries-and-spin-caps),
+[hard cutoff](imrphenomd-intrinsic.md#hard-cutoff-in-hz) and
+[equal masses and mode support](imrphenomhm-waveform.md#equal-masses-and-mode-support).
+
+```sh
+python -m pytest -q \
+  tests/test_imrphenomd_remnant_math_reference.py \
+  tests/test_imrphenomd_waveform_math_reference.py \
+  tests/test_lean_phenomhm_carrier.py \
+  -k 'kerr_knot or kerr_boundary or remnant_boundary or remnant_cap or remnant_switch_roundoff or hard_cutoff_neighbors or hm_boundaries'
+```
+
 To compare the checked-in expectations with fresh Lean output, run the fixture checker from a source checkout. The generators run with Lean and the Python standard library. After an intentional equation or test-case change, pass `--write` and review the diff. The physical calibration data are inputs to this operation.
 
 ```sh

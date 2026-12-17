@@ -664,3 +664,51 @@ def test_physical_join_jets(backend, case, convention):
     compare(values)
     for index, param in enumerate(params):
         compare(jacobian[..., index], param)
+
+
+@pytest.mark.parametrize("convention", ("coalescence", "reference_frequency"))
+def test_hard_cutoff_neighbors(backend, convention):
+    """Include the cutoff in support. Only the two neighbors have derivatives."""
+    from diffgw_core.constants import MSUN_SEC
+
+    name, model, array = backend
+    case = CASES[1]
+    mass_sec = sum(case[:2]) * MSUN_SEC
+    frequencies = np.array(lean.datum(case, "cutoff.hz"))
+    edge = .2 / mass_sec
+    np.testing.assert_array_equal(frequencies, [np.nextafter(edge, 0.), edge, np.nextafter(edge, np.inf)])
+    anchored = convention == "reference_frequency"
+    key = "cutoff." + str(anchored).lower()
+    if name == "torch":
+        import torch
+        evaluate, stack = model(), torch.stack
+    else:
+        import jax
+        import jax.numpy as jnp
+        evaluate, stack = model.evaluate, jnp.stack
+
+    def strain(f):
+        hp, hc = evaluate(
+            f=f, mass1=array(case[0]), mass2=array(case[1]), chi1=array(case[2]), chi2=array(case[3]),
+            distance=array(400.), inclination=array(.7), tc=array(.003), phic=array(.23),
+            phasing_convention=convention, f_ref=array(.024 / mass_sec) if anchored else None)
+        return stack((hp.real, hp.imag, hc.real, hc.imag), -1)
+
+    expected = np.array([lean.datum(case, f"{key}.{i}")[:4] for i in range(3)])
+    assert np.any(expected[1] != 0)
+    np.testing.assert_array_equal(expected[2], 0)
+    np.testing.assert_allclose(_numbers(strain(array(frequencies)), name), expected, rtol=3e-8, atol=0)
+
+    # Each bin depends only on its own frequency. A unit shift of both
+    # neighbors gives the two frequency derivatives in one evaluation.
+    sides = array(frequencies[[0, 2]])
+    if name == "torch":
+        values = strain(sides.requires_grad_(True))
+        slopes = stack([torch.autograd.grad(c.sum(), sides, retain_graph=True)[0]
+                        for c in values.unbind(-1)], -1)
+    else:
+        _, slopes = jax.jvp(strain, (sides,), (jnp.ones_like(sides),))
+    slopes = _numbers(slopes, name)
+    expected_df = np.array([lean.datum(case, f"{key}.{i}.frequency_hz")[:4] for i in (0, 2)])
+    np.testing.assert_array_equal(expected_df[1], 0)
+    np.testing.assert_allclose(slopes, expected_df, rtol=2e-6, atol=0)

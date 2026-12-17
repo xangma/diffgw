@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from functools import lru_cache, partial
 import os
@@ -139,18 +139,22 @@ def around (assets : Assets) (mapping : Transition) (orbital spa : Bool)
 """
 
 
+def physical_jet(point, direction):
+    x = [f"⟨{v},{d}⟩" for v, d in zip(point, direction, strict=True)]
+    ref = "some " + x[9] if point[9] else "none"
+    source = "⟨" + ",".join(x[:4]) + "⟩"
+    obs = "⟨" + ",".join([x[5], x[4], x[6], x[7], x[8], ref]) + "⟩"
+    return f"⟨{source},{obs},{x[10]}⟩"
+
+
 def _join_lines():
     for i, (mapping, gauge, point) in enumerate(JOIN_CASES):
         orbital = str(GAUGES[gauge][0] == "orbital").lower()
         spa = str(GAUGES[gauge][1] == "spa_sxs_v1").lower()
         cutoff = str(i == PHASE_CUTOFF_CASE).lower()
         for name, direction in JOIN_DIRECTIONS.items():
-            x = [f"⟨{v},{d}⟩" for v, d in zip(point, direction, strict=True)]
-            ref = "some " + x[9] if point[9] else "none"
-            source = "⟨" + ",".join(x[:4]) + "⟩"
-            obs = "⟨" + ",".join([x[5], x[4], x[6], x[7], x[8], ref]) + "⟩"
             yield (f'  around assets {_MAPS[mapping]} {orbital} {spa} {cutoff} "{i}.{name}" '
-                   f'⟨{source},{obs},{x[10]}⟩')
+                   f'{physical_jet(point, direction)}')
 
 
 def _program():
@@ -335,7 +339,8 @@ def _check_native_joins(e, backend, array, stack, jvp, evaluate):
                                         expected[start:start+2], rtol=tol)
 
 
-def check_native(e, backend):
+@contextmanager
+def native_backend(backend):
     if backend == "torch":
         import torch
         from torchwave import get_fd_waveform
@@ -370,6 +375,11 @@ def check_native(e, backend):
             return_unprojected_modes=raw, return_modes=projected)
 
     with context:
+        yield array, stack, jvp, jacobian, evaluate
+
+
+def check_native(e, backend):
+    with native_backend(backend) as (array, stack, jvp, jacobian, evaluate):
         x = array(POINT)
         grid = array(FREQUENCIES)
         for mapping in range(2):

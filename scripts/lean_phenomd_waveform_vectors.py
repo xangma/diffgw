@@ -70,6 +70,19 @@ def checkCase (idx : Nat) (s : Source Float) (heldGrid : List Float)
   emit (key++"rem") [rem.mass,rem.spin,rem.rd,rem.damp,finalSpin s.coords.eta s.coords.spin]
   emit (key++"joins") joins
   if idx == 1 then
+    -- For this 60-solar-mass binary the binary64 cutoff round-trips
+    -- through Hz. Step by one representable frequency on each side.
+    let edge := (observer s 0.2 false).frequency
+    let hz := [Float.ofBits (edge.toBits-1), edge, Float.ofBits (edge.toBits+1)]
+    emit (key++"cutoff.hz") hz
+    for anchor in [false,true] do
+      for (f,i) in hz.zipIdx do
+        let o := {observer s 0.2 anchor with frequency := f}
+        let label := key++"cutoff."++toString anchor++"."++toString i
+        emit label (strain (waveform s o rem.rd rem.damp))
+        if i != 1 then
+          let df := intrinsicDerivative kerrData (liftSource s ⟨0,0,0,0⟩) (liftObs o 1 0 0 0 0)
+          emit (label++".frequency_hz") (df.toList.flatMap strain)
     -- Stencils for a spin crossing a spline knot and a moving merger join.
     -- Both frequency and tangent come from the physical carrier.
     let samples : List (String × Source Float × Float × Source Float) :=
@@ -144,7 +157,7 @@ def _phase_location(parts):
     case, grid, *rest = parts
     if grid == "stencil":
         return f"{case}.frame.stencil.{rest[0]}", 0
-    if grid not in {"held", "high", "smooth", "near"} or len(rest) < 2:
+    if grid not in {"held", "high", "smooth", "near", "cutoff"} or len(rest) < 2:
         return None
     anchored, index, *parameter = rest
     if grid == "near" or parameter[:1] == ["held"]:

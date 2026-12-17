@@ -182,6 +182,18 @@ strain derivatives. The native diagnostic phase can remain nonzero
 there. The [Lean proof](lean-proofs.md) covers equality at the
 four joins under its stated assumptions. The hard cutoff is excluded.
 
+### Hard cutoff in Hz
+
+The [cutoff test](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomd_waveform_math_reference.py)
+uses $(m_1,m_2,\chi_1,\chi_2)=(45,15,0.45,-0.25)$ and both phase
+conventions. For this binary, converting $M_s f=0.2$ to Hz and back
+reproduces the same binary64 value. Lean exports the waveform at that
+frequency and at the adjacent binary64 frequencies on either side.
+The last in-band sample has nonzero strain. The next higher frequency
+has exactly zero strain and zero frequency derivative. Only the two
+neighboring points enter the derivative check. The jump at the cutoff
+precludes a two-sided derivative there.
+
 ### Additional checks and limitations
 
 The default remnant coefficients use **only the printed Paper I digits** and

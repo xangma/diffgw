@@ -106,8 +106,9 @@ $\partial_{\phi_c}\tilde h=2i\tilde h$. Inclination derivatives follow the
 two explicit polarization factors. The tests compare real and imaginary
 Torch/JAX autodiff Jacobians with these scalar expressions at interior points
 of all three frequency regions. Frequency and mass-scale derivatives at the
-hard cutoff are undefined; the tests avoid all branch boundaries. The fixed QNM
-pair excludes remnant and QNM response to changing mass ratio or spins from the
+hard cutoff are undefined. The [intrinsic cutoff test](imrphenomd-intrinsic.md#hard-cutoff-in-hz)
+checks the value at equality and the frequency derivatives on either side.
+The fixed QNM pair excludes remnant and QNM response to changing mass ratio or spins from the
 mass-scaling check.
 
 ## Implementation mapping
