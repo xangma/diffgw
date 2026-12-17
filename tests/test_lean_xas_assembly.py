@@ -2,13 +2,14 @@
 assembly of archived branch expressions with the pinned author samples.
 """
 
-import json
-from pathlib import Path
-import shutil
-import subprocess
-
 import numpy as np
+import pytest
 
+from scripts.lean_xas_calibration import HEADER, SEEDS, run_lean, samples
+from scripts.lean_xas_surfaces import _rows, _tree
+from scripts.phenom_test_vectors import read
+from scripts.phenomxas_author_samples import data, key
+from scripts.verify_xas_author_fits import SHA256
 from scripts.phenomxas_waveform_oracle import compose, sampled_intrinsic
 
 
@@ -37,38 +38,58 @@ def _inputs(model):
     }
 
 
-_HEADER = """
-import XASAuthority
-open XASAuthority PhenomDAuthority
+def test_surface_reader_rejects_untrusted_data(tmp_path):
+    wrong = tmp_path / "wrong.m"
+    wrong.write_text("1 + 1")
+    with pytest.raises(ValueError, match="wrong XAS"):
+        _rows(wrong)
+    for formula in ("Unknown[eta]", "spin^1.5", "Sqrt[eta", "eta;spin"):
+        with pytest.raises(ValueError):
+            _tree(formula)
+    assert _tree("-2 spin^2") == "(.mul (.neg (.literal (2/1))) (.pow (.arg .spin) 2))"
 
-def emit (h : Strain Float) : IO Unit :=
-  IO.println (Lean.toJson ([h.plusRe,h.plusIm,h.crossRe,h.crossIm,h.phase].map
-    (fun x => x.toBits.toNat))).compress
 
+@pytest.mark.parametrize("axis", SEEDS)
+def test_surface_jets_against_neighboring_author_samples(axis):
+    # The shifted samples are an independent numerical cross-check only.
+    jets = read("phenomxas_fit_jets")
+    assert jets["source_sha256"] == data()["source_sha256"] == SHA256
+    points = []
+    for sign in (-1, 0, 1):
+        params = dict(q=5, chi1=0.5, chi2=-0.3)
+        params[axis] += sign * 2e-5
+        points.append(data()[key(*params.values())])
+    lo, mid, hi = points
+    assert jets[axis].keys() == mid.keys()
+    for name, (value, slope) in jets[axis].items():
+        np.testing.assert_allclose(value, mid[name], rtol=1e-12, atol=1e-14, err_msg=name)
+        np.testing.assert_allclose(slope, (hi[name] - lo[name]) / 4e-5, rtol=1e-8, atol=1e-8, err_msg=name)
+
+
+_PROBE = """
 def probe (p : Fits (Jet Float)) (f : Float) (r : Option Float) : IO Unit := do
   let s : Source Float := ⟨50,10,0.5,-0.3⟩
   let o : Observer Float := ⟨f,470,0.7,0.003,0.23,r⟩
-  let path (a b x : Float) : Source (Jet Float) := ⟨⟨50,a⟩,⟨10,b⟩,⟨0.5,x⟩,frozen (-0.3)⟩
   let view (df : Float) : Observer (Jet Float) :=
     ⟨⟨f,df⟩,frozen 470,frozen 0.7,frozen 0.003,frozen 0.23,r.map frozen⟩
   let fixed : Fits (Jet Float) := fun k => frozen (p k).val
   emit (XASAuthority.waveform s (fun k => (p k).val) o)
-  emit (tangent (path 0 0 0) fixed (view 1))
-  emit (tangent (path 50 10 0) fixed (view 0))
-  emit (tangent (path 0 0 1) p (view 0))
+  emit (tangent (source 0 0 0 0) fixed (view 1))
+  emit (tangent (source 50 10 0 0) fixed (view 0))
+  emit (tangent (source 0 0 1 0) p (view 0))
 """
 
 
-def test_assembly_and_jets(lean_toolchain, tmp_path):
-    # Spin paths use author samples for the supplied coefficient jets.
+def test_assembly_and_jets(lean_toolchain):
     step = 2e-5
     models = [compose(50, 10, 0.5 + j * step, -0.3, 470) for j in (-1, 0, 1)]
     lo, mid, hi = map(_inputs, models)
     model = models[1]
-    code = [_HEADER, "def fits : Fits (Jet Float)"]
-    for name, val in mid.items():
-        slope = (hi[name] - lo[name]) / (2 * step)
-        code.append(f"  | .{name} => ⟨{val:.17e},{slope:.17e}⟩")
+    code = [HEADER, _PROBE, samples("chi1"), "def fits := calibrate (source 0 0 1 0) samples_chi1"]
+    code.append("#eval do")
+    for name in mid:
+        code.append(f"  let j := fits (.{name})")
+        code.append("  IO.println (Lean.toJson [j.val.toBits.toNat, j.slope.toBits.toNat]).compress")
     a, b = model.amp_joins
     p, q = model.phase_joins
     frequencies = (0.7 * min(a, p), (a + b) / 2, 1.2 * max(b, q))
@@ -82,16 +103,12 @@ def test_assembly_and_jets(lean_toolchain, tmp_path):
     for f, ref in cases:
         arg = "none" if ref is None else f"(some {ref:.17e})"
         code.append(f"  probe fits ({f:.17e}) {arg}")
-    formal = Path(__file__).resolve().parents[1] / "formal"
-    for file in (*formal.glob("*.lean"), formal / "lakefile.toml", formal / "lean-toolchain"):
-        shutil.copy(file, tmp_path)
-    lake = ["elan", "run", lean_toolchain, "lake"]
-    subprocess.run([*lake, "build", "+XASAuthority"], cwd=tmp_path, check=True)
-    result = subprocess.run(
-        [*lake, "env", "lean", "--stdin"], cwd=tmp_path, input="\n".join(code), capture_output=True, text=True
-    )
-    assert not result.returncode, result.stdout + result.stderr
-    rows = np.array([json.loads(s) for s in result.stdout.splitlines()], dtype=np.uint64).view(np.float64)
+    results = run_lean("\n".join(code))
+    for name, (value, slope) in zip(mid, results[:len(mid)], strict=True):
+        np.testing.assert_allclose(value, mid[name], rtol=1e-8, atol=1e-10, err_msg=name)
+        expected = (hi[name] - lo[name]) / (2 * step)
+        np.testing.assert_allclose(slope, expected, rtol=3e-5, atol=3e-6, err_msg=name)
+    rows = np.array(results[len(mid):])
     assert rows.shape == (4 * len(cases), 5)
     for (f, ref), (actual, df, dm, ds) in zip(cases, rows.reshape(-1, 4, 5), strict=True):
         if f <= 0:

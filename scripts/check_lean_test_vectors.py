@@ -16,6 +16,7 @@ GENERATORS = (
     "lean_phenomhm_component_vectors",
     "lean_phenomxas_expressions",
     "lean_phenomxas_probes",
+    "lean_xas_calibration",
 )
 
 

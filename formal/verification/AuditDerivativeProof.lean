@@ -1,3 +1,4 @@
+import XASCalibrationProof
 import XASTangentProof
 import HMStrainProof
 import KerrWaveformProof
@@ -167,6 +168,25 @@ run_cmd do
     ``KerrProof.stable_of_ne,
     ``KerrProof.time_deriv,
     ``KerrProof.strain_parameters,
+    ``XASProof.solve_residual,
+    ``XASProof.solve_tracks,
+    ``XASProof.evalSurface_tracks,
+    ``XASProof.surfaces_tracks,
+    ``XASProof.isco_tracks,
+    ``XASProof.alignment_tracks,
+    ``XASProof.landmarks_tracks,
+    ``XASProof.ampHermite_conditions,
+    ``XASProof.amp_tracks,
+    ``XASProof.pnAt_tracks,
+    ``XASProof.midAt_tracks,
+    ``XASProof.ringAt_tracks,
+    ``XASProof.insFit_tracks,
+    ``XASProof.ringFit_tracks,
+    ``XASProof.midFit_tracks,
+    ``XASProof.sigma_tracks,
+    ``XASProof.phaseFit_tracks,
+    ``XASProof.calibration_tracks,
+    ``XASProof.calibrated_parameters,
     ``XASProof.horner,
     ``XASProof.five_series,
     ``XASProof.amplitude_coefficients,

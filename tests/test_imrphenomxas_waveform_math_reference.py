@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 
 from scripts.phenomxas_waveform_oracle import compose as lean_compose
-from scripts.phenomxas_waveform_oracle import sampled_intrinsic
+from scripts.lean_xas_calibration import FREQUENCIES, REFERENCE
+from scripts.phenom_test_vectors import read
 
 
 CASES = ((30., 30., 0., 0.), (50., 10., .5, -.3))
@@ -319,34 +320,19 @@ def test_native_log_total_mass_gradient(backend, reference_region,
 @pytest.mark.parametrize("parameter", ("q", "chi1", "chi2"))
 @pytest.mark.parametrize("frequency_region", ("inspiral", "intermediate", "ringdown"))
 def test_intrinsic_composition_derivatives(backend, parameter, frequency_region):
-    """Check native intrinsic AD against the Lean tangent at shifted fit inputs.
-
-    Shifted fit inputs come from the SHA-pinned author deposit. Lean branch
-    equations transport them through the calibrated physical waveform.
-    """
+    """Compare native AD with analytic Lean jets from the pinned fit expressions."""
     name, carrier, array = backend
-    q0, chi10, chi20 = 5., .5, -.3
+    values = {"q": 5., "chi1": .5, "chi2": -.3}
     total_mass = 60.
-
-    values = {"q": q0, "chi1": chi10, "chi2": chi20}
-    step = 2e-5
-    models = []
-    for sign in (-1, 0, 1):
-        point = dict(values)
-        point[parameter] += sign*step
-        q = point["q"]
-        models.append(lean_compose(total_mass*q/(1+q), total_mass/(1+q),
-                                   point["chi1"], point["chi2"], 470.))
-    middle = models[1]
-    a0, a1 = middle.amp_joins
-    p0, p1 = middle.phase_joins
-    f_ref = .5*(p0+p1)/middle.m_sec
-    mf = {"inspiral": .7*min(a0, p0),
-          "intermediate": .5*(a0+a1),
-          "ringdown": 1.2*max(a1, p1)}[frequency_region]
-    frequency = mf/middle.m_sec
-    expected_hp, expected_hc, expected_phase = sampled_intrinsic(
-        models, step, frequency, f_ref, .7, .003, .23)
+    middle = lean_compose(50., 10., .5, -.3, 470.)
+    frequency = float(FREQUENCIES[frequency_region])
+    f_ref = float(REFERENCE)
+    for joins in (middle.amp_joins, middle.phase_joins):
+        index = sum(frequency * middle.m_sec > node for node in joins)
+        assert ("inspiral", "intermediate", "ringdown")[index] == frequency_region
+    assert middle.phase_joins[0] < f_ref * middle.m_sec < middle.phase_joins[1]
+    row = read("phenomxas_calibration")[parameter][frequency_region]
+    expected_hp, expected_hc, expected_phase = complex(*row[:2]), complex(*row[2:4]), row[4]
 
     def native_outputs(variable):
         point = dict(values)
@@ -381,11 +367,11 @@ def test_intrinsic_composition_derivatives(backend, parameter, frequency_region)
     actual_hp = complex(*derivative[:2])
     actual_hc = complex(*derivative[2:4])
     np.testing.assert_allclose(actual_hp/amplitude, expected_hp/amplitude,
-                               rtol=3e-5, atol=3e-5)
+                               rtol=2e-8, atol=2e-8)
     np.testing.assert_allclose(actual_hc/amplitude, expected_hc/amplitude,
-                               rtol=3e-5, atol=3e-5)
+                               rtol=2e-8, atol=2e-8)
     np.testing.assert_allclose(derivative[4], expected_phase,
-                               rtol=3e-5, atol=3e-5)
+                               rtol=2e-8, atol=2e-8)
 
 
 def test_mass_phase_tangent_cancels_at_reference(symbolic_reference):

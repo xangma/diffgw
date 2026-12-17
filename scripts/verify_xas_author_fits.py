@@ -12,10 +12,6 @@ import hashlib
 import re
 from pathlib import Path
 
-import numpy as np
-import sympy as sp
-from sympy.parsing.mathematica import parse_mathematica
-
 
 SHA256 = "94b9334c19f3a7909864891ea278ab9a411e4f33b7b7e17cc01d927056d9ac52"
 SOURCE = "https://journals.aps.org/prd/supplemental/10.1103/PhysRevD.102.064001/IMRPhenomXAS_Parameter_Space_Fits_Public_Release_Candidate.m"
@@ -88,7 +84,7 @@ def _formula(block: str, version: str | None) -> str:
     return formula
 
 
-def _parse(formula: str) -> sp.Expr:
+def _normalize(formula: str) -> str:
     formula = " ".join(formula.split())
     for old, new in (
         (r"\[Eta]\[Eta]", "eta"), (r"\[Chi]\[Chi]1", "chi1"),
@@ -101,10 +97,18 @@ def _parse(formula: str) -> sp.Expr:
     formula = re.sub(r"\bS\b", "spin", formula).replace("`", "")
     formula = re.sub(r"([0-9]+(?:\.[0-9]+)?)\*\^([+-]?[0-9]+)",
                      r"(\1*10^\2)", formula)
-    return parse_mathematica(formula)
+    return formula
+
+
+def _parse(formula: str):
+    from sympy.parsing.mathematica import parse_mathematica
+
+    return parse_mathematica(_normalize(formula))
 
 
 def _spin(kind: str, eta: float, chi1: float, chi2: float) -> float:
+    import numpy as np
+
     delta = np.sqrt(1 - 4 * eta)
     m1, m2 = (1 + delta) / 2, (1 - delta) / 2
     if kind == "sTotR":
@@ -135,6 +139,8 @@ def compare(asset: Path) -> list[tuple[str, str, float, float, str]]:
     blocks = _blocks(source)
     from torchwave.approximants.imrphenom_xas import XASParameterFits as TorchFits
     from jaxwave.approximants.imrphenom_xas import XASParameterFits as JaxFits
+    import numpy as np
+    import sympy as sp
     import torch
     import jax
     import jax.numpy as jnp

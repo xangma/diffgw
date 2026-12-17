@@ -37,7 +37,7 @@ The source revision matters when equation numbers or parameter conventions diffe
 
 IMRPhenomD's published fit coefficients have the decimal precision of Table V. Comparisons that use the frontends' additional coefficient digits take those digits as inputs. The natural cubic uses supplied spin knots and rounded cyclic QNM ordinates. At high spin the project uses signed, degree-five Kerr splines with supplied knots and coefficients. Checking the spline, angular-to-cyclic conversion and remnant-mass scaling establishes how the waveform uses those data. The Schwarzschild frequency gives an independent anchor at zero spin. [IMRPhenomD remnant and QNM evidence](imrphenomd-remnant-qnm.md) · [Berti, Cardoso & Will](https://arxiv.org/abs/gr-qc/0512160)
 
-The direct Kerr 220 component specifies a radial continued fraction coupled to the angular eigenproblem. At a simple mode root, the Lean derivatives of both equations give the change in complex mode frequency with spin. Independently solved neighboring roots check that slope at the sampled spins. The continued-fraction depth and angular basis size control the truncation. XAS comparisons take calibration outputs and QNM inputs as supplied. Smooth intrinsic derivatives also require their directional derivatives or neighboring fit samples. [Cook & Zalutskiy, radial Eqs. (23–43)](https://arxiv.org/abs/1410.7698) · [Kerr 220 checks](kerr-qnm-scalar-qualification.md) · [XAS evidence](imrphenomxas.md#evidence-and-limitations)
+The direct Kerr 220 component specifies a radial continued fraction coupled to the angular eigenproblem. At a simple mode root, the Lean derivatives of both equations give the change in complex mode frequency with spin. Independently solved neighboring roots check that slope at the sampled spins. The continued-fraction depth and angular basis size control the truncation. For XAS, Lean differentiates the empirical fits and the two QNM expressions from the external author file. Offline tests replay the resulting numerical samples. [Cook & Zalutskiy, radial Eqs. (23–43)](https://arxiv.org/abs/1410.7698) · [Kerr 220 checks](kerr-qnm-scalar-qualification.md) · [XAS evidence](imrphenomxas.md#evidence-and-limitations)
 
 ## Reproduce the checks
 
@@ -241,21 +241,27 @@ A mode mapped strictly beyond the D cutoff contributes zero locally.
 The N=61 polynomial coefficients and D tables are supplied data.
 [Physical carrier](https://github.com/xangma/diffgw/blob/main/formal/PhenomHMCarrier.lean) · [Remnant and reference](https://github.com/xangma/diffgw/blob/main/formal/verification/HMSourceProof.lean) · [Amplitude](https://github.com/xangma/diffgw/blob/main/formal/verification/HMEnvelopeProof.lean) · [Phase transfer](https://github.com/xangma/diffgw/blob/main/formal/verification/HMPhaseProof.lean) · [Mode support](https://github.com/xangma/diffgw/blob/main/formal/verification/HMModeProof.lean) · [Projection](https://github.com/xangma/diffgw/blob/main/formal/verification/HMProjectionProof.lean) · [Strain theorem](https://github.com/xangma/diffgw/blob/main/formal/verification/HMStrainProof.lean)
 
-**IMRPhenomXAS.** `XASProof.strain_parameters` proves the derivatives of
-both complex polarizations and the unwrapped Fourier phase of the
+**IMRPhenomXAS.** `XASProof.calibrated_parameters` proves the derivatives
+of both complex polarizations and the unwrapped phase of the
 [versioned carrier](imrphenomxas.md#composed-complex-polarizations).
-It includes the inspiral, intermediate and ringdown branches, physical
-scaling, phase gauge and optional moving reference. The signal and reference
-can occupy different branches. `masked_parameters` proves zero derivatives
-on a locally nonpositive frequency path.
+Given a fixed table of empirical expressions, the only directions to
+specify are those of the source and observer. Lean differentiates the
+spin coordinates, remnant, QNM frequencies, moving collocation systems,
+quartic amplitude, phase joins and time shift. The proof then applies
+`XASProof.strain_parameters` to the reconstructed coefficients. The signal
+and optional moving reference can occupy different branches.
+`masked_parameters` gives zero derivatives on a locally nonpositive
+frequency path.
 
-On the active branch the masses, distance and frequencies are positive,
-the denominators are nonzero and the selected intervals stay fixed locally.
-The v1 specification supplies calibration coefficients, joins, QNM data
-and offsets. Their derivatives enter the chain rule as inputs. For example,
-holding the fit values fixed when seeding a spin gives a partial derivative.
-A total spin derivative also needs the fit responses to that spin.
-[Typed evaluator](https://github.com/xangma/diffgw/blob/main/formal/XASAuthority.lean) · [Branch proofs](https://github.com/xangma/diffgw/blob/main/formal/verification/XASBranchProof.lean) · [Strain and mask](https://github.com/xangma/diffgw/blob/main/formal/verification/XASStrainProof.lean) · [Closed-form tangents](https://github.com/xangma/diffgw/blob/main/formal/verification/XASTangentProof.lean)
+The active-branch theorem requires positive masses, distance and frequencies,
+valid roots, nonzero divisors and elimination pivots, and smooth branches.
+It covers the stationary peak with $0 < \gamma_2 < 1$ and excludes the
+spin-cap thresholds, zero ISCO spin and observations at moving joins.
+The proof concerns real arithmetic for the supplied expression trees.
+Selecting and parsing the [author rows](imrphenomxas.md#author-fit-surface-cross-check)
+and running binary64 arithmetic are separate numerical checks.
+
+[Calibration evaluator](https://github.com/xangma/diffgw/blob/main/formal/XASCalibration.lean) · [Surface derivatives](https://github.com/xangma/diffgw/blob/main/formal/verification/XASSurfacesProof.lean) · [Complete derivative](https://github.com/xangma/diffgw/blob/main/formal/verification/XASCalibrationProof.lean) · [Typed evaluator](https://github.com/xangma/diffgw/blob/main/formal/XASAuthority.lean) · [Branch proofs](https://github.com/xangma/diffgw/blob/main/formal/verification/XASBranchProof.lean) · [Strain and mask](https://github.com/xangma/diffgw/blob/main/formal/verification/XASStrainProof.lean) · [Closed-form tangents](https://github.com/xangma/diffgw/blob/main/formal/verification/XASTangentProof.lean)
 
 **Kerr ringdown.** `KerrProof.strain_parameters` proves the time-domain
 and frequency-domain derivatives of the physical-energy 220 mode for both
@@ -309,7 +315,7 @@ python -m scripts.check_waveform_lean
 python -m scripts.check_waveform_lean --show-source taylorf2
 ```
 
-To compare the checked-in expectations with fresh Lean output, run the fixture checker from a source checkout. The nine generators run with Lean and the Python standard library. After an intentional equation or test-case change, pass `--write` and review the diff. The physical calibration data are inputs to this operation.
+To compare the checked-in expectations with fresh Lean output, run the fixture checker from a source checkout. The generators run with Lean and the Python standard library. After an intentional equation or test-case change, pass `--write` and review the diff. The physical calibration data are inputs to this operation.
 
 ```sh
 PYTHONPATH=src python -S -m scripts.check_lean_test_vectors
@@ -334,11 +340,21 @@ values, jac = waveform(
 dh_plus_dm1 = jac["h_plus"]["mass1"]
 ```
 
-The XAS tests use empirical fit values evaluated at the test binaries. To verify those inputs independently, pass a local copy of the pinned fit file to the calibration checker. It verifies the file’s SHA-256 before evaluating it. [Pratten et al. fit file and provenance](imrphenomxas.md)
+To check the XAS calibration and its effect on the waveform using the
+archived inputs, run the first command. To reproduce the numerical inputs
+and waveform derivatives directly from the [pinned APS file](imrphenomxas.md#author-fit-surface-cross-check),
+run the second command. It checks the SHA-256 digest before translating
+the selected expressions for Lean and needs only the Python standard
+library and the pinned Lean toolchain.
 
 ```sh
-python -m scripts.phenomxas_author_samples /path/to/IMRPhenomXAS_Parameter_Space_Fits_Public_Release_Candidate.m
+python -m pytest -q --with-lean tests/test_lean_xas_assembly.py
+python -S -m scripts.lean_xas_surfaces --asset /path/to/IMRPhenomXAS_Parameter_Space_Fits_Public_Release_Candidate.m
 ```
+
+The separate `python -m scripts.phenomxas_author_samples /path/to/file.m`
+command checks the older value-only samples used for the neighboring-point
+cross-check. It requires the reference dependencies.
 
 To check one family in the CPU qualification environment, choose its command.
 
