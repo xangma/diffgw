@@ -65,7 +65,7 @@ def test_selected_gate_checks_complete_files_only(pytester):
     flag = "--require-selected-reference"
     result = pytester.runpytest_subprocess(path, flag, "-q")
     assert result.ret == 0
-    assert "selected PR reference: 1/1 passed" in result.stdout.str()
+    assert "selected reference: 1/1 passed" in result.stdout.str()
     for args in ((path, "--require-math-reference"), (path + "::test_probe",), ("tests",)):
         rejected = pytester.runpytest_subprocess(*args, flag, "-q")
         assert rejected.ret == pytest.ExitCode.USAGE_ERROR

@@ -19,6 +19,7 @@ jobs:
       actions: read
     outputs:
       plan: ${{ steps.select.outputs.plan }}
+      parts: ${{ steps.select.outputs.parts }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,7 +64,11 @@ jobs:
         run: python -m mkdocs build --strict
 
   math-reference:
-    name: Mathematical reference (CPU)
+    name: Mathematical reference (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.scope.outputs.parts) }}
     needs: scope
     if: fromJSON(needs.scope.outputs.plan).math
     runs-on: ubuntu-latest
@@ -78,7 +83,11 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+      - name: Install the proof driver
+        if: matrix.part == 'proofs'
+        run: python -m pip install pytest
       - name: Install reference and both frontends
+        if: matrix.part != 'proofs'
         run: |
           python -m pip install --upgrade pip
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
@@ -90,19 +99,16 @@ jobs:
           sudo apt-get install -y elan
           elan toolchain install "$(cat formal/lean-toolchain)"
       - name: Cache pinned mathlib imports
-        if: fromJSON(needs.scope.outputs.plan).proof
+        if: matrix.part == 'proofs' || (matrix.part == 'all' && fromJSON(needs.scope.outputs.plan).proof)
         uses: actions/cache@v4
         with:
           path: ~/.cache/mathlib
           key: diffgw-mathlib-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/lean-toolchain', 'formal/verification/lake-manifest.json') }}
-      - name: Verify the mathematical reference and public quickstart
-        if: fromJSON(needs.scope.outputs.plan).full
-        run: python -m scripts.run_math_reference_ci --with-lean
-      - name: Verify the selected PR checks
-        if: ${{ !fromJSON(needs.scope.outputs.plan).full }}
+      - name: Verify the scheduled reference checks
         env:
           PLAN: ${{ needs.scope.outputs.plan }}
-        run: python -m scripts.run_math_reference_ci --pr-plan "$PLAN"
+          PART: ${{ matrix.part }}
+        run: python -m scripts.run_math_reference_ci --pr-plan "$PLAN" --part "$PART"
 
   lal-oracles:
     name: Binary oracle verification (CPU)

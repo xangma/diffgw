@@ -7,6 +7,7 @@ import re
 import subprocess
 
 from scripts.check_lean_test_vectors import GENERATORS
+from scripts.run_math_reference_ci import parts
 from tests.conftest import math_reference_files
 
 
@@ -150,6 +151,7 @@ def main():
     print(json.dumps(plan, indent=2))
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         print(f"plan={json.dumps(plan)}", file=output)
+        print(f"parts={json.dumps(parts(plan))}", file=output)
 
 
 if __name__ == "__main__":

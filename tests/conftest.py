@@ -13,7 +13,7 @@ def pytest_addoption(parser):
     group.addoption("--require-math-reference", action="store_true",
                     help="Require all math reference tests, both backends, and no skips/xfails.")
     group.addoption("--require-selected-reference", action="store_true",
-                    help="Require every test in explicitly listed reference files (PR checks only).")
+                    help="Require every test in explicitly listed reference files (CI shards and PR checks).")
     group.addoption("--with-lean", action="store_true",
                     help="Run the optional proof checks with the locally installed pinned Lean toolchain.")
     group.addoption("--reference-device", choices=("cpu", "cuda", "mps"), default="cpu",
@@ -79,7 +79,7 @@ class MathReferenceGate:
             if not config.args or not set(config.args) <= self.files:
                 raise pytest.UsageError("List complete files from the math reference inventory")
             self.files = set(config.args)
-            self.label = "selected PR reference"
+            self.label = "selected reference"
         self.selected = set()
         self.passed = set()
         self.disallowed = set()

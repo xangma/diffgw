@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 from scripts import ci_scope as scope
-from scripts.run_math_reference_ci import commands
+from scripts.run_math_reference_ci import CPU_PARTS, commands, partition, parts
 
 
 XHM = "tests/test_xhm_32_spheroidal_alignment_math_reference.py"
@@ -97,8 +97,10 @@ def test_full_gate_on_main_and_manual_runs(monkeypatch, tmp_path, event_name):
     monkeypatch.setenv("GITHUB_EVENT_NAME", event_name)
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
     scope.main()
-    plan = json.loads((tmp_path / "out").read_text().removeprefix("plan="))
+    plan = json.loads((tmp_path / "out").read_text().splitlines()[0].removeprefix("plan="))
     assert plan == scope.FULL
+    matrix = (tmp_path / "out").read_text().splitlines()[1]
+    assert json.loads(matrix.removeprefix("parts=")) == ["proofs", "preflight", *CPU_PARTS]
     steps = list(commands(plan))
     assert ["-S", "-m", "scripts.check_derivative_proof"] in steps
     assert ["-S", "-m", "scripts.check_lean_test_vectors"] in steps
@@ -123,7 +125,7 @@ def test_missing_git_history_falls_back_to_full_ci(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(tmp_path / "event"))
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out"))
     scope.main()
-    assert json.loads((tmp_path / "out").read_text().removeprefix("plan=")) == scope.FULL
+    assert json.loads((tmp_path / "out").read_text().splitlines()[0].removeprefix("plan=")) == scope.FULL
 
 
 @pytest.mark.parametrize("scenario", [
@@ -166,3 +168,28 @@ def test_previous_head_needs_success_and_ancestry(monkeypatch, scenario):
     monkeypatch.setattr(scope.subprocess, "check_output", fake_api)
     plan = scope.select(scope.changed_files(payload))
     assert plan["full"] == (scenario != "success")
+
+@pytest.mark.parametrize("plan", [
+    scope.FULL,
+    scope.select({"scripts/lean_phenomd_waveform_vectors.py"}),
+    scope.select({"formal/verification/Example.lean", "scripts/phenom_test_vectors.py"}),
+])
+def test_parallel_jobs_cover_the_serial_checks_once(plan):
+    serial = list(commands(plan))
+    assert serial[-1][:2] == ["-m", "pytest"]
+    parallel = [cmd for job in parts(plan) for cmd in commands(plan, job)]
+    jobs = [cmd for cmd in parallel if "--require-selected-reference" in cmd]
+    assert len(jobs) == len(CPU_PARTS)
+    assert sorted(cmd for cmd in parallel if cmd not in jobs) == sorted(serial[:-1])
+    assert all("--with-lean" in cmd and "--reference-device=cpu" in cmd for cmd in jobs)
+    paths = [path for cmd in jobs for path in cmd[2:] if path.startswith("tests/")]
+    expected = scope.math_reference_files(scope.ROOT, with_lean=True) if plan["full"] else plan["files"]
+    assert sorted(paths) == sorted(expected)
+    assert partition(expected) == partition(reversed(expected))
+
+
+def test_small_pr_and_invalid_job():
+    plan = scope.select({XHM})
+    assert parts(plan) == ["all"]
+    with pytest.raises(ValueError, match="Unexpected job"):
+        list(commands(plan, "cpu-1"))
