@@ -15,11 +15,11 @@ from fractions import Fraction
 from functools import lru_cache, partial
 import json
 from pathlib import Path
-import struct
 import subprocess
 
 from diffgw_core import kerr_qnm_220_data as kerr
 from diffgw_core import qnm_data
+from scripts.phenom_test_vectors import binary64, check, read
 
 FORMAL = Path(__file__).resolve().parents[1] / "formal"
 PREAMBLE = "PhenomDAuthority.lean"
@@ -182,17 +182,22 @@ def _compile_expectations(program=None):
         diagnostics = "\n".join(line for line in proc.stdout.splitlines()
                                 if not line.startswith(("PD ", "ROW ", "ID ")))
         raise RuntimeError("Lean evaluation failed:\n" + proc.stderr + diagnostics[:5000])
+    return _parse_expectations(proc.stdout)
+
+
+def _parse_expectations(output):
     ids, rows, values = set(), {}, {}
-    for line in proc.stdout.splitlines():
+    for line in output.splitlines():
         prefix, key, *nums = line.split()
+        if ((prefix == "ID" and key in ids) or (prefix == "ROW" and key in rows)
+                or (prefix == "PD" and key in values)):
+            raise ValueError(f"duplicate Lean {prefix} key: {key}")
         if prefix == "ID":
-            if key in ids:
-                raise ValueError(f"duplicate Lean component {key}")
             ids.add(key)
         elif prefix == "ROW":
             rows[key] = tuple(map(Fraction, nums))
         elif prefix == "PD":
-            values[key] = tuple(struct.unpack(">d", int(n).to_bytes(8, "big"))[0] for n in nums)
+            values[key] = tuple(binary64(int(n)) for n in nums)
         else:
             raise ValueError(f"unexpected Lean output {line[:200]}")
     return Expectations(frozenset(ids), rows, values)
@@ -206,13 +211,11 @@ def _vector_payload():
 
 
 def check_vectors(*, write=False):
-    from scripts.phenom_test_vectors import check
     check("phenomd", _vector_payload, write)
 
 
 @lru_cache(maxsize=1)
 def expectations():
-    from scripts.phenom_test_vectors import read
     data = read("phenomd")
     components = frozenset(data.pop("components"))
     rows = {k: tuple(map(Fraction, v)) for k, v in data.pop("printed_rows").items()}

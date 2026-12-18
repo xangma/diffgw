@@ -13,13 +13,13 @@ from dataclasses import dataclass
 from functools import lru_cache, partial
 import os
 from pathlib import Path
-import struct
 import subprocess
 from tempfile import TemporaryDirectory
 
 from diffgw_core.hm_qnm_n61_data import N61_COEFFICIENTS
 from scripts import lean_phenomd_authority as dominant
 from scripts.phenom_test_vectors import HM_TRANSITIONS as TRANSITIONS
+from scripts.phenom_test_vectors import binary64, check, read
 
 FORMAL = dominant.FORMAL
 MODES = ((2, 2), (2, 1), (3, 3), (3, 2), (4, 4), (4, 3))
@@ -211,7 +211,7 @@ def _compile_expectations(program=None):
         if prefix == "ID" and key not in ids:
             ids.add(key)
         elif prefix == "HM" and key not in rows:
-            rows[key] = tuple(struct.unpack(">d", int(w).to_bytes(8, "big"))[0] for w in words)
+            rows[key] = tuple(binary64(int(w)) for w in words)
         else:
             raise RuntimeError(f"invalid Lean output: {line[:160]}")
     return Output(frozenset(ids), rows)
@@ -223,13 +223,11 @@ def _vector_payload():
 
 
 def check_vectors(*, write=False):
-    from scripts.phenom_test_vectors import check
     check("phenomhm", _vector_payload, write)
 
 
 @lru_cache(maxsize=1)
 def expectations():
-    from scripts.phenom_test_vectors import read
     data = read("phenomhm")
     return Output(frozenset(data.pop("components")), {k: tuple(v) for k, v in data.items()})
 

@@ -4,6 +4,7 @@ Run with Python's -S flag to exclude every installed scientific package.
 """
 
 import argparse
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import shutil
@@ -13,12 +14,13 @@ from tempfile import TemporaryDirectory
 
 
 ROOT = Path(__file__).resolve().parents[1]
+FORMAL = ROOT / "formal"
 INDEX = ROOT / "src/diffgw_core/waveform_definitions/lean_authority.json"
 
 
-def installed_lean_toolchain():
+def installed_lean_toolchain(formal=FORMAL):
     """Check the local toolchain inventory without asking elan to install anything."""
-    toolchain = (ROOT / "formal/lean-toolchain").read_text().strip()
+    toolchain = (formal / "lean-toolchain").read_text().strip()
     if shutil.which("elan"):
         installed = subprocess.run(["elan", "toolchain", "list"], capture_output=True, text=True, check=True)
         if toolchain in installed.stdout.split():
@@ -27,15 +29,20 @@ def installed_lean_toolchain():
                        f"Install elan, then run: elan toolchain install {toolchain}")
 
 
-def build_export():
-    formal = ROOT / "formal"
-    toolchain = installed_lean_toolchain()
-    with TemporaryDirectory(prefix="diffgw-authority-") as directory:
+@contextmanager
+def standalone_build(*targets, formal=FORMAL):
+    """Build only from the supplied sources and pin, isolated from any existing .lake."""
+    lake = ["elan", "run", installed_lean_toolchain(formal), "lake"]
+    with TemporaryDirectory(prefix="diffgw-lean-") as directory:
         staging = Path(directory)
         for path in (*formal.glob("*.lean"), formal / "lakefile.toml", formal / "lean-toolchain"):
             shutil.copyfile(path, staging / path.name)
-        lake = ["elan", "run", toolchain, "lake"]
-        subprocess.run([*lake, "build"], cwd=staging, check=True)
+        subprocess.run([*lake, "build", *targets], cwd=staging, check=True)
+        yield lake, staging
+
+
+def build_export():
+    with standalone_build() as (lake, staging):
         raw = subprocess.check_output([*lake, "env", "lean", "--run", "ExportAuthority.lean"],
                                       cwd=staging, text=True)
     data = json.loads(raw)

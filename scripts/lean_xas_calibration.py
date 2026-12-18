@@ -3,16 +3,11 @@
 from dataclasses import dataclass
 import json
 import math
-from pathlib import Path
-import shutil
-import struct
 import subprocess
-from tempfile import TemporaryDirectory
 
-from scripts.check_waveform_authority import installed_lean_toolchain
-from scripts.phenom_test_vectors import check, read
+from scripts.check_waveform_authority import standalone_build
+from scripts.phenom_test_vectors import binary64, check, read
 
-FORMAL = Path(__file__).resolve().parents[1] / "formal"
 EXTRA = {"int_amp_v2", "int_amp_v3"}  # The fifth-order alternative has two other samples.
 AXES = ("q", "chi1", "chi2")
 REGIONS = ("inspiral", "intermediate", "ringdown")
@@ -72,17 +67,12 @@ def grid (s : Source (Jet Float)) (p : Fits (Jet Float)) (original : Bool) : Lis
 
 
 def run_lean(program):
-    lake = ["elan", "run", installed_lean_toolchain(), "lake"]
-    with TemporaryDirectory(prefix="diffgw-xas-") as build:
-        for file in (*FORMAL.glob("*.lean"), FORMAL / "lakefile.toml", FORMAL / "lean-toolchain"):
-            shutil.copy(file, build)
-        subprocess.run([*lake, "build", "+XASCalibration"], cwd=build, check=True)
+    with standalone_build("+XASCalibration") as (lake, build):
         proc = subprocess.run([*lake, "env", "lean", "-DwarningAsError=true", "--stdin"],
                               cwd=build, input=program, capture_output=True, text=True)
     if proc.returncode:
         raise RuntimeError(proc.stdout + proc.stderr)
-    return [[struct.unpack(">d", word.to_bytes(8, "big"))[0] for word in json.loads(line)]
-            for line in proc.stdout.splitlines()]
+    return [[binary64(word) for word in json.loads(line)] for line in proc.stdout.splitlines()]
 
 
 def probes(*, direct=False):

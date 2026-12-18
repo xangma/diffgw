@@ -11,7 +11,7 @@ import operator
 from pathlib import Path
 import subprocess
 
-from scripts.phenom_test_vectors import read, check
+from scripts.phenom_test_vectors import check, read, unique_rows
 
 FORMAL = Path(__file__).resolve().parents[1] / "formal"
 
@@ -143,7 +143,7 @@ def _produce():
             "\n".join(line for line in (run.stdout + run.stderr).splitlines() if not line.startswith("{"))
         )
     values = [json.loads(line) for line in run.stdout.splitlines()]
-    data = {v["key"]: _intern(v) for v in values}
+    data = unique_rows((v["key"], _intern(v)) for v in values)
     if set(data) != {key for key, _, _ in _exports()}:
         raise ValueError("incomplete Lean PhenomXAS expression export")
     return data

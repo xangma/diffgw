@@ -4,13 +4,32 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
+import struct
 
 HM_TRANSITIONS = ("london_2018", "phenomd_runtime")
 DIRECTORY = Path(__file__).resolve().parents[1] / "tests" / "data" / "lean_phenom"
 
 
+def binary64(word):
+    """Recover the exact finite Float emitted by Lean's Float.toBits."""
+    value, = struct.unpack(">d", word.to_bytes(8, "big"))
+    if not math.isfinite(value):
+        raise ValueError("non-finite Lean test value")
+    return value
+
+
+def unique_rows(pairs):
+    """Reject duplicate case names before conversion to a dict loses a result."""
+    rows = {}
+    for key, value in pairs:
+        if key in rows:
+            raise ValueError(f"duplicate Lean test key: {key}")
+        rows[key] = value
+    return rows
+
+
 def read(name):
-    return json.loads((DIRECTORY / (name + ".json")).read_text())
+    return json.loads((DIRECTORY / (name + ".json")).read_text(), object_pairs_hook=unique_rows)
 
 
 def compare_values(left, right, key):

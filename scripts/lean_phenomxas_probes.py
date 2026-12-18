@@ -9,10 +9,9 @@ from functools import lru_cache
 from hashlib import sha256
 import json
 from pathlib import Path
-import struct
 import subprocess
 
-from scripts.phenom_test_vectors import read, check
+from scripts.phenom_test_vectors import binary64, check, read
 
 FORMAL = Path(__file__).resolve().parents[1] / "formal"
 RECIPES = Path(__file__).resolve().parents[1] / "tests" / "data" / "lean_phenom" / "xas_probes.lean"
@@ -41,7 +40,7 @@ def _produce():
         prefix, case, words = line.split(" ", 2)
         if prefix != "XAS" or case in data:
             raise ValueError(f"unexpected Lean output: {line[:120]}")
-        data[case] = [struct.unpack(">d", w.to_bytes(8, "big"))[0] for w in json.loads(words)]
+        data[case] = [binary64(w) for w in json.loads(words)]
     return data
 
 
