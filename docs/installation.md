@@ -21,13 +21,38 @@ You can generate waveforms, take derivatives and use the packaged reference expr
 Optional ROM datasets are acquired separately; see [External Datasets](external-data.md).
 After installation, continue with the [quickstart tutorial](tutorials/01_quickstart_and_parity.md).
 
+## Testing a local release candidate
+
+The `0.1.0rc1` wheel contains the Lean-generated data. Start in the directory
+containing the wheel and source archive. For a clean Torch install on macOS or
+Linux, run
+
+```sh
+tar -xzf diffgw-0.1.0rc1.tar.gz
+python -m venv .venv-torch
+.venv-torch/bin/python -m pip install './diffgw-0.1.0rc1-py3-none-any.whl[torch]'
+.venv-torch/bin/python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py torch --version 0.1.0rc1
+```
+
+To check JAX separately, use a second environment.
+
+```sh
+python -m venv .venv-jax
+.venv-jax/bin/python -m pip install './diffgw-0.1.0rc1-py3-none-any.whl[jax]'
+.venv-jax/bin/python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py jax --version 0.1.0rc1
+```
+
+Each check exercises continuous-wave and Kerr strain and gradients using only
+the selected backend. To reproduce the optional proofs, change into the
+unpacked `diffgw-0.1.0rc1` directory first.
+
 ## Optional Lean verification
 
 Install `elan`, the Lean toolchain manager, once. On macOS with Homebrew, run
 `brew install elan-init`. On Ubuntu, run `sudo apt install elan`.
 [Homebrew package](https://formulae.brew.sh/formula/elan-init) · [elan installation instructions](https://github.com/leanprover/elan#installation)
 
-From the repository root, install the version of Lean pinned by this checkout.
+From the repository root or unpacked source archive, install the pinned Lean version.
 Then rebuild the waveform definitions and compare them with the packaged export.
 This check uses only Lean and Python's standard library.
 
@@ -52,7 +77,7 @@ python -m pip install -e '.[reference]'
 python -m scripts.check_waveform_lean
 ```
 
-To run the full CPU check used by CI, install both backends and the test
+To run the full CPU check used by CI from a Git checkout, install both backends and the test
 dependencies. This command rebuilds the expected test values, checks the proofs
 and compares the PyTorch and JAX outputs with the Lean definitions.
 

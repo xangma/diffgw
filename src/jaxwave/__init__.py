@@ -1,6 +1,7 @@
 """jaxwave: Batched, differentiable gravitational-wave waveform generator in JAX."""
 
 import jax
+from diffgw import __version__ as __version__
 
 # Automatically enable float64 in JAX for gravitational-wave phase precision
 jax.config.update("jax_enable_x64", True)
