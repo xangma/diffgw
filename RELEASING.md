@@ -30,19 +30,41 @@ check, add `torch`, `jax` or `reference` after the version. The checks need
 no Lean installation. See [optional verification](docs/lean.md) to rebuild
 the exported definitions.
 
+## Check Trusted Publishing
+
+Each index needs its own GitHub Actions publisher. Enter owner `xangma`,
+repository `diffgw` and workflow filename `publish.yml` on both. Set the
+environment name exactly as shown. Check the corresponding
+[GitHub environment rules](https://github.com/xangma/diffgw/settings/environments)
+before enabling either publisher.
+
+| Index and publisher settings | Environment | Allowed ref | Required reviewer |
+| --- | --- | --- | --- |
+| [TestPyPI project](https://test.pypi.org/manage/project/diffgw/settings/publishing/) | `testpypi` | Branch `main` | None |
+| [PyPI account, before first upload](https://pypi.org/manage/account/publishing/) | `pypi` | Tags matching `v*` | `xangma` |
+
+On TestPyPI, [add the publisher to the existing project](https://docs.pypi.org/trusted-publishers/adding-a-publisher/).
+On PyPI, create a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
+for project `diffgw`. The first successful upload creates the project.
+After that, manage its publisher from the project's **Publishing** page.
+The [workflow](.github/workflows/publish.yml) grants `id-token: write` only
+to the two upload jobs, which use the same artifact ID as the install checks.
+No index password or API token is needed in GitHub.
+
 ## Rehearse on TestPyPI
 
-Choose one upload method for a version. Keep the original distributions
-until their downloaded copies have been verified.
+[0.1.0rc1](https://test.pypi.org/project/diffgw/0.1.0rc1/#files) was
+uploaded locally. **Do not rerun the upload for that version.** To recheck
+it, start with the original pair in `dist/` and run the download and install
+checks below. Use a new version for the first live GitHub Actions rehearsal.
 
-**GitHub Actions.** Configure a [trusted publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
-in the [TestPyPI account](https://test.pypi.org/manage/account/publishing/).
-Use project `diffgw`, owner `xangma`, repository `diffgw`, workflow
-`publish.yml` and environment `testpypi`. Restrict this environment to
-`main` in the repository settings. Once the workflow is on `main`, select
-**Actions → Publish distributions → Run workflow** on that branch. The job
-builds its own pair, exercises the three installs, publishes to TestPyPI,
-downloads the files again, verifies their hashes and repeats the installs.
+Choose one upload method per version and keep the original files until
+their downloaded copies have been verified.
+
+**GitHub Actions.** On `main`, select **Actions → Publish distributions →
+Run workflow**. This performs a real TestPyPI upload. The workflow builds
+its own pair, exercises the three installs, publishes to TestPyPI, downloads
+the files again, verifies their hashes and repeats the installs.
 
 **Local rehearsal.** Use a [TestPyPI account and token](https://packaging.python.org/en/latest/guides/using-testpypi/)
 with the owner-only `[testpypi]` entry in `~/.pypirc`. Verify that the
@@ -64,20 +86,19 @@ files against the original build. Use a new version for changed files.
 
 ## Publish to PyPI
 
-Publishing a GitHub release **uploads to production PyPI**. Configure a
-separate [PyPI trusted publisher](https://pypi.org/manage/account/publishing/)
-for `xangma/diffgw`, workflow `publish.yml` and environment `pypi`.
-Restrict the GitHub environment to release tags and configure required
-reviewers where available. Keep the publishing jobs isolated from build
-scripts. Only those jobs receive an OIDC identity.
+Publishing a GitHub release, including a prerelease, starts the
+**production PyPI workflow**. Pushing a tag alone does not start it.
 
 1. Confirm approval for production. Use a reviewed commit on `main` with
    the intended version, documentation and test results.
 2. Prepare a draft release with an exact `v` prefix and package version.
    For `0.1.0rc1`, use `v0.1.0rc1` and mark it **pre-release**.
-3. Review the target commit, tag and prerelease flag. Publishing the
-   release starts [the workflow](.github/workflows/publish.yml). A tag
-   push alone does not start it once this workflow is in place.
-4. Verify the published filenames and hashes against the distributions
+3. Review the target commit, tag and prerelease flag before publishing
+   the GitHub release. The workflow checks that the commit is on `main`
+   and the tag matches the version built from that commit.
+4. Check the build and all three install results. In the workflow run,
+   review the pending deployment to `pypi`. Approve it only when ready
+   to upload the distributions to PyPI.
+5. Verify the published filenames and hashes against the distributions
    artifact from **that production run**. Each run produces a fresh build.
    Check the package page and the documentation links before announcing it.
