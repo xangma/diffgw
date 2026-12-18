@@ -5,12 +5,16 @@ Look up a component ID in the model's definition table to find its equation
 and any exact theorem that names it. The model pages give the conventions,
 native backend support, numerical checks and physical validation evidence.
 This index also lists research components outside the versioned catalog.
-[Lean definitions and exact theorems](lean-proofs.md) · [Waveform library](../waveforms/index.md)
+
+[Run the checks](../lean.md) · [Lean definitions and theorems](lean-proofs.md) ·
+[Waveform library](../waveforms/index.md) · [How to read a specification](#how-to-read-a-specification)
 
 The specification template describes the six sections used for each model,
 component or extension. The documentation generator fills the cataloged
 model pages' identity, Lean links and option tables.
 [Model specification template](waveform-spec-template.md)
+
+## Component index
 
 | Model specification | Covered | Pending |
 | --- | --- | --- |
@@ -157,7 +161,7 @@ python -m scripts.run_math_reference_ci
 The command checks the generated artifacts, the public quickstart and the
 numerical reference tests. To also rebuild the definitions, check the packaged equations and test data
 against fresh Lean output and run the proofs, install the pinned toolchain with
-elan and add `--with-lean`. [Optional Lean setup](../installation.md#optional-lean-verification)
+elan and add `--with-lean`. [Optional Lean setup](../lean.md#check-the-exported-definitions)
 
 ```sh
 elan toolchain install "$(cat formal/lean-toolchain)"
@@ -182,7 +186,7 @@ runs the axiom audit on every scheduled proof check. GitHub keeps the Python
 download caches for documentation, reference tests, external oracles and
 installation tests separate. The proof job skips those caches.
 
-A separate CPU CI job installs current LALSuite and PyCBC releases, then runs
+A separate CPU CI job installs pinned LALSuite and PyCBC versions, then runs
 maintained focused LAL tests and frozen strict binary-oracle comparisons. This includes
 selected same-model IMRPhenomD intrinsic derivatives, TaylorF2 non-Kerr
 quadrupoles, and nonspinning TaylorF2 electric tides. Its

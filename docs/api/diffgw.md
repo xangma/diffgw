@@ -1,6 +1,10 @@
-# `diffgw` Top-Level Dispatcher API Reference
+# `diffgw` API
 
-This section provides the auto-generated reference documentation for the unified backend dispatch interface in **`diffgw`**.
+Call `diffgw.get_fd_waveform` or `diffgw.get_td_waveform` with
+`backend="torch"` (the default) or `backend="jax"`. The dispatcher forwards
+the other arguments to [torchwave](torchwave.md) or [jaxwave](jaxwave.md).
+Use the [first waveform](../tutorials/01_quickstart_and_parity.md) to check
+the grid, output shape and mass derivative.
 
 For physical coverage and execution restrictions, see [model support](../models.md).
 For numerical qualification, see [accuracy and validation](../validation.md).
@@ -61,8 +65,9 @@ reference-only choice.
       show_root_heading: true
       heading_level: 3
 
-The independent SymPy reference is optional. Install `diffgw[reference]` to
-load the module named by a model or component definition:
+The optional [reference extra](../installation.md#reference-only) exposes
+scalar calculations for the model and its components. For example, look up
+the IMRPhenomXAS reference module by its versioned ID.
 
 ```python
 from diffgw.reference import get_reference_module
@@ -73,8 +78,9 @@ reference = get_reference_module(definition.id)
 component = get_reference_module(definition.id, component_id=definition.components[0].id)
 ```
 
-The returned modules expose their own exact expressions and scalar evaluators.
-Their catalog scope and variants determine what each expression represents.
+The returned modules include symbolic expressions and scalar evaluators.
+For the mathematical definitions and expected derivatives used by the
+frontend tests, see [Lean exports and checks](../lean.md).
 
 ::: diffgw.reference.get_reference_module
     options:

@@ -52,4 +52,4 @@ their own evidence. An entry in this library is not a blanket accuracy rating.
 
 Python users can inspect the same model and component relationships through
 [`diffgw.waveforms`](../api/diffgw.md#waveform-library-metadata), without
-installing the optional SymPy reference dependencies.
+installing a tensor backend, the Python reference extra or Lean.

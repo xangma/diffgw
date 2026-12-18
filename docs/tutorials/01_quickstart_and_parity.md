@@ -75,6 +75,14 @@ hp_batch, hc_batch = jax.vmap(waveform)(masses)
 print(hp_batch.shape)  # (3, 1969)
 ```
 
+## Check your output
+
+| Quantity | Expected result in double precision |
+| --- | --- |
+| Plus amplitude at 100 Hz | Approximately `3.93209e-23` |
+| Derivative with respect to the primary mass | Approximately `5.41529e-25` per solar mass |
+| Shape for three binaries | `(3, 1969)` |
+
 For both backends, each row of the batch corresponds to a primary mass.
 Each column corresponds to one frequency. The scalar waveform has shape
 `(1969,)` and dtype `complex128`. See [execution and gradients](../guides/execution.md)

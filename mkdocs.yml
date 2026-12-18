@@ -1,4 +1,4 @@
-site_name: DiffGW Documentation
+site_name: diffGW
 site_description: Batched, differentiable gravitational-wave modeling in PyTorch (torchwave) and JAX (jaxwave)
 site_url: https://xangma.github.io/diffgw/
 repo_url: https://github.com/xangma/diffgw
@@ -63,9 +63,9 @@ markdown_extensions:
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
 
 extra_javascript:
-  - javascripts/katex.js
   - https://unpkg.com/katex@0/dist/katex.min.js
   - https://unpkg.com/katex@0/dist/contrib/auto-render.min.js
+  - javascripts/katex.js
 
 extra_css:
   - stylesheets/comparison.css
@@ -87,8 +87,12 @@ plugins:
 hooks:
   - docs/hooks.py
 
+# Keep the old comparison URL for bookmarks.
+not_in_nav: |
+  /differences_from_lal.md
+
 validation:
-  omitted_files: info
+  omitted_files: warn
   absolute_links: info
   unrecognized_links: info
 
@@ -131,23 +135,50 @@ exclude_docs: |
   /validation/inference/figures/pe-20261003-native-loop.png
   /validation/inference/figures/pe-20261003-native-multistart.png
 
-
 nav:
   - Start here:
       - Overview: index.md
       - Installation: installation.md
-      - Quickstart: tutorials/01_quickstart_and_parity.md
-      - Package comparison: comparison.md
-  - Waveform library:
-      - Library overview: waveforms/index.md
-      - Qualification dashboard: waveforms/qualification-status.md
-      - Specification coverage: waveforms/coverage.md
-      - Catalog and support: models.md
+      - First waveform and gradients: tutorials/01_quickstart_and_parity.md
+      - Release notes and compatibility: releases/0.1.0rc1.md
+  - User guide:
+      - Overview: usage.md
+      - Waveform generation: guides/waveform-generation.md
+      - Batching, devices and differentiation: guides/execution.md
+      - Detectors and inference: guides/inference.md
+      - Parameter estimation: guides/parameter-estimation.md
+      - Tutorials:
+          - Fisher analysis: tutorials/02_fisher_analysis.md
+          - NUTS API walkthrough: tutorials/03_parameter_estimation_nuts.md
+          - Public PE API: tutorials/04_public_parameter_estimation.md
+      - Performance:
+          - Results overview: performance.md
+          - "Package benchmarks": package_benchmarks.md
+          - Running benchmarks: benchmarking_protocol.md
+  - Waveforms:
+      - Model support: models.md
       - Parameters and conventions: conventions.md
-      - Unit constants: math/units.md
-      - Specification template: math/waveform-spec-template.md
-  - Mathematical specifications:
+      - Units and constants: math/units.md
+      - Compare packages and LAL conventions: comparison.md
+      - Versioned waveform library: waveforms/index.md
+      - Specification coverage: waveforms/coverage.md
+      - Qualification status: waveforms/qualification-status.md
+      - Research notes:
+          - Higher modes: waveforms/research/phenom-higher-modes.md
+          - Precession: waveforms/research/phenom-precessing.md
+          - IMRPhenomXPNR: waveforms/research/imrphenomxpnr.md
+          - IMRPhenomT family: waveforms/research/imrphenomt-family.md
+          - Tidal, eccentric, and higher modes: waveforms/research/tidal-eccentric-higher-modes.md
+          - Standalone families: math/standalone-family-research-ledger.md
+          - XHM/XPHM qualification boundary: waveforms/research/xhm-xphm-qualification-20260929.md
+          - XHM (2,1) carrier boundary: waveforms/research/xhm-21-carrier-boundary-20260929.md
+          - XP v223 reference closure: waveforms/research/xp-v223-reference-closure.md
+          - XPHM precession closure: waveforms/research/xphm-precession-reference-closure.md
+          - NSBH public options: waveforms/research/nsbh-public-options-20260929.md
+          - Retired prototype routes: waveforms/research/retired-release-surface.md
+  - Mathematics:
       - Overview and index: math/index.md
+      - Run the Lean checks: lean.md
       - Lean proofs and assumptions: math/lean-proofs.md
       - TaylorF2 family:
           - Nonspinning base: math/taylorf2.md
@@ -245,32 +276,9 @@ nav:
           - Memory dominant-22 component: math/memory-dominant-22.md
           - Parameterized post-Einstein (ppE): math/ppe-phase-dispersion.md
           - EMRI Newtonian eccentric: math/emri-kludge.md
-  - Research ledgers:
-      - Higher modes: waveforms/research/phenom-higher-modes.md
-      - Precession: waveforms/research/phenom-precessing.md
-      - IMRPhenomXPNR: waveforms/research/imrphenomxpnr.md
-      - IMRPhenomT family: waveforms/research/imrphenomt-family.md
-      - Tidal, eccentric, and higher modes: waveforms/research/tidal-eccentric-higher-modes.md
-      - Standalone families: math/standalone-family-research-ledger.md
-      - XHM/XPHM qualification boundary: waveforms/research/xhm-xphm-qualification-20260929.md
-      - XHM (2,1) carrier boundary: waveforms/research/xhm-21-carrier-boundary-20260929.md
-      - XP v223 reference closure: waveforms/research/xp-v223-reference-closure.md
-      - XPHM precession closure: waveforms/research/xphm-precession-reference-closure.md
-      - NSBH public options: waveforms/research/nsbh-public-options-20260929.md
-      - Retired prototype routes: waveforms/research/retired-release-surface.md
-  - User guide:
-      - Overview: usage.md
-      - Waveform generation: guides/waveform-generation.md
-      - Batching, devices and differentiation: guides/execution.md
-      - Detectors and inference: guides/inference.md
-      - Parameter estimation: guides/parameter-estimation.md
-      - Tutorials:
-          - Fisher analysis: tutorials/02_fisher_analysis.md
-          - NUTS API walkthrough: tutorials/03_parameter_estimation_nuts.md
-          - Public PE API: tutorials/04_public_parameter_estimation.md
-  - Validation & evidence:
+      - Specification template: math/waveform-spec-template.md
+  - Validation:
       - Evidence overview: validation.md
-      - Differences from LAL: differences_from_lal.md
       - Parameter estimation:
           - Protocol and inference checks: validation/inference.md
           - Current results and interpretation: validation/inference/parameter-estimation-results.md
@@ -279,39 +287,76 @@ nav:
           - Native Torch sampler: validation/inference/native-sampler-validation.md
           - Noisy recovery and calibration: validation/inference/noisy-calibration.md
           - Compiled noisy reference pilot: validation/inference/compiled-noisy-reference-pilot.md
-      - Evidence receipts:
-          - PhenomHM receipts:
+      - Waveform results:
+          - September 2026 reference tests: validation/waveform-checks-2026-09.md
+          - IMRPhenomHM:
               - Published composition: validation/imrphenomhm_published_composition_20260927.md
               - Six-mode binary holdout: validation/imrphenomhm_lal_six_modes_20260927.md
               - Polarizations binary holdout: validation/imrphenomhm_lal_polarizations_20260927.md
-              - Six-mode projection receipt: validation/imrphenomhm_projection_20260927.md
+              - Six-mode projection results: validation/imrphenomhm_projection_20260927.md
               - SXS conventions bridge: validation/imrphenomhm_sxs_conventions_20260927.md
-              - Intrinsic modes receipt: validation/imrphenomhm_intrinsic_modes_20260927.md
+              - Intrinsic modes results: validation/imrphenomhm_intrinsic_modes_20260927.md
               - N61 six-mode QNM off-grid: validation/imrphenomhm_qnm_n61_offgrid_20260927.md
-              - Ringdown phase receipt: validation/imrphenomhm_ringdown_phase_20260927.md
-              - Phase composition receipt: validation/imrphenomhm_phase_composition_20260927.md
-          - PhenomX & Precession receipts:
+              - Ringdown phase results: validation/imrphenomhm_ringdown_phase_20260927.md
+              - Phase composition results: validation/imrphenomhm_phase_composition_20260927.md
+              - Amplitudes:
+                  - Mode ratios: validation/imrphenomhm_amplitude_ratio_20260927.md
+                  - Mode (2,1): validation/imrphenomhm_amplitude_ratio_21_20260927.md
+                  - Mode (3,2): validation/imrphenomhm_amplitude_ratio_32_20260927.md
+                  - Mode (4,3): validation/imrphenomhm_amplitude_ratio_43_20260927.md
+                  - Mode (4,4): validation/imrphenomhm_amplitude_ratio_44_20260927.md
+                  - Factors and conditioning: validation/imrphenomhm_amplitude_audit_20260928.md
+              - Mapping and phase:
+                  - Mapping selection: validation/imrphenomhm_mapping_selection_20260927.md
+                  - Orbital mapping: validation/imrphenomhm_orbital_mapping_20260928.md
+                  - Orbital reference phase: validation/imrphenomhm_orbital_reference_20260928.md
+                  - Signed projection: validation/imrphenomhm_signed_projection_20260928.md
+                  - Intrinsic projection: validation/imrphenomhm_intrinsic_projection_20260928.md
+                  - Modal phase: validation/imrphenomhm_modal_phase_20260928.md
+                  - Periodic optimizer: validation/imrphenomhm_periodic_optimizer_20260928.md
+                  - Stationary phase conventions: validation/imrphenomhm_spa_conventions_20260928.md
+                  - Native stationary phase: validation/imrphenomhm_spa_native_20260928.md
+                  - Carrier sensitivity: validation/imrphenomhm_carrier_ablation_20260928.md
+                  - Published options: validation/imrphenomhm_published_options_20260927.md
+              - Numerical relativity:
+                  - Protocol: validation/imrphenomhm_published_nr_protocol_20260927.md
+                  - Published calibration results: validation/imrphenomhm_published_nr_receipt_20260927.md
+                  - SXS and LAL comparison: validation/imrphenomhm_sxs_lal_triangle_20260927.md
+                  - SXS 2158 protocol: validation/imrphenomhm_sxs_2158_prospective_protocol_20260927.md
+                  - SXS 2158 results: validation/imrphenomhm_sxs_2158_receipt_20260927.md
+                  - SXS 2265 protocol: validation/imrphenomhm_sxs_2265_protocol_20260927.md
+                  - SXS 2265 results: validation/imrphenomhm_sxs_2265_receipt_20260927.md
+                  - SXS 3144 protocol: validation/imrphenomhm_sxs_3144_prospective_protocol_20260927.md
+                  - SXS 3144 results: validation/imrphenomhm_sxs_3144_receipt_20260927.md
+                  - SXS 3619 protocol: validation/imrphenomhm_sxs_3619_projection_protocol_20260927.md
+                  - SXS 3619 results: validation/imrphenomhm_sxs_3619_projection_receipt_20260927.md
+                  - SXS 3630 protocol: validation/imrphenomhm_sxs_3630_projection_protocol_20260927.md
+                  - SXS 3630 results: validation/imrphenomhm_sxs_3630_projection_receipt_20260927.md
+                  - SXS 3631 protocol: validation/imrphenomhm_sxs_3631_protocol_20260927.md
+                  - SXS 3631 results: validation/imrphenomhm_sxs_3631_receipt_20260927.md
+          - PhenomX and precession:
               - IMRPhenomXAS whole waveform: validation/imrphenomxas_whole_waveform_20260927.md
               - SpinTaylor reference angle: validation/spintaylor_reference_angle_20260929.md
               - SpinTaylor residual analysis: validation/spintaylor_residual_20260929.md
               - XP/XPHM boundary qualification: validation/xp_xphm_boundary_qualification_20260925.md
-          - PhenomT receipts:
+          - IMRPhenomT:
               - Reference report: validation/phenomt.md
-              - Merger receipt: validation/phenomt_merger_20260929.md
+              - Merger results: validation/phenomt_merger_20260929.md
               - Ringdown frequency: validation/phenomt_ringdown_frequency_20260927.md
               - Ringdown amplitude: validation/phenomt_ringdown_amplitude_20260927.md
               - TaylorT3 inspiral: validation/phenomt_taylor_t3_20260927.md
               - Inspiral fit inputs: validation/phenomt_inspiral_fit_inputs_20260927.md
               - Inspiral time adapter: validation/phenomt_inspiral_time_adapter_20260927.md
               - Q10 gate blocker: validation/phenomt_q10_gate_blocker_20260927.md
-          - NRTidal & NSBH receipts:
+          - NRTidal and NSBH:
               - NRTidal family qualification: validation/nrtidal_family_qualification_20260929.md
               - NRTidal v1 phase: validation/nrtidalv1_phase_20260927.md
               - NRTidal v1 merger taper: validation/nrtidalv1_taper_20260927.md
               - NRTidal v1 taper conventions: validation/nrtidalv1_taper_conventions_20260927.md
               - NRTidal v1 merger source boundary: validation/nrtidalv1_merger_source_boundary_20260927.md
-              - NRTidalv2 phase receipt: validation/nrtidalv2_phase_20260926.md
+              - NRTidalv2 phase results: validation/nrtidalv2_phase_20260926.md
               - NRTidalv2 amplitude diagnostic: validation/nrtidalv2_amplitude_20260926.md
+              - NRTidalv2 provenance: validation/nrtidalv2_provenance_20260927.md
               - NRTidalv2 premerger holdout: validation/nrtidalv2_composed_holdout_20260927.md
               - NRTidalv2 paper-D composition: validation/nrtidalv2_paper_d_composition_20260927.md
               - NRTidalv2 self-spin: validation/nrtidalv2_self_spin_20260927.md
@@ -326,22 +371,19 @@ nav:
               - NSBH branch classification: validation/nsbh_branch_classification_20260927.md
               - NSBH branch amplitude fits: validation/nsbh_branch_amplitude_fits_20260927.md
               - NSBH joining frequencies: validation/nsbh_joining_frequencies_20260927.md
+              - NSBH amplitude window and sum: validation/nsbh_amplitude_window_sum_20260927.md
               - NSBH amplitude variants: validation/nsbh_amplitude_variants_20260927.md
               - NSBH explicit phase: validation/nsbh_explicit_phase_20260927.md
               - NSBH London 220 QNM: validation/nsbh_london_qnm_20260927.md
               - NSBH low-Lambda width: validation/nsbh_low_lambda_width_20260927.md
               - NSBH remnant rounding: validation/nsbh_remnant_rounding_20260927.md
               - NSBH polarization composition: validation/nsbh_polarization_composition_20260929.md
-          - Direct class & other receipts:
+          - Other models:
               - TaylorF2 eccentric phase: validation/taylorf2_eccentric_phase_20260927.md
               - TaylorF2 HM minimal oracle: validation/taylorf2-hm-minimal-multimode-oracle-20260927.md
               - TaylorF2 HM oracle search: validation/taylorf2-hm-oracle-search-20260926.md
               - ppE supported equations: validation/ppe-supported-equations-v2.md
               - EMRI Newtonian quadrupole: validation/emri_newtonian_quadrupole_20260929.md
-  - Performance:
-      - Results overview: performance.md
-      - "Package benchmarks": package_benchmarks.md
-      - Running benchmarks: benchmarking_protocol.md
   - Reference:
       - API:
           - diffgw (unified): api/diffgw.md

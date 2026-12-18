@@ -41,14 +41,20 @@ Python source files in this directory.
 | PyTorch | `python -m pip install -e ".[torch]"` |
 | JAX | `python -m pip install -e ".[jax]"` |
 | Both, for comparing results | `python -m pip install -e ".[torch,jax]"` |
+| Scalar reference only | `python -m pip install -e ".[reference]"` |
 
-Continue to the [first waveform](tutorials/01_quickstart_and_parity.md).
+Continue to the [first waveform](tutorials/01_quickstart_and_parity.md) or
+[check a reference derivative](lean.md#evaluate-a-packaged-derivative).
+
+The `all` extra installs both tensor backends and analysis tools. Add
+`reference`, `dev` or `docs` separately for scalar comparisons, development
+or documentation. The Lean toolchain is always a separate installation.
 
 ## Install a local wheel
 
 Start in the directory containing `diffgw-0.1.0rc1-py3-none-any.whl`.
-Pick one of the two examples below. Each creates a separate environment
-so you can check that the chosen backend works on its own. These commands
+Choose one of the installations below. Each creates a clean environment
+so you can check a single extra in isolation. These commands
 use a macOS or Linux shell.
 
 ### PyTorch
@@ -67,8 +73,19 @@ python -m venv .venv-jax
 python -m pip install "./diffgw-0.1.0rc1-py3-none-any.whl[jax]"
 ```
 
-Use the active environment for the [quickstart](tutorials/01_quickstart_and_parity.md).
+Use either backend for the [quickstart](tutorials/01_quickstart_and_parity.md).
 Run `deactivate` before creating another environment.
+
+### Reference only
+
+Use this option to [evaluate a packaged derivative](lean.md#evaluate-a-packaged-derivative)
+without installing either tensor backend.
+
+```sh
+python -m venv .venv-reference
+. .venv-reference/bin/activate
+python -m pip install "./diffgw-0.1.0rc1-py3-none-any.whl[reference]"
+```
 
 ## Testing a local release candidate
 
@@ -81,11 +98,13 @@ active environment.
 | --- | --- |
 | PyTorch only | `python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py torch --version 0.1.0rc1` |
 | JAX only | `python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py jax --version 0.1.0rc1` |
+| Reference only | `python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py reference --version 0.1.0rc1` |
 
-The script checks the installed version, continuous-wave and Kerr ringdown
-outputs, and source-parameter gradients. It rejects an environment containing
-the other backend. The `-I` flag isolates the installed package from local
-Python paths.
+The backend checks cover the installed version, continuous-wave and Kerr
+ringdown outputs and source-parameter gradients. The reference check
+compares the catalog with the Lean definitions and evaluates a TaylorF2
+distance derivative. Each check rejects an unexpected tensor backend.
+The `-I` flag isolates the installed package from local Python paths.
 
 ## Optional Lean verification
 

@@ -1,6 +1,8 @@
-# `jaxwave` API Reference
+# `jaxwave` API
 
-This section provides the auto-generated reference documentation for JAX-based waveform generation, JIT compilation, shape-bucketing, and inference modules in **`jaxwave`**.
+Use `jaxwave` for the native JAX interface. Start with the
+[JAX example](../tutorials/01_quickstart_and_parity.md#jax)
+or look up [batching, devices and gradients](../guides/execution.md).
 
 For physical coverage and execution restrictions, see [model support](../models.md).
 For numerical qualification, see [accuracy and validation](../validation.md).

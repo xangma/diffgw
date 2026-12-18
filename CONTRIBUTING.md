@@ -201,3 +201,10 @@ Before submitting a pull request:
 Quantitative claims must link to committed measurements or a reproducible test and state their scope. A test threshold is an acceptance criterion, not a measured outcome. For each performance comparison, identify the baseline, source versions, model/options, parameter set, frequency/time grid, dtype, device, batch size, timing boundary, synchronization, repetitions, and uncertainty. Keep failed numerical checks visible and separate diagnostic timings from qualified results.
 
 Distinguish interface availability, frontend consistency, external-reference agreement, derivative checks, and independent physical validation. Numerical tolerances are not exact equality or parameter-domain guarantees. A method paper supports the algorithm description; its performance numbers do not establish DiffGW's performance. Use [validation evidence](docs/validation.md) and the [benchmark protocol](docs/benchmarking_protocol.md) when writing or updating claims.
+
+## 7. Releasing a candidate
+
+Follow the [release guide](RELEASING.md) to build the archives, exercise
+each extra in isolation and verify a TestPyPI upload. The
+[optional Lean checks](docs/lean.md) cover the packaged equations and
+proofs separately.

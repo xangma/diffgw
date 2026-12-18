@@ -1,6 +1,8 @@
-# `torchwave` API Reference
+# `torchwave` API
 
-This section provides the auto-generated reference documentation for PyTorch-based waveform generation, approximants, detector projections, and inference modules in **`torchwave`**.
+Use `torchwave` for the native PyTorch interface. Start with the
+[PyTorch example](../tutorials/01_quickstart_and_parity.md#pytorch)
+or look up [batching, devices and gradients](../guides/execution.md).
 
 For physical coverage and execution restrictions, see [model support](../models.md).
 For numerical qualification, see [accuracy and validation](../validation.md).
