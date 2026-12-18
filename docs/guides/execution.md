@@ -28,7 +28,7 @@ hp_f64, hc_f64 = torchwave.get_fd_waveform(
 <a id="5-jax-frontend-acceleration-jaxwave"></a>
 ## JAX frontend and acceleration (`jaxwave`)
 
-`jaxwave` provides tensor waveform models for JAX scientific computing and machine learning workflows. Transformation and device support depend on the selected path; for example, the Kerr angular eigensolver uses a host CPU callback.
+`jaxwave` provides tensor waveform models for JAX scientific computing and machine learning workflows. Transformation and device support depend on the selected path. The [Kerr spectral solver](../math/kerr-ringdown-source-angular-gate.md) uses native inverse iteration and supports JIT and spin differentiation.
 
 ### Waveform Generation & `WaveformGenerator`
 Generate waveforms using the direct functional interface or preconfigured generator:

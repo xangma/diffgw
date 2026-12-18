@@ -11,7 +11,6 @@ Validates:
 """
 
 import json
-import math
 from pathlib import Path
 
 import numpy as np
@@ -26,10 +25,8 @@ jax.config.update("jax_enable_x64", True)
 from torchwave.approximants.kerr_ringdown import (
     KerrRingdown as TorchRingdown,
     sampled_kerr_single_mode_reference as torch_sampled_single_ref,
-    kerr_single_mode_reference as torch_single_ref,
     kerr_single_mode_fourier_reference as torch_single_fourier_ref,
     evaluate_qnm as torch_eval_qnm,
-    get_ringdown_waveform as torch_get_waveform,
 )
 from torchwave.approximants.kerr_ringdown_energy import (
     ringdown_amplitude_from_energy_fraction as torch_energy_amp,
@@ -44,6 +41,45 @@ from jaxwave.approximants.kerr_ringdown import (
     evaluate_qnm as jax_eval_qnm,
     get_ringdown_waveform as jax_get_waveform,
 )
+
+
+@pytest.mark.parametrize("domain,grid", [("td", [.003, .012]), ("fd", [40., 271.])])
+def test_kerr220_spectral_signed_spin_jit_and_gradients(domain, grid):
+    """Check the direct spectral default, including the signed spline endpoints."""
+    from torchwave.approximants import kerr_ringdown_public_clean as torch220
+    from jaxwave.approximants import kerr_ringdown_public_clean as jax220
+
+    points = [-.99999, -.7, 0., .35, .7, .99999]
+    params = dict(final_mass=53., distance=230., energy_fraction=.017,
+                  inclination=1.1, phic=.41, tc=.002)
+    torch_model = getattr(torch220, f"kerr220_{domain}")
+    jax_model = getattr(jax220, f"kerr220_{domain}")
+    samples = torch.tensor(grid, dtype=torch.float64)
+
+    def objective(hp, hc):
+        return (hp.real + .31 * hc.real).sum(-1) * 1e23
+
+    def jax_objective(spins):
+        pair = jax_model(jnp.asarray(grid), final_spin=spins, **params)
+        return objective(*pair).sum(), pair
+
+    (_, actual), derivative = jax.jit(jax.value_and_grad(jax_objective, has_aux=True))(
+        jnp.asarray(points))
+    spins = torch.tensor(points, dtype=torch.float64, requires_grad=True)
+    expected = torch_model(samples, final_spin=spins, **params)
+    gradient, = torch.autograd.grad(objective(*expected).sum(), spins)
+    for x, y in zip(actual, expected):
+        assert x.shape == y.shape == (len(points), len(grid))
+        np.testing.assert_allclose(x, y.detach().numpy(), rtol=3e-10, atol=0.)
+    np.testing.assert_allclose(derivative, gradient.numpy(), rtol=1e-6, atol=0.)
+
+    # A centered check is meaningful only away from the two domain boundaries.
+    interior = spins.detach()[1:-1]
+    step = 1e-5
+    plus = torch_model(samples, final_spin=interior + step, **params)
+    minus = torch_model(samples, final_spin=interior - step, **params)
+    numerical = (objective(*plus) - objective(*minus)) / (2 * step)
+    np.testing.assert_allclose(derivative[1:-1], numerical.numpy(), rtol=1e-6, atol=0.)
 
 
 def test_jax_qnm_zero_spin_gradient_matches_independent_roots():

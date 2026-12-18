@@ -65,8 +65,8 @@ setup, then check the restrictions of the model and options you select:
   [precession examples](guides/waveform-generation.md#generic-3d-precessing-spins-msa-spintaylor-pnr)
   and [numerical-precession restrictions](differences_from_lal.md#numerical-precession-spintaylor-and-pnr).
 - **Precision and devices:** PyTorch MPS does not support the FP64 examples;
-  use CPU on Apple Silicon. JAX's non-symmetric Kerr angular eigensolver uses a
-  host CPU callback. See [hardware guidance](guides/execution.md#hardware-acceleration-and-precision)
+  use CPU on Apple Silicon. JAX's [Kerr spectral solver](math/kerr-ringdown-source-angular-gate.md)
+  uses differentiable inverse iteration. See [hardware guidance](guides/execution.md#hardware-acceleration-and-precision)
   and [model-specific limitations](differences_from_lal.md#model-specific-differences).
 
 <a id="differentiation-and-hardware"></a>

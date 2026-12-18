@@ -307,9 +307,9 @@ passed in Torch and JAX for the documented amplitude-off low-eccentricity slice.
 The maintained `test_fixed_off_axis_energy_onset_holdout` in
 `tests/test_kerr_ringdown_public_clean.py` checks one additional Torch public
 dispatcher case against `SimBlackHoleRingdown` and converged numerical Fourier
-integration. It has no persisted strict execution receipt; its complete gate
-requires LALSimulation and PyCBC. It does not qualify the separate direct-class
-or opt-in public-clean routes.
+integration. The strict check uses LALSuite 7.26.15 and PyCBC 2.11.0.
+It covers the compatibility dispatcher. The [spectral composition](math/kerr-ringdown-source-angular-gate.md)
+and the direct class have separate checks.
 
 `IMRPhenomXPHM-SpinTaylor` and `IMRPhenomXPNR` are outside these frozen
 catalog counts. Their optional comparison test gates are described in Sections

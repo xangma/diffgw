@@ -1,8 +1,8 @@
 import math
+import numpy as np
 import torch
 import pytest
 from torchwave.approximants.kerr_ringdown_public_clean import kerr220_td, kerr220_fd
-from torchwave.waveforms import get_fd_waveform
 
 def test_td_fd_shapes_and_broadcast():
     t=torch.linspace(0, .2, 8,dtype=torch.float64)
@@ -39,16 +39,62 @@ def test_fd_time_shift_law():
     b=kerr220_fd(f,65.,.7,100.,inclination=.8,phic=.2,tc=.01)[0]
     assert torch.allclose(b, a*torch.exp(-2j*math.pi*f*.01), rtol=2e-12, atol=0)
 
-def test_public_dispatch_routes_phic_tc_and_rejects_implicit_modes():
-    f=torch.tensor([10.,20.],dtype=torch.float64)
-    direct=kerr220_fd(f,65.,.7,100.,inclination=.8,phic=.2,tc=.01)
-    routed=get_fd_waveform("KerrRingdown",65.,1.,spin1z=.7,distance=100.,
-                           inclination=.8,phic=.2,tc=.01,
-                           sample_frequencies=f)
-    assert torch.allclose(routed[0],direct[0],atol=0,rtol=0)
+
+@pytest.fixture(params=("torch", "jax"))
+def waveform_api(request):
+    if request.param == "torch":
+        from torchwave.approximants import kerr_ringdown_public_clean as direct
+        from torchwave.waveforms import get_fd_waveform
+
+        return direct, get_fd_waveform, lambda x: torch.as_tensor(x, dtype=torch.float64)
+    jnp = pytest.importorskip("jax.numpy")
+    from jaxwave.approximants import kerr_ringdown_public_clean as direct
+    from jaxwave.waveforms import get_fd_waveform
+
+    return direct, get_fd_waveform, lambda x: jnp.asarray(x, dtype=jnp.float64)
+
+
+def test_public_dispatch_routes_phic_tc_and_rejects_implicit_modes(waveform_api):
+    direct, dispatch, array = waveform_api
+    f = array([10., 20.])
+    angles = dict(inclination=.8, phic=.2, tc=.01)
+    named = dict(spin1z=.7, distance=100., sample_frequencies=f, **angles)
+    compat = direct.kerr220_fd(f, 65., .7, 100., **angles, angular_convention="public_compat")
+    spectral = direct.kerr220_fd(f, 65., .7, 100., **angles, angular_convention="source_spectral")
+    np.testing.assert_array_equal(direct.kerr220_fd(f, 65., .7, 100., **angles), spectral)
+    np.testing.assert_array_equal(dispatch("KerrRingdown", 65., 1., **named), compat)
+    np.testing.assert_array_equal(
+        dispatch("ringdown", 65., 1., **named, angular_convention="source_spectral"), spectral)
+    assert np.linalg.norm(np.asarray(spectral) - compat) > 1e-6 * np.linalg.norm(compat)
     with pytest.raises(ValueError, match="explicit amplitudes"):
-        get_fd_waveform("ringdown",65.,1.,spin1z=.7,
-                        sample_frequencies=f,modes=[(2,2)])
+        dispatch("ringdown", 65., 1., **named, modes=[(2, 2)])
+    with pytest.raises(ValueError, match="angular_convention"):
+        dispatch("KerrRingdown", 65., 1., **named, angular_convention="unknown")
+
+
+def test_kerr220_direct_angular_gauge_and_reflection(waveform_api):
+    direct, _, array = waveform_api
+    # At onset and the equator, both factors are real positive at zero
+    # azimuth. A pi/4 change of azimuth rotates each by exp(i*pi/2).
+    inc = array([math.pi / 2, math.pi / 2, .8, math.pi - .8])
+    phase = array([0., math.pi / 4, .2, .2])
+    args = (array(0.), 65., .7, 100., .01, inc, phase)
+    default = direct.kerr220_td(*args)
+    np.testing.assert_array_equal(default, direct.kerr220_td(*args, angular_convention="source_spectral"))
+    hp, hc = np.asarray(default)
+    assert hp[0] < 0 and hc[0] == hc[1] == 0
+    assert abs(hp[1] / hp[0]) < 1e-14
+    np.testing.assert_allclose([hp[2], hc[2]], [hp[3], -hc[3]], rtol=1e-13, atol=0)
+
+
+def test_kerr220_rejects_invalid_convention_and_spin(waveform_api):
+    direct, _, array = waveform_api
+    for model in (direct.kerr220_td, direct.kerr220_fd):
+        with pytest.raises(ValueError, match="angular_convention"):
+            model(array([1.]), 65., .7, 100., angular_convention="unknown")
+        with pytest.raises(ValueError, match="QNM spin domain"):
+            model(array([1.]), 65., 1., 100.)
+
 
 def test_waveform_finite_difference_mass_spin_and_inclination():
     """Differentiate the Lean carrier with the public interpolated QNM and angular inputs."""
@@ -75,7 +121,8 @@ def test_waveform_finite_difference_mass_spin_and_inclination():
 
     inputs = tuple(torch.tensor(x, dtype=torch.float64, requires_grad=True) for x in params)
     mass, spin, inclination, phase = inputs
-    strain = kerr220_fd(f, mass, spin, 100.0, inclination=inclination, phic=phase)[0].real
+    strain = kerr220_fd(f, mass, spin, 100.0, inclination=inclination, phic=phase,
+                        angular_convention="public_compat")[0].real
     gradients = torch.autograd.grad(strain, inputs)
     with mp.workdps(40):
         for idx, (value, actual) in enumerate(zip(params, gradients)):
@@ -89,7 +136,6 @@ def test_optional_public_lal_fd_reference():
     """Compare the clean formula with the public TD callable when LAL is present."""
     pytest.importorskip("lal")
     pytest.importorskip("lalsimulation")
-    import numpy as np
     from kerr_public_oracle import public_ringdown_fd_converged
     for spin, inc, phase in ((.7,0.,0.),(.3,.8,.2),(.95,.8,.2),(.9,.8,.2)):
         f, hp_ref, hc_ref, _ = public_ringdown_fd_converged(
@@ -97,7 +143,7 @@ def test_optional_public_lal_fd_reference():
             sample_rate=32768, max_sample_rate=131072, delta_f=.25,
             comparison_band=(50.,500.), f_max=500.)
         hp, hc = kerr220_fd(torch.from_numpy(f),65.,spin,100.,
-                            inclination=inc,phic=phase)
+                            inclination=inc,phic=phase, angular_convention="public_compat")
         mask=(f>=50.)&(f<=500.)
         def rel(x,y): return np.linalg.norm(x[mask]-y[mask])/np.linalg.norm(y[mask])
         assert rel(hp.detach().numpy(),hp_ref) < 1e-6

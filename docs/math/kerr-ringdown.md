@@ -88,10 +88,10 @@ full-waveform holdout uses the public `SimBlackHoleRingdown` TD callable,
 converged numerical Fourier integration, and the unchanged strict parity
 gate. It tests one additional point, not a parameter domain.
 
-An [independent opt-in public-clean composition audit](kerr-ringdown-public-clean-gate.md)
-finds angular and complete-waveform discrepancies after matching the QNM and
-angular phase gauge. Thus this specification remains conditional; it does not
-qualify the opt-in public-clean physical-energy 220 path as a whole waveform.
+The [spectral 220 comparison](kerr-ringdown-source-angular-gate.md)
+checks the full direct functions with independently computed inputs.
+The [compatibility comparison](kerr-ringdown-public-clean-gate.md) explains
+the effect of the inferred angular cutoff in the named dispatcher.
 The direct `KerrRingdown` class takes a separate source-backed spectral
 angular route; its bounded physical-energy 220 composition is
 [versioned separately](kerr-ringdown-direct-class.md).

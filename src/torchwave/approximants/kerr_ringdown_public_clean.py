@@ -1,9 +1,9 @@
-"""Clean Kerr (2,2) ringdown TD/FD pair, diagnostic-only and opt in.
+"""Causal Kerr (2,2,0) mode and mirror in PyTorch.
 
-Equations are the analytic Fourier transform of a damped complex mode and its
-mirror. The default angular shape uses the separately documented inferred
-public-compatible convention; ``source_spectral`` selects the angular
-Teukolsky eigensolution. No public implementation or calibration values are used.
+Direct calls use the angular Teukolsky eigensolution (Cook & Zalutskiy,
+arXiv:1410.7698v2, Eqs. 49–56), with a positive real value at the equator
+at zero azimuth. Use ``angular_convention="public_compat"`` for the inferred
+series cutoff retained by the named KerrRingdown dispatcher.
 """
 import math
 import torch
@@ -20,11 +20,14 @@ def _angular_pair(a, wr, damp, inc, pc, angular_convention):
     if angular_convention != "source_spectral":
         raise ValueError("angular_convention must be 'public_compat' or 'source_spectral'")
     from .kerr_angular import spin_weighted_spheroidal_harmonic as spectral
-    c = a * (wr - 1j*damp)
-    equator = spectral(2, 2, c, torch.full_like(inc, math.pi/2), 0., ell_max=18)
+    # One eigenvector per spin fixes a common gauge for both viewing angles.
+    c = a * (wr - 1j * damp)
+    theta = torch.stack((torch.full_like(inc, math.pi / 2), inc, math.pi - inc), dim=-1)
+    phi = torch.stack((torch.zeros_like(pc), pc, pc), dim=-1)
+    values = spectral(2, 2, c[..., None], theta, phi, ell_max=18)
+    equator = values[..., 0]
     gauge = equator.conj() / equator.abs()
-    return (spectral(2, 2, c, inc, pc, ell_max=18) * gauge,
-            spectral(2, 2, c, math.pi-inc, pc, ell_max=18) * gauge)
+    return values[..., 1] * gauge, values[..., 2] * gauge
 
 
 def _params(final_mass, final_spin, distance, energy_fraction, inclination, phic, tc, grid=None):
@@ -58,7 +61,7 @@ def _grid(g, params):
 
 
 def kerr220_td(t, final_mass, final_spin, distance, energy_fraction=.01,
-               inclination=0., phic=0., tc=0., *, angular_convention="public_compat"):
+               inclination=0., phic=0., tc=0., *, angular_convention="source_spectral"):
     """Return ``(hp,hc)`` for u=t-tc>=0; zero before onset."""
     M,a,D,e,inc,pc,t0=_params(final_mass,final_spin,distance,energy_fraction,inclination,phic,tc,t)
     t, (M,a,D,e,inc,pc,t0)=_grid(t,[M,a,D,e,inc,pc,t0])
@@ -72,7 +75,7 @@ def kerr220_td(t, final_mass, final_spin, distance, energy_fraction=.01,
 
 
 def kerr220_fd(f, final_mass, final_spin, distance, energy_fraction=.01,
-               inclination=0., phic=0., tc=0., *, angular_convention="public_compat"):
+               inclination=0., phic=0., tc=0., *, angular_convention="source_spectral"):
     """Return Fourier-minus-frequency ``(hp,hc)`` for frequency f in Hz."""
     M,a,D,e,inc,pc,t0=_params(final_mass,final_spin,distance,energy_fraction,inclination,phic,tc,f)
     f, (M,a,D,e,inc,pc,t0)=_grid(f,[M,a,D,e,inc,pc,t0])
