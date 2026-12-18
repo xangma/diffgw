@@ -401,8 +401,9 @@ stores 65 significant digits for four geometric-input cases in both modes,
 including a near-reference frequency separated by $10^{-22}$ Hz. Values and
 selected derivatives are evaluated at **100 and 160 decimal digits**, requiring
 relative agreement within $10^{-65}$. The extra precision resolves cancellation
-in near-reference derivatives. This fixture comes from the reference itself;
-it detects subsequent drift but is not an independent validation of its equations.
+in near-reference derivatives. The [Lean exports](lean-proofs.md#what-the-checks-establish)
+supply the values and derivatives. The snapshot detects drift in those expressions
+and their evaluation. Their transcription still requires a separate source check.
 
 ## Reproduce the checks
 

@@ -127,10 +127,11 @@ outside this slice. Thus the code is a verified **quadrupole correction**, not
 a complete spinning-neutron-star waveform or physical-domain validation.
 
 The [frozen 100/160-digit cases](https://github.com/xangma/diffgw/blob/main/tests/data/taylorf2_spin_quadrupole_reference_v1.json)
-are converged snapshots of this reference, not an independent oracle. The gate
-checks exact paper identities and label exchange; FP64 coefficients, phases,
-polarizations, parameter derivatives including the Kerr point; selector and
-omission behavior; batching; compilation; and changing JAX generator inputs.
+use the [Lean quadrupole coefficients](https://github.com/xangma/diffgw/blob/main/formal/TaylorQuadRows.lean)
+and exported waveform values and derivatives. The separate scalar checks cover
+paper identities and label exchange. The frontend tests cover FP64 coefficients,
+phases, polarizations, parameter derivatives including the Kerr point, term
+selection, batching, compilation and changes to JAX generator inputs.
 
 The [dated LALSuite binary comparison](../validation.md#taylorf2-spin-induced-quadrupoles-against-lalsuite-23-september-2026)
 independently confirms the 2PN and 3PN non-Kerr coefficients and both complex

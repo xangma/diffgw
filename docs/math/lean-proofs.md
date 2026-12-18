@@ -1,12 +1,41 @@
 # Lean waveform definitions and verification
 
-Every component in the versioned waveform catalog has a stable ID and a named Lean declaration. The tables below link each ID to the source line that defines its formula, interpolation rule or mathematical condition. The waveform specification gives its units, options and implementation entry points. [Waveform library](../waveforms/index.md)
+The [waveform catalog](../waveforms/index.md) gives each component a stable ID
+and a Lean declaration. You can run Torch and JAX and replay the checked-in
+examples without installing Lean. [Run the checks](#reproduce-the-checks) ·
+[Find a component](#catalog-by-waveform) ·
+[Add a waveform](https://github.com/xangma/diffgw/blob/main/CONTRIBUTING.md#adding-or-changing-a-versioned-waveform)
 
-The default CPU tests compare Torch, JAX and scalar implementations with checked-in expressions and numerical cases exported by Lean. For TaylorF2, Lean applies the chain rule through the physical coordinates, phase convention and polarization. Python evaluates the exported derivative at the test point using mpmath. The same expressions regenerate the 65-significant-digit derivative fixtures. For ppE, the tests compare the deformed-to-unmodified waveform ratio and its complex parameter derivatives with the Lean multiplier and its partials. [Differentiation rules](https://github.com/xangma/diffgw/blob/main/formal/ExpressionDerivative.lean) · [Taylor evaluator](https://github.com/xangma/diffgw/blob/main/src/diffgw_reference/taylor_gradients.py)
+## What the checks establish
 
-**Exact theorems** establish the stated relation for every input satisfying its assumptions. For TaylorF2, Lean defines the phase coefficients from the published stationary-phase solution. The proof checks the scalar evaluation against a second derivation from orbital energy and radiated flux. A shared phase error can therefore fail the check even if SymPy, Torch and JAX agree. The *Exact relations* column counts the theorems that name each ID. A dash means the catalog lists no exact theorem for that ID. Each theorem has its own scope and domain. [Buonanno et al., Eqs. (3.1–3.3), (3.14–3.18)](https://arxiv.org/pdf/0907.0700v1)
+| Evidence | What it establishes | What still needs checking |
+| --- | --- | --- |
+| [Lean declaration](https://github.com/xangma/diffgw/blob/main/formal/WaveformAuthority.lean) | The component ID resolves to a formula, algorithm or condition in the specification. | Compare the transcription, units, conventions and fitted inputs with the cited source. |
+| Exact theorem | Lean checks the stated relation under its hypotheses. | Check that those hypotheses hold for the intended physical inputs and branch. |
+| [Derivative proof](#derivatives-of-exported-expressions) | A specified derivative agrees with differentiation of a mathematical expression or parameter path. | Verify any supplied input derivatives and the behavior at excluded joins or cutoffs. |
+| Sampled comparison | The tested scalar, Torch or JAX values or derivatives agree at the recorded points within tolerance. | Accuracy elsewhere, empirical calibration and [physical validation](../validation.md) require separate evidence. |
 
-**Sampled comparisons** evaluate a definition or its residual at specified inputs and check values or derivatives to a numerical tolerance. For XAS these include the PN coefficients and complex strain derivatives across the three frequency regions. The published HM model builds the six London modes from binary masses and spins, printed fits and supplied Kerr data. Separate Fourier-convention checks take zero-reference mode values and their derivatives as inputs and test both projected polarizations. Numerical accuracy applies to the recorded cases. The model pages link separate comparisons against external waveforms and numerical relativity. [HM model and source inputs](imrphenomhm-waveform.md) · [XAS and HM conformance checks](https://github.com/xangma/diffgw/blob/main/scripts/lean_xas_hm_authority.py) · [Validation evidence](../validation.md)
+The TaylorF2 checks illustrate the distinction. Lean defines phase coefficients
+from the stationary-phase solution and checks a second derivation using orbital
+energy and radiated flux. That relation can detect a shared phase error even if
+the three Python implementations agree.
+[Buonanno et al., Eqs. (3.1–3.3), (3.14–3.18)](https://arxiv.org/pdf/0907.0700v1)
+
+Lean also exports the Taylor coefficient and derivative expressions.
+[Python evaluates them](https://github.com/xangma/diffgw/blob/main/src/diffgw_reference/taylor_gradients.py)
+with mpmath to regenerate 65-significant-digit fixtures. SymPy renders exact
+coefficient tables and supplies scalar expressions for separate conformance
+checks. The [fixture tests](https://github.com/xangma/diffgw/blob/main/tests/test_lean_waveform_authority.py)
+disable scalar coefficient evaluation and symbolic differentiation while
+reproducing the numerical snapshots.
+
+The [ppE checks](ppe-phase-dispersion.md) compare complex waveform ratios and
+parameter derivatives with the Lean multiplier and its partials. The
+[HM checks](imrphenomhm-waveform.md) compare six modes and their sum.
+For the SPA phase correction, dividing two Lean mode samples at the same
+frequency cancels the common carrier. This isolates the phase change from
+the choice of calibration. Separate [projection checks](https://github.com/xangma/diffgw/blob/main/scripts/lean_xas_hm_authority.py)
+take mode values and derivatives as inputs.
 
 The PhenomD sample tables use binary64 arithmetic. At mass ratio 2000, the
 accumulated phase can exceed 100,000 radians. Rounding that phase by one
@@ -324,7 +353,7 @@ not bound the error against a continuous orbit.
 
 Run the command below from a checkout or unpacked source distribution to
 compile the derivative proofs.
-Lean audits the axioms used by each theorem. The optional Lake project pins
+Lean audits the axioms used by the named results and their dependencies. The optional Lake project pins
 mathlib and fetches precompiled dependencies for the imports across all proof files.
 The combined `--with-lean` command includes this check.
 [TaylorF2 application](https://github.com/xangma/diffgw/blob/main/formal/verification/WaveformDerivativeProof.lean) · [Axiom audit](https://github.com/xangma/diffgw/blob/main/formal/verification/AuditDerivativeProof.lean) · [mathlib cache documentation](https://github.com/leanprover-community/mathlib4/blob/fc4f59e577feb1a4956671bc04ac18aaaf8cd842/Cache/README.md)
@@ -415,6 +444,15 @@ python -m scripts.lean_xas_hm_authority
 python -m scripts.lean_phenomhm_carrier --native all
 python -m scripts.lean_taylor_carriers --native all
 ```
+
+## Catalog by waveform
+
+Each table links component IDs to the declarations in the checked-in source.
+The *Exact relations* column counts the catalog theorems that explicitly name
+that ID for this model. A dash means there is no such entry. The independent
+[derivative audit](https://github.com/xangma/diffgw/blob/main/formal/verification/AuditDerivativeProof.lean)
+also checks results about whole expressions and parameter paths. Its list is
+separate from the component counts.
 
 <!-- BEGIN GENERATED LEAN THEOREMS -->
 
