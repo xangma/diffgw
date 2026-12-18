@@ -1,6 +1,6 @@
 # Waveform qualification status
 
-For the latest Kerr and continuous-wave checks, see the [0.1.0rc1 results](../releases/0.1.0rc1.md#what-the-numbers-mean).
+For the Kerr and continuous-wave checks, see the [0.1.0rc1 results](../releases/0.1.0rc1.md#what-the-numbers-mean).
 
 This 29 September 2026 review separates implemented mathematical and numerical
 scopes from remaining provenance, compatibility and physical-accuracy

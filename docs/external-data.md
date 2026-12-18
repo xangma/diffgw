@@ -13,7 +13,7 @@ the upstream authors' basis and interpolation tables. Direct construction
 of `SEOBNR_ROM` also selects this evaluator. The former unvalidated
 surrogate and `seobnrv5rom` alias have been removed.
 
-The `rom-official` extra supplies `h5py`. In 0.1.0rc1, both the data CLI
+The `rom-official` extra supplies `h5py`. Both the data CLI
 and the JAX ROM loader import `torchwave` for file lookup, including when
 you pass a path. Choose the matching extras for your
 [installation](installation.md).

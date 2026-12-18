@@ -2,7 +2,8 @@
 
 Use a clean checkout of the intended commit. Update the version in
 [`src/diffgw/__init__.py`](src/diffgw/__init__.py), review the
-[release notes and compatibility matrix](docs/releases/0.1.0rc1.md) and
+[release notes](docs/releases/0.1.0rc2.md) and
+[compatibility matrix](docs/releases/0.1.0rc1.md#compatibility-matrix), then
 confirm that both CPU and CUDA checks finished successfully. A package
 version and its files should identify one build on each index.
 
@@ -53,49 +54,62 @@ No index password or API token is needed in GitHub.
 
 ## Rehearse on TestPyPI
 
-[0.1.0rc1](https://test.pypi.org/project/diffgw/0.1.0rc1/#files) was
-uploaded locally. **Do not rerun the upload for that version.** To recheck
-it, start with the original pair in `dist/` and run the download and install
-checks below. Use a new version for the first live GitHub Actions rehearsal.
+Use one upload method per version. The
+[0.1.0rc1 rehearsal](https://test.pypi.org/project/diffgw/0.1.0rc1/#files)
+used a local upload. For `0.1.0rc2`, use GitHub Actions. Before dispatching,
+check that `main` points to the reviewed commit and that the version is
+absent from [TestPyPI](https://test.pypi.org/project/diffgw/#history).
 
-Choose one upload method per version and keep the original files until
-their downloaded copies have been verified.
-
-**GitHub Actions.** On `main`, select **Actions → Publish distributions →
+On `main`, select **Actions → Publish distributions →
 Run workflow**. This performs a real TestPyPI upload. The workflow builds
 its own pair, exercises the three installs, publishes to TestPyPI, downloads
 the files again, verifies their hashes and repeats the installs.
 
-**Local rehearsal.** Use a [TestPyPI account and token](https://packaging.python.org/en/latest/guides/using-testpypi/)
-with the owner-only `[testpypi]` entry in `~/.pypirc`. Verify that the
-repository is `https://test.pypi.org/legacy/`. Keep credentials out of
-commands, Git and CI logs. With the local build above, run
+### Repeat verification
+
+If the files are already on TestPyPI, skip the
+upload. For an Actions run, extract its original `distributions-<attempt>`
+artifact into an empty `dist/` directory. For a local upload, use the
+original pair. Run the following from the checkout of the uploaded commit
+with a new download directory.
 
 ```sh
-python -m twine upload --repository testpypi dist/*
+version=$(python scripts/check_release.py dist)
 python scripts/check_testpypi.py dist downloaded
 bash scripts/check_release_wheel.sh downloaded "$version"
 ```
 
-The download check requires a new output directory. It compares both the
-index metadata and the file bytes with the original SHA-256 digests.
-Install dependencies from their usual package sources, never by combining
-the test and production indexes. If verification fails, inspect the pair
-before proceeding. If the version is already present, verify the existing
-files against the original build. Use a new version for changed files.
+The check compares both the index metadata and the downloaded bytes with
+the original SHA-256 digests. Install dependencies from their usual package
+sources. Keep the test and production indexes separate. Inspect failures
+before proceeding and use a new version for changed files.
+
+### Local rehearsal
+
+Use a [TestPyPI account and token](https://packaging.python.org/en/latest/guides/using-testpypi/)
+with the owner-only `[testpypi]` entry in `~/.pypirc`. Verify that the
+repository is `https://test.pypi.org/legacy/`. Keep credentials out of
+commands, Git and CI logs. For a new version using this method, run the
+upload once and then follow the verification steps above.
+
+```sh
+python -m twine upload --repository testpypi dist/*
+```
 
 ## Publish to PyPI
 
 Publishing a GitHub release, including a prerelease, starts the
 **production PyPI workflow**. Pushing a tag alone does not start it.
 
-1. Confirm approval for production. Use a reviewed commit on `main` with
-   the intended version, documentation and test results.
+1. Use a reviewed commit on `main` with the intended version,
+   documentation and test results.
 2. Prepare a draft release with an exact `v` prefix and package version.
-   For `0.1.0rc1`, use `v0.1.0rc1` and mark it **pre-release**.
-3. Review the target commit, tag and prerelease flag before publishing
-   the GitHub release. The workflow checks that the commit is on `main`
-   and the tag matches the version built from that commit.
+   For `0.1.0rc2`, use `v0.1.0rc2`, mark it **pre-release** and set the
+   target to the exact commit used for the TestPyPI rehearsal.
+3. Obtain approval for production. Review the target commit, tag and
+   prerelease flag before publishing the GitHub release. The workflow
+   checks that the commit is on `main` and the tag matches the version
+   built from that commit.
 4. Check the build and all three install results. In the workflow run,
    review the pending deployment to `pypi`. Approve it only when ready
    to upload the distributions to PyPI.

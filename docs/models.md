@@ -65,7 +65,7 @@ setup, then check the restrictions of the model and options you select:
   [grid and derivative restrictions](imrphenomt.md#arbitrary-grids-and-derivatives).
 - **SEOBNR_ROM / SEOBNRv4_ROM:** native evaluation requires a selected
   [external data asset](external-data.md) and the `rom-official` extra for
-  HDF5 access. In `0.1.0rc1` the JAX evaluator also imports PyTorch when
+  HDF5 access. The JAX evaluator also imports PyTorch when
   locating the data, even if you provide the file path.
 - **IMRPhenomHM and IMRPhenomXHM** accept the positive-$m$ mode labels shown
   above. The projection accounts for their partners. Only IMRPhenomHM

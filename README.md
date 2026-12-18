@@ -5,7 +5,7 @@ parameters and differentiate supported waveforms for inference. The `diffgw`
 interface returns native tensors or arrays. You can install either backend on
 its own.
 
-[Documentation](https://xangma.github.io/diffgw/) · [Waveform catalog](https://xangma.github.io/diffgw/models/) · [0.1.0rc1 release notes and checks](https://xangma.github.io/diffgw/releases/0.1.0rc1/)
+[Documentation](https://xangma.github.io/diffgw/) · [Waveform catalog](https://xangma.github.io/diffgw/models/) · [0.1.0rc2 release notes and checks](https://xangma.github.io/diffgw/releases/0.1.0rc2/)
 
 ## Installation
 
@@ -27,8 +27,10 @@ Choose **one** install command from the repository root.
 | JAX | `python -m pip install -e ".[jax]"` |
 | Both | `python -m pip install -e ".[torch,jax]"` |
 
-To try 0.1.0rc1, download the [TestPyPI rehearsal files](https://test.pypi.org/project/diffgw/0.1.0rc1/#files)
-and follow the [local wheel or source archive instructions](https://xangma.github.io/diffgw/installation/).
+For the TestPyPI rehearsal, select `0.1.0rc2` in the
+[release history](https://test.pypi.org/project/diffgw/#history) and open
+**Download files**. Follow the [local wheel or source archive instructions](https://xangma.github.io/diffgw/installation/)
+and keep pip on your usual package index for dependencies.
 Waveform generation and automatic differentiation run without Lean or the
 optional `reference` extra.
 

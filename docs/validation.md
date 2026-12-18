@@ -6,8 +6,9 @@ A model name or available API does not establish accuracy throughout its
 parameter space.
 
 For a specific analysis, first find the [model and its restrictions](models.md).
-Next, choose the appropriate comparison. The [release notes](releases/0.1.0rc1.md)
-summarize the CPU, GPU and proof checks for the candidate.
+Next, choose the appropriate comparison. See the [0.1.0rc2 release notes](releases/0.1.0rc2.md)
+for the installation checks and the [0.1.0rc1 results](releases/0.1.0rc1.md#what-the-numbers-mean)
+for earlier CPU, GPU and proof evidence.
 
 - **Does the code evaluate the specified equation?** Start with the
   [versioned definitions](waveforms/index.md) and [Lean checks](lean.md).

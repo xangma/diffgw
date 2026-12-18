@@ -1,7 +1,8 @@
 # Waveform reference checks from September 2026
 
 These results record specific revisions, environments and thresholds.
-For the release candidate, see the [compatibility matrix](../releases/0.1.0rc1.md#compatibility-matrix).
+See the [0.1.0rc2 release notes](../releases/0.1.0rc2.md) and the earlier
+[0.1.0rc1 compatibility matrix](../releases/0.1.0rc1.md#compatibility-matrix).
 Use the [validation guide](../validation.md) to distinguish implementation
 checks from physical evidence.
 
