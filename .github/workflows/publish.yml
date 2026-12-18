@@ -1,39 +1,145 @@
-name: Publish to PyPI
+name: Publish distributions
 
 on:
+  workflow_dispatch: {}
   release:
     types: [published]
-  push:
-    tags:
-      - 'v*'
 
-permissions:
-  id-token: write
-  contents: read
+permissions: {}
+
+concurrency:
+  group: publish-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  pypi-publish:
-    name: Build and publish to PyPI
+  build:
+    if: >-
+      github.repository == 'xangma/diffgw' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'release' && github.event.action == 'published' &&
+        !github.event.release.draft && startsWith(github.ref, 'refs/tags/v')))
     runs-on: ubuntu-latest
     permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      artifact_id: ${{ steps.bundle.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the source commit is on main
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            test "$(git rev-parse "$GITHUB_REF^{commit}")" = "$GITHUB_SHA"
+          else
+            test "$(git rev-parse refs/remotes/origin/main)" = "$GITHUB_SHA"
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the sdist and its wheel
+        run: |
+          python -m pip install build packaging twine
+          python -m build
+      - name: Verify distribution metadata and the publication event
+        id: check
+        run: |
+          python -m twine check --strict dist/*
+          version=$(python scripts/check_release.py dist --github-event)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        id: bundle
+        with:
+          name: distributions-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [torch, jax, reference]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          merge-multiple: true
+          path: dist
+      - name: Exercise the installed wheel in a clean environment
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          BACKEND: ${{ matrix.backend }}
+        run: bash scripts/check_release_wheel.sh dist "$VERSION" "$BACKEND"
+
+  testpypi:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
       id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  verify-testpypi:
+    needs: [build, testpypi]
+    runs-on: ubuntu-latest
+    permissions:
       contents: read
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
         with:
-          python-version: "3.11"
-
-      - name: Install build tool
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          merge-multiple: true
+          path: dist
+      - name: Verify TestPyPI hashes and check the downloaded wheel
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          python -m pip install --upgrade pip
-          pip install build
+          python scripts/check_testpypi.py dist downloaded
+          bash scripts/check_release_wheel.sh downloaded "$VERSION"
 
-      - name: Build sdist and wheel
-        run: python -m build
-
-      - name: Publish distributions to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
+  pypi:
+    if: github.event_name == 'release' && github.event.action == 'published'
+    needs: [build, smoke]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          merge-multiple: true
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
