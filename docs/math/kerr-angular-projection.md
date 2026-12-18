@@ -86,9 +86,10 @@ projected values, batched JIT evaluation and reverse-mode real-$c$ derivatives
 against the independent reference and its centered differences. They retain
 the $3\times10^{-10}$ value and $3\times10^{-6}$ real-$c$ derivative gates.
 
-Earlier gate evidence records the original 42 checks passing on len with
-Torch 2.14.0+cpu, JAX 0.11.2, SymPy 1.14.0, and mpmath 1.3.0. All 44 checks,
-including the continuation regressions, pass on local CPU FP64 after the fix.
+The original run on `len` passed 42 checks with Torch 2.14.0+cpu, JAX
+0.11.2, SymPy 1.14.0 and mpmath 1.3.0. A later local CPU FP64 run
+passed 44 checks, including the two continuation regressions. These counts
+refer to the test inventories at the time of each run.
 The JAX spheroidal eigenvector is computed via a pure
 differentiable inverse-iteration solver that carries the requested eigenpair
 along eight continuation steps from $c=0$, without `pure_callback`, enabling

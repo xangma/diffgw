@@ -1,8 +1,10 @@
-# Contributing to diffgw (torchwave & jaxwave)
+# Contributing to diffGW
 
-Thank you for your interest in contributing to **diffgw**! diffgw provides native, autograd-differentiable gravitational-wave modeling in both PyTorch (`torchwave`) and JAX (`jaxwave`), powered by a framework-independent analytical core (`diffgw_core`).
-
-We welcome contributions ranging from new waveform approximants and detector networks to bug fixes, performance optimizations, and documentation improvements.
+Use the [development setup](#setting-up-the-environment) for code, tests or
+documentation. For a new waveform or a change to its equations, follow the
+[versioned waveform workflow](#adding-or-changing-a-versioned-waveform).
+Both the PyTorch (`torchwave`) and JAX (`jaxwave`) frontends use the
+backend-independent `diffgw_core` package.
 
 ---
 
@@ -70,29 +72,36 @@ Contributions should maintain numerical consistency between PyTorch (`torchwave`
 
 ### Setting Up the Environment
 
-1. Clone the repository:
+1. Clone the repository.
    ```bash
    git clone https://github.com/xangma/diffgw.git
    cd diffgw
    ```
 
-2. Create and activate a Python 3.10+ virtual environment (conda or venv):
+2. Create and activate a Python 3.10+ virtual environment.
    ```bash
    python -m venv .venv
    source .venv/bin/activate
    ```
 
-3. Install in editable mode with development and backend dependencies:
-   ```bash
-   # Full installation (PyTorch, JAX, inference tools, and dev dependencies)
-   pip install -e ".[all,dev]"
+3. For both frontends, inference tools, scalar references and tests, run
+
+   ```sh
+   python -m pip install -e '.[all,reference,dev]'
    ```
 
-   Alternatively, install specific backend targets:
-   ```bash
-   pip install -e ".[torch,dev]"  # PyTorch only
-   pip install -e ".[jax,dev]"    # JAX only
-   ```
+   The `all` extra includes both backends, NumPyro and HDF5 support.
+   The `reference` extra adds SymPy and mpmath. For work on a single
+   backend, use `.[torch,dev]` or `.[jax,dev]` and select tests for it.
+
+To check documentation changes, run these commands from the checkout.
+
+```sh
+python -m pip install -e '.[docs]'
+python scripts/generate_waveform_library_table.py --check
+python scripts/generate_waveform_coverage.py --check
+python -m mkdocs build --strict
+```
 
 ### Adding or Changing a Versioned Waveform
 
@@ -105,25 +114,36 @@ Contributions should maintain numerical consistency between PyTorch (`torchwave`
    Pair each component ID with its declaration in the family's `components` list.
    Include the list in [WaveformAuthority.components](formal/WaveformAuthority.lean)
    and register the model and its `spec_page` in the
-   [catalog](src/diffgw_core/waveform_definitions/catalog.py). Bind the native
-   classes to the model via `definition_id`. Add new Lean modules to the
-   corresponding `lakefile.toml`.
-3. Add a source-derived relation to a proof group in
+   [catalog](src/diffgw_core/waveform_definitions/catalog.py). Add new Lean
+   modules to the corresponding `lakefile.toml`.
+3. Implement the scalar reference in [diffgw_reference](src/diffgw_reference)
+   and the tensor operations in both native frontends. Match `SPEC_VERSION`
+   and `COMPONENT_IDS` to the catalog, and bind new native classes via
+   `definition_id`. Keep the scalar reference independent of production
+   helpers. Update the [coverage inventory](docs/waveforms/coverage.json),
+   any public exports and dispatch names, the [catalog tests](tests/test_waveform_definitions.py)
+   and the [documentation navigation](mkdocs.yml).
+4. Add a source-derived relation to a proof group in
    [check_waveform_lean.py](scripts/check_waveform_lean.py). Record the component
    IDs, assumptions and scope. For a derivative theorem in `formal/verification/`,
    import its module and list the theorem in the
    [axiom audit](formal/verification/AuditDerivativeProof.lean).
-4. Export the expressions and derivatives needed by tests through
+5. Export the expressions and derivatives needed by tests through
    `WaveformAuthority.exportJson`. For numerical fixtures, register the Lean
    generator in [check_lean_test_vectors.py](scripts/check_lean_test_vectors.py).
-   Derive expectations independently of SymPy, Torch and JAX. Identify any
-   shared tables or fitted inputs. Check both native implementations at
-   ordinary points and on each side of joins and cutoffs. Include the tests
-   in [the reference inventory](tests/math_reference_files.txt).
+   Generate the numerical vectors without SymPy, Torch or JAX. The
+   [family theorem checks](docs/math/lean-proofs.md#what-the-checks-establish)
+   can use SymPy to translate scalar expressions for Lean to check against
+   independent relations. Identify shared constants, tables and fitted inputs.
+   Check both native implementations at ordinary points and on each
+   side of joins and cutoffs. Include the tests in the
+   [reference inventory](tests/math_reference_files.txt).
 
 With the [reference dependencies](docs/math/index.md#reproduce-the-cpu-qualification)
 and [pinned Lean toolchain](docs/installation.md#optional-lean-verification)
-installed, refresh only the affected outputs from the repository root.
+installed, run the relevant generators from the repository root. The first
+three commands update the packaged definitions, theorem index and numerical
+fixtures. The last two update the generated parts of the documentation.
 
 ```sh
 python -S scripts/check_waveform_authority.py --write
@@ -141,33 +161,25 @@ installing Lean.
 
 ### Running Tests
 
-We use `pytest` for automated unit, integration, and parity testing.
+| Goal | Command |
+| --- | --- |
+| Check the catalog and dispatch examples | `python -m pytest -q -ra tests/test_waveform_definitions.py tests/test_waveform_coverage.py` |
+| Compare both frontends on one model | `python -m pytest -v tests/parity/test_phenomd_parity.py` |
+| Run the parity suite | `python -m pytest -v tests/parity/` |
+| Run the Python test suite | `python -m pytest -ra` |
+| Require all CPU numerical reference tests to pass | `python -m scripts.run_math_reference_ci` |
 
-- **Run fast unit tests**:
-  ```bash
-  pytest tests/ -k "not parity"
-  ```
-
-- **Run cross-framework parity tests**:
-  ```bash
-  pytest tests/parity/ -v
-  ```
-
-- **Run a specific test file**:
-  ```bash
-  pytest tests/parity/test_phenomd_parity.py -v
-  ```
-
-- **Run the Python test suite**
-  ```bash
-  pytest
-  ```
-
-The optional `--with-lean` flag also runs the tests that invoke Lean. For the same numerical and formal checks used by CI, follow the [CPU qualification instructions](docs/math/index.md#reproduce-the-cpu-qualification).
+Ordinary pytest runs can skip tests when optional dependencies, data or Lean
+are missing. Use `-ra` to review skips and expected failures. For the CI
+[CPU qualification](docs/math/index.md#reproduce-the-cpu-qualification)
+with formal checks, install the pinned toolchain and run
+`python -m scripts.run_math_reference_ci --with-lean`. The
+[external binary checks](docs/comparison.md#reproducing-model-checks)
+have their own installation and data requirements.
 
 ### Code Formatting and Linting
 
-We enforce code style and formatting using `ruff`.
+Use `ruff` to check code style and formatting.
 
 - **Check formatting without modifying files**:
   ```bash
@@ -200,7 +212,7 @@ Before submitting a pull request:
 
 Quantitative claims must link to committed measurements or a reproducible test and state their scope. A test threshold is an acceptance criterion, not a measured outcome. For each performance comparison, identify the baseline, source versions, model/options, parameter set, frequency/time grid, dtype, device, batch size, timing boundary, synchronization, repetitions, and uncertainty. Keep failed numerical checks visible and separate diagnostic timings from qualified results.
 
-Distinguish interface availability, frontend consistency, external-reference agreement, derivative checks, and independent physical validation. Numerical tolerances are not exact equality or parameter-domain guarantees. A method paper supports the algorithm description; its performance numbers do not establish DiffGW's performance. Use [validation evidence](docs/validation.md) and the [benchmark protocol](docs/benchmarking_protocol.md) when writing or updating claims.
+Distinguish interface availability, frontend consistency, external-reference agreement, derivative checks, and independent physical validation. Numerical tolerances are not exact equality or parameter-domain guarantees. Cite the method paper for the algorithm and a diffGW measurement for its performance. Use [validation evidence](docs/validation.md) and the [benchmark protocol](docs/benchmarking_protocol.md) when writing or updating claims.
 
 ## 7. Releasing a candidate
 

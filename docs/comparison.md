@@ -272,8 +272,9 @@ and [PNR tests](https://github.com/xangma/diffgw/blob/5226141/tests/test_imrphen
 use optimized plus-polarization overlaps with model-specific tolerances.
 Their scope differs from the direct, both-polarization gate in the
 [FP64 campaign](package_benchmarks.md#numerical-qualification); these variants
-were not timed in that campaign. The XPNR value `0.99` is an acceptance
-threshold, not an observed lower bound and not a calibration-domain boundary.
+were not timed in that campaign. The [September XPNR checks](math/imrphenomxpnr-components.md#evidence-and-limitations)
+report four passes at the `0.99` acceptance threshold. This result applies
+only to the tested cases and the optimized overlap metric.
 
 ### Native IMRPhenomT family
 
@@ -291,15 +292,36 @@ throughout parameter space or independent physical accuracy.
 
 ### Reproducing model checks
 
-DiffGW's catalog harness retains model-specific references and diagnostic
-failures:
+To reproduce the [CI comparisons](https://github.com/xangma/diffgw/blob/main/.github/workflows/ci.yml)
+with LAL, use a Git checkout and a Python 3.11 environment. The fetch
+command downloads the [external SEOBNRv4 ROM data](external-data.md)
+if missing and verifies the checksum.
 
-```bash
-PYTHONPATH=src python tests/parity_harness.py --scope=analytic
-PYTHONPATH=src python tests/parity_harness.py --scope=catalog
+```sh
+python -m pip install -e '.[reference,all,dev]' lalsuite==7.26.15 pycbc==2.11.0
+export LAL_DATA_PATH="$HOME/.cache/diffgw/lal-oracle-data"
+python scripts/fetch_lal_oracle_data.py "$LAL_DATA_PATH"
+JAX_PLATFORMS=cpu JAX_ENABLE_X64=1 python -m scripts.run_oracle_ci
 ```
 
-Each result records its reference identity, metrics and verification scope.
+The [CI script](https://github.com/xangma/diffgw/blob/main/scripts/run_oracle_ci.py)
+checks 19 frozen catalog cases and 16 holdouts. It writes
+`parity_results.json`, `parity_holdout_results.json` and
+`parity_ci_summary.json` in the working directory. The summary reports
+case results and gaps in whole-catalog coverage separately. The harness
+compares PyTorch waveforms with the external binary. Additional tests
+exercise both frontends, including the [six-mode IMRPhenomHM comparison](validation/imrphenomhm_lal_six_modes_20260927.md).
+
+For individual reports, run the harness directly in the same environment.
+
+```sh
+PYTHONPATH=src python tests/parity_harness.py --scope=analytic --strict
+PYTHONPATH=src python tests/parity_harness.py --scope=catalog --strict
+```
+
+The catalog command exits with a failure when coverage is incomplete,
+even if every executable comparison passes. Each result records its
+reference identity, metrics and scope.
 The [benchmark protocol](benchmarking_protocol.md#12-the-gatekeeper-rule-parity-first)
 sets out how those checks qualify performance results, and the
 [package benchmark report](package_benchmarks.md#reproduction-and-receipts)

@@ -83,10 +83,15 @@ passes do not qualify the public waveform.
 
 ## Reproduce the checks
 
-On `len`, from `/tmp/diffgw-xpnr-qualification-332f`, run:
+From the checkout, use the [CPU qualification environment](index.md#reproduce-the-cpu-qualification).
+For the optional comparisons, also install the [pinned binary dependencies](../comparison.md#reproducing-model-checks).
 
 ```sh
-PYTHONPATH=src JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu OMP_NUM_THREADS=1 /tmp/diffgw-xpnr-portability-0172-pypi-clean/.venv/bin/python -m pytest -q tests/test_xpnr_symbolic_reference.py tests/test_xpnr_attachment_math_reference.py tests/test_xpnr_component_evidence.py tests/test_xpnr_attachment_gate.py tests/test_xpnr_coefficient_provenance.py tests/test_imrphenom_xpnr.py
+PYTHONPATH=src JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu OMP_NUM_THREADS=1 \
+  python -m pytest -q -ra tests/test_xpnr_symbolic_reference.py \
+  tests/test_xpnr_attachment_math_reference.py tests/test_xpnr_component_evidence.py \
+  tests/test_xpnr_attachment_gate.py tests/test_xpnr_coefficient_provenance.py \
+  tests/test_imrphenom_xpnr.py
 ```
 
 The optional binary cases skip without LALSuite/PyCBC. The published

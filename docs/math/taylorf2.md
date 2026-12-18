@@ -32,9 +32,11 @@ physics available in the native model, read the separately versioned
 [spin-induced quadrupole](taylorf2-spin-quadrupole.md) specifications. They
 extend this base; `TaylorF2_HM` and `TaylorF2_Eccentric` have different scope.
 
-Canonical implementation:
-[`src/diffgw_reference/taylorf2.py`](https://github.com/xangma/diffgw/blob/main/src/diffgw_reference/taylorf2.py).
-Symbols, `COMPONENT_IDS`, and `COMPONENT_SOURCES` are machine-readable in that module.
+The [Lean definitions](lean-proofs.md#lean-taylorf2) specify the components.
+The numerical tests use values and derivatives from Lean exports. The
+[SymPy reference](https://github.com/xangma/diffgw/blob/main/src/diffgw_reference/taylorf2.py)
+provides a separate scalar implementation, including the symbols,
+`COMPONENT_IDS` and `COMPONENT_SOURCES`.
 The maintained [component map](#component-traceability) links each of those IDs
 to its expression, both frontend functions, and numerical or symbolic checks.
 
@@ -407,9 +409,10 @@ and their evaluation. Their transcription still requires a separate source check
 
 ## Reproduce the checks
 
-The [CPU qualification](index.md#reproduce-the-cpu-qualification) runs the full CI command.
-To inspect the TaylorF2 theorem statements, check the original 1PN uniqueness
-proof and run the symbolic curvature calculation, use its environment.
+Use the [CPU qualification environment](index.md#reproduce-the-cpu-qualification)
+to inspect the TaylorF2 theorem statements, check the original 1PN uniqueness
+proof and run the symbolic curvature calculation. Only the second command
+requires the [pinned Lean toolchain](../lean.md#check-the-exported-definitions).
 
 ```sh
 python -m scripts.check_waveform_lean --show-source taylorf2

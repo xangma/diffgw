@@ -30,7 +30,7 @@ summarize the CPU, GPU and proof checks for the candidate.
 | Waveform performance and LAL agreement | [FP64 package benchmarks](package_benchmarks.md), with committed CPU/CUDA receipts | Forward evaluation of TaylorF2, IMRPhenomD and IMRPhenomXAS on declared grids and binary samples. Both polarizations are checked; failed configurations remain visible. |
 | PyTorch/JAX consistency | [Parity tests](https://github.com/xangma/diffgw/tree/main/tests/parity) | Agreement between two implementations for specified inputs and per-test tolerances. Shared coefficients or shared mistakes can produce agreement. |
 | Time-domain performance and PhenomXPy agreement | [T/THM CPU comparison](package_benchmarks.md#phenomxpy-time-domain-comparison-22-september-2026), with a pinned author reference and receipt | Both polarizations on a fixed time segment; every binary checked, with strict-gate failures retained as diagnostic timings. Shared author fits mean this is not independent physical validation. |
-| Broader model reference checks | [Differences from LAL](comparison.md#model-specific-differences), [manifest](model_manifest.json), linked archived runs, and CI `parity-oracle-report` artifacts | The dated archive has 17/21 passing catalog cases and 11/13 holdouts. CI gates the maintained frozen cases separately from whole-catalog coverage, which remains false while higher-mode oracle and model coverage gaps are open. The reports distinguish exact LAL comparisons from sovereign-calibration cases. New models have separate evidence, including the [T-family report](validation/phenomt.md). |
+| Broader model reference checks | [Differences from LAL](comparison.md#model-specific-differences), [manifest](model_manifest.json), linked archived runs, and CI `parity-oracle-report` artifacts | The [archived runs](provenance_ledger.md#3-reference-evidence-by-model) passed 17/21 catalog cases and 11/13 holdouts. The [current CI inventory](comparison.md#reproducing-model-checks) contains 19 catalog cases and 16 holdouts. Reports separate comparisons with LAL, checks of independently calibrated models and gaps in coverage. |
 | Derivatives and Fisher matrices | [Inference parity tests](https://github.com/xangma/diffgw/blob/main/tests/parity/test_inference_parity.py), [Fisher example](../examples/02_fisher_analysis.py) | Selected parameters, models and derivative orders. Waveform-value agreement alone does not validate derivatives or posterior uncertainties. |
 | Relative-binning likelihood | [Numerical tests](https://github.com/xangma/diffgw/blob/main/tests/test_relative_binning.py) and inference parity tests | [Local approximation and gradient checks](validation/inference.md#relative-binning). There is no published DiffGW timing campaign establishing a general likelihood speedup. |
 | Physical calibration and provenance | [Provenance ledger](provenance_ledger.md) and [third-party notices](../THIRD_PARTY_NOTICES.md) | Literature, calibration sources, component checks, and unresolved asset provenance. A reference implementation check is distinct from independent physical validation. |
@@ -49,11 +49,15 @@ defined mismatch. Its strict thresholds differ from the model-specific catalog
 and precession checks. Each threshold belongs to its stated reference and
 configuration; a passing label from one check cannot qualify another.
 
-Independent physical validation requires an appropriate physical reference and
-coverage statement. The XHM/XPHM NR checks described in the [model comparison](comparison.md#model-specific-differences-from-lal) use a
-restricted ringdown phase band and reference amplitudes; they do not establish
-full-waveform amplitude and phase accuracy. Calibration provenance is tracked
-in the [ledger](provenance_ledger.md), separately from implementation agreement.
+To assess physical accuracy, check the model against independent signals.
+For example, IMRPhenomHM passed a [six-mode LAL comparison](validation/imrphenomhm_lal_six_modes_20260927.md)
+on three systems. Separate [numerical-relativity holdouts](waveforms/qualification-status.md#hm-physical-holdouts)
+include failures in mode amplitudes and projected strain. Check the calibration,
+mode set, viewing angle and alignment used in each comparison.
+
+The [XHM/XPHM phase checks](provenance_ledger.md#210-native-sxs-nr-higher-harmonic-calibrations-imrphenomxhm-xphm)
+use reference amplitudes in a restricted ringdown band. They leave the
+full waveform's amplitude and phase accuracy open.
 
 ## Derivative support and evidence
 

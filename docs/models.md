@@ -15,14 +15,19 @@ to their equations, options and component evidence. For a first example,
 | Family | Approximant(s) | Harmonics / Multipoles | Physical Features & Regimes |
 | :--- | :--- | :---: | :--- |
 | **Post-Newtonian** | `TaylorF2`<br>`TaylorF2_HM`<br>`TaylorF2_Eccentric` | $(2,2)$<br>Eight modes through $\ell=4$<br>$(2,2)$ | 3.5PN point-particle & spin phasing, BNS tidal deformability<br>Leading-order higher-mode amplitudes<br>Moore et al. (2016) 3PN stationary-phase eccentric corrections |
-| **Aligned-Spin IMR** | `IMRPhenomD`<br>`IMRPhenomHM`<br>`IMRPhenomXAS`<br>`IMRPhenomXHM` | $(2,2)$<br>$(2,\pm 2), (2,\pm 1), (3,\pm 3), (3,\pm 2), (4,\pm 4)$<br>$(2,\pm 2)$<br>$(2,\pm 2), (2,\pm 1), (3,\pm 3), (3,\pm 2), (4,\pm 4)$ | Aligned-spin dominant mode, 5-collocation intermediate<br>Multi-harmonic PhenomD calibration with mode mixing<br>4th-generation aligned-spin dominant mode (Pratten et al. 2020)<br>4th-generation higher multipoles (García-Quirós et al. 2020) |
+| **Aligned-Spin IMR** | `IMRPhenomD`, `IMRPhenomXAS` | $(2,2)$ | Dominant mode with model-specific [PhenomD](math/imrphenomd-intrinsic.md) and [XAS](math/imrphenomxas.md) calibration and matching conventions |
+| **Aligned-Spin Higher Modes** | `IMRPhenomHM` | $(2,2), (2,1), (3,3), (3,2), (4,4), (4,3)$ | Six modes mapped from PhenomD. The [published calibration](math/imrphenomhm-waveform.md#scope-and-status) requires explicit options. |
+| **Aligned-Spin Higher Modes** | `IMRPhenomXHM` | $(2,2), (2,1), (3,3), (3,2), (4,4)$ | Five modes with [project-specific ringdown fits](comparison.md#model-specific-differences) |
 | **Native Time-Domain IMR** | `IMRPhenomT`, `IMRPhenomTHM`, `IMRPhenomTP`, `IMRPhenomTPHM` | Up to $(5,\pm 5)$ | Aligned or precessing black hole binaries; see the [T-family guide](imrphenomt.md) |
-| **Precessing IMR** | `IMRPhenomP` / `Pv2`<br>`IMRPhenomXP`<br>`IMRPhenomXPHM` | $(2,\pm 2)$ twisted<br>$(2,\pm 2)$ twisted<br>Multipolar twisted | Generic 3D spins with NNLO PN precession angles & Wigner $d$-matrices<br>4th-gen precessing carrier with MSA analytical precession<br>Multipolar precession supporting MSA (`v223`), SpinTaylor (`v320`), and PNR (`v330`) |
+| **Precessing IMR** | `IMRPhenomP` / `IMRPhenomPv2`<br>`IMRPhenomXP`<br>`IMRPhenomXPHM` | $(2,\pm 2)$ twisted<br>$(2,\pm 2)$ twisted<br>Multipolar twisted | Generic 3D spins with NNLO PN precession angles & Wigner $d$-matrices<br>4th-gen precessing carrier with MSA analytical precession<br>Multipolar precession with MSA (`v223`), SpinTaylor (`v320`) and [provisional PNR angles](comparison.md#numerical-precession-spintaylor-and-pnr) (`v330`) |
 | **Tidal & Matter** | `IMRPhenomD_NRTidal`<br>`IMRPhenomD_NRTidalv2`<br>`IMRPhenomNSBH` | $(2,2)$<br>$(2,2)$<br>$(2,2)$ | Dietrich et al. (2017) rational Padé BNS tidal phasing (NRTidal v1)<br>Dietrich et al. (2019) NRTidal v2 with self-spin & Planck windowing<br>Neutron star–black hole model with tidal disruption & remnant torus |
 | **Effective-One-Body** | `SEOBNR_ROM` / `SEOBNRv4_ROM` | $(2,2)$ | External SEOBNRv4 ROM data with a native Torch/JAX evaluator |
-| **Ringdown & Bursts** | `KerrRingdown`<br>`SineGaussian`<br>`MemoryWaveform` | $(2,2,0), (l,m,n)$<br>Burst packet<br>Supplied $(2,\pm2)$ modes | Damped sinusoids from Kerr quasinormal modes (time & frequency domain)<br>Standard unmodeled sine-Gaussian burst wavelet<br>[Versioned dominant-pair direct-class memory](math/memory-dominant-22-direct-class.md) through `evaluate_22`; the older polarization-only carrier is diagnostic |
-| **Specialized Models** | `ContinuousWave`<br>`EMRIKludge`<br>`ParameterizedPostEinstein` | Monochromatic<br>Multi-harmonic<br>Modified phasing | Continuous waves from triaxial rotating neutron stars with Doppler modulation<br>Extreme mass ratio inspirals (LISA) with Kerr geodesic orbital frequencies<br>Model-independent testing of General Relativity ($\beta_{\rm ppE}, b_{\rm ppE}$) |
-| **Time-Domain Tools** | `get_td_waveform`<br>`HybridMECO` | Supported FD models<br>Diagnostic | FFT conditioning and time-domain waveform generation<br>Minimum Energy Circular Orbit hybrid velocity & frequency root solver |
+| **Ringdown** | `KerrRingdown` | $(2,2,0)$ and selected $(\ell,m,n)$ | The [220 dispatcher and direct functions](math/kerr-ringdown-public-clean-gate.md) use different angular defaults. The [class API](math/kerr-ringdown-direct-class.md) has separate options. |
+| **Bursts and memory** | `SineGaussianWavelet`<br>`MemoryWaveform` | Burst packet<br>Supplied $(2,\pm2)$ modes | Sine-Gaussian glitch model in `torchwave.inference`<br>[Dominant-pair memory](math/memory-dominant-22-direct-class.md) via `evaluate_22`. The older polarization-only calculation is diagnostic. |
+| **Continuous waves** | `ContinuousWave` | Twice the rotation frequency | [H1 detector strain](math/continuous-wave-direct-class.md) with Doppler modulation, optional spin-down and two phase laws |
+| **Extreme mass-ratio inspirals** | `NewtonianEccentricEMRI`<br>`EMRIKludge` | Multiple harmonics | [Newtonian eccentric polarizations](math/emri-kludge.md) at a fixed observer via each backend's `approximants.emri_kludge` module<br>[Provisional kludge](math/standalone-family-research-ledger.md#emrikludge) with approximate frequencies and a static LISA projection |
+| **Tests of gravity** | `ParameterizedPostEinstein` | Modified carrier | [Inspiral amplitude and phase corrections and massive-graviton dispersion](math/ppe-phase-dispersion.md) |
+| **Generation and diagnostics** | `get_td_waveform`<br>`hybrid_meco_velocity`, `hybrid_meco_frequency` | Supported TD and FD models<br>Diagnostic | Native T-family evaluation or a conditioned inverse Fourier transform<br>Minimum energy circular orbit estimates in each backend's `approximants.phenom_meco` module |
 
 <a id="backend-support-and-evidence"></a>
 
@@ -59,8 +64,12 @@ setup, then check the restrictions of the model and options you select:
   supply a fixed duration inside JAX transformations. See the
   [grid and derivative restrictions](imrphenomt.md#arbitrary-grids-and-derivatives).
 - **SEOBNR_ROM / SEOBNRv4_ROM:** native evaluation requires a selected
-  [external data asset](external-data.md). Its identity and provenance determine
-  which surrogate you are evaluating.
+  [external data asset](external-data.md) and the `rom-official` extra for
+  HDF5 access. In `0.1.0rc1` the JAX evaluator also imports PyTorch when
+  locating the data, even if you provide the file path.
+- **IMRPhenomHM and IMRPhenomXHM** accept the positive-$m$ mode labels shown
+  above. The projection accounts for their partners. Only IMRPhenomHM
+  accepts $(4,3)$ in this pair of models.
 - **Precessing and higher-mode paths:** mode selection and the precession
   prescription can change batching and derivative support. Check the
   [precession examples](guides/waveform-generation.md#generic-3d-precessing-spins-msa-spintaylor-pnr)
@@ -93,10 +102,10 @@ models and settings; that is a measurement scope, not the full supported catalog
   all-eight leading amplitudes for `TaylorF2_HM` agree with a checksum-pinned
   author supplement. Its signed leading terms, nonspinning phase, and Eq. (11)
   normalization also agree for an all-eight unwindowed complex raw-mode slice
-  with `f_ref=None`. Exact external all-eight complex-waveform parity remains
-  unprovable because that symbolic asset is parsed by this project and does not
-  independently generate the aligned-spin, projection, reference-frequency,
-  and cutoff contract. Physical validation remains unavailable.
+  with `f_ref=None`. An independent [eight-mode complex waveform comparison](math/taylorf2-hm.md)
+  remains open. The supplement leaves the aligned-spin phase, projection,
+  reference-frequency and cutoff conventions to the caller. Physical
+  validation remains unavailable.
   ROM evidence applies to the selected asset. The [T-family report](validation/phenomt.md)
   is a separate record.
 - **Derivatives:** [derivative support and evidence](validation.md#derivative-support-and-evidence)

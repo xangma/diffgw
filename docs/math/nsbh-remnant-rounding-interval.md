@@ -100,7 +100,11 @@ against NR, derivatives, FP32, or remnant-driven whole waveforms.
 
 ## Reproduce the checks
 
-On len CPU FP64 with the current PyCBC-capable environment, run
-`PYTHONPATH=src /home/xangma/.cache/diffgw-xp-pycbc-venv/bin/python -m pytest -q tests/test_nsbh_remnant_rounding_math_reference.py`.
-The six-heading documentation check is
-`PYTHONPATH=src python3 scripts/generate_waveform_library_table.py --check`.
+Run the interval checks from the checkout in the
+[CPU qualification environment](index.md#reproduce-the-cpu-qualification).
+
+```sh
+PYTHONPATH=src JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu \
+  python -m pytest -q -ra tests/test_nsbh_remnant_rounding_math_reference.py
+PYTHONPATH=src python scripts/generate_waveform_library_table.py --check
+```

@@ -264,11 +264,12 @@ production integration. See the [refit status](research/phenom-higher-modes.md).
 
 ## Reproduction
 
-Use an environment with the repository's reference, Torch, JAX and development
-dependencies. These commands cover distinct workflows; no small selection
-reproduces all qualification evidence. Dated receipts retain their original
-hosts, dependency versions, inputs, gates and results. Expected failures and
-unavailable optional dependencies must be reported separately from passes.
+Start with the [CPU qualification environment](../math/index.md#reproduce-the-cpu-qualification).
+The publication checks also need the `docs` extra. For the binary comparisons,
+see the [pinned LAL and PyCBC versions](../comparison.md#reproducing-model-checks).
+Each command covers a separate part of the evidence. Dated receipts
+retain their original hosts, dependency versions, inputs, gates and results.
+Report expected failures and unavailable dependencies separately from passes.
 
 ~~~sh
 # Sampled new implementation and boundary checks.
@@ -280,10 +281,10 @@ PYTHONPATH=src JAX_ENABLE_X64=1 JAX_PLATFORMS=cpu python -m pytest -q \
 PYTHONPATH=src python -m pytest -q \
   tests/test_prototype_release_contract.py tests/test_release_distributions.py
 
-# CPU mathematical-reference qualification, with the pinned Lean toolchain installed.
-python -m scripts.run_math_reference_ci --with-lean
+# Replay CPU reference checks. Add --with-lean to rebuild exports and audit proofs.
+python -m scripts.run_math_reference_ci
 
-# Selected external binary gates; requires the pinned LAL environment.
+# Selected external binary checks require the pinned LAL environment.
 DIFFGW_REQUIRE_LAL_BINARY=1 PYTHONPATH=src JAX_ENABLE_X64=1 \
   JAX_PLATFORMS=cpu python -m pytest -ra \
   tests/test_imrphenomxas_lal_binary.py \

@@ -147,7 +147,7 @@ The existing pinned public-binary
 selects `kerr220_fd` when no explicit `energy_mode` is passed. It is not
 binary evidence for this direct-class slice. A staged diagnostic compares
 `(53 Msun, spin 0.35 or 0.7, 230 Mpc, epsilon 0.017, theta 1.1, phi 0.41,
-t0=0)` against LALSuite `6.2.1` `SimBlackHoleRingdown` public output. The
+t0=0)` against LALSimulation `6.2.1` `SimBlackHoleRingdown` public output. The
 public time series is transformed by the repository's converged Simpson
 adapter on a 1 Hz grid over 50–500 Hz. Refinement from 65536 to 131072 Hz
 changes it by at most `1.26e-8` relative L2.
