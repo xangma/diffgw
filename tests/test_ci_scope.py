@@ -236,3 +236,12 @@ def test_split_hm_checks_follow_shared_helpers_and_vectors():
         assert all(len(carrier.intersection(files)) <= 1 for files in jobs.values())
         expensive = {boundaries, "tests/test_lean_phenomhm_joins.py", "tests/test_lean_phenomhm_derivatives.py"}
         assert all(len(expensive.intersection(files)) <= 1 for files in jobs.values())
+
+
+def test_regeneration_does_not_share_a_worker_with_slow_hm_checks():
+    slow = {scope.REGEN, "tests/test_imrphenomhm_waveform_spa_math_reference.py",
+            "tests/test_lean_phenomhm_carrier.py"}
+    files = scope.math_reference_files(scope.ROOT, with_lean=True)
+    for forgejo in (False, True):
+        groups = partition(files, forgejo=forgejo)
+        assert all(len(slow.intersection(group)) <= 1 for group in groups.values())

@@ -14,30 +14,31 @@ from tests.conftest import math_reference_files
 ROOT = Path(__file__).resolve().parents[1]
 
 
-# Approximate seconds from GitHub run 50180580191. Split the old HM carrier's
-# 290 seconds in proportion to separate measurements on the Forgejo runner.
-# The manifest alone controls coverage.
+# Approximate seconds from GitHub runs 50180580191 and 50186521881.
+# Use the measured post-split HM times and the slower timings for the
+# previously co-located SPA and regeneration checks. Only the manifest
+# controls coverage.
 WEIGHTS = {
+    "test_lean_vector_regeneration.py": 212,
+    "test_imrphenomhm_waveform_spa_math_reference.py": 203,
     "test_imrphenomhm_waveform_orbital_math_reference.py": 176,
     "test_xp_phi0_frame_map_math_reference.py": 173,
-    "test_lean_phenomhm_derivatives.py": 146,
+    "test_lean_phenomhm_joins.py": 166,
+    "test_lean_phenomhm_derivatives.py": 152,
     "test_taylorf2_family_lean.py": 145,
     "test_xp_msa_remnant_boundary_policy.py": 136,
-    "test_lean_phenomhm_joins.py": 117,
-    "test_lean_vector_regeneration.py": 114,
     "test_imrphenomd_waveform_math_reference.py": 104,
     "test_phenomhm_boundaries_math_reference.py": 91,
-    "test_imrphenomhm_waveform_spa_math_reference.py": 88,
     "test_imrphenomhm_waveform_math_reference.py": 84,
     "test_lean_xas_hm_authority.py": 77,
     "test_math_reference_gate.py": 68,
+    "test_lean_phenomhm_carrier.py": 57,
     "test_imrphenomxas_waveform_math_reference.py": 56,
     "test_taylorf2_tidal_math_reference.py": 53,
     "test_imrphenomhm_amplitude_ratio_math_reference.py": 38,
     "test_xhm_projection_math_reference.py": 30,
     "test_phenomt_inspiral_time_adapter_math_reference.py": 28,
     "test_kerr_qnm_math_reference.py": 27,
-    "test_lean_phenomhm_carrier.py": 27,
     "test_phenomt_ringdown_amplitude_math_reference.py": 27,
     "test_lean_phenomd_authority.py": 26,
     "test_spintaylor_reference_angle.py": 24,
@@ -58,15 +59,17 @@ WEIGHTS = {
     "test_nsbh_polarization_composition_math_reference.py": 10,
 }
 # Forgejo run 83 and isolated measurements on the same host. The remaining
-# files took about 1.6 times as long in aggregate as on GitHub.
+# files took about 1.6 times as long in aggregate as on GitHub. Keep the
+# SPA estimate from the successful Forgejo run 84 layout.
 FORGEJO_WEIGHTS = {
     "test_lean_phenomhm_derivatives.py": 359,
     "test_taylorf2_family_lean.py": 340,
     "test_lean_vector_regeneration.py": 308,
     "test_lean_phenomhm_joins.py": 287,
+    "test_imrphenomhm_waveform_spa_math_reference.py": 141,
     "test_lean_phenomhm_carrier.py": 67,
 }
-CPU_PARTS = tuple(f"cpu-{n}" for n in range(1, 9))
+CPU_PARTS = tuple(f"cpu-{n}" for n in range(1, 11))
 FORGEJO_PARTS = tuple(f"cpu-{n}" for n in range(1, 13))
 REGEN = "tests/test_lean_vector_regeneration.py"
 

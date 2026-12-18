@@ -168,11 +168,11 @@ Both modes require every test in their inventory to execute and pass. Ordinary
 local `pytest` skips the toolchain-dependent tests unless you pass `--with-lean`.
 
 In a full CI run, the Lean derivative proofs and the preflight checks run
-alongside eight groups of CPU tests on GitHub and twelve on Forgejo.
+alongside ten groups of CPU tests on GitHub and twelve on Forgejo.
 Timing estimates determine how the jobs divide up the files in
 `tests/math_reference_files.txt`. The selection tests check that each layout
 covers every required file exactly once. To reproduce a GitHub job, append
-`--part proofs`, `--part preflight` or `--part cpu-1` through `--part cpu-8`
+`--part proofs`, `--part preflight` or `--part cpu-1` through `--part cpu-10`
 to the command above. For Forgejo, use `--forgejo --part cpu-1` through
 `--forgejo --part cpu-12`. Omit `--part` for the complete run.
 
