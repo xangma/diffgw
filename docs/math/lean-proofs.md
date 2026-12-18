@@ -765,8 +765,8 @@ separate from the component counts.
 
 | Component ID | Lean declaration | Exact relations |
 | --- | --- | --- |
-| `kerr.direct220.qnm.v1` | [`DetectorAuthority.qnm220`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L174) | — |
-| `kerr.direct220.angular.v1` | [`DetectorAuthority.angular220`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L132) | — |
+| `kerr.direct220.qnm.v1` | [`DetectorAuthority.qnm220`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L176) | — |
+| `kerr.direct220.angular.v1` | [`DetectorAuthority.angular220`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L134) | — |
 | `kerr.direct220.energy_amplitude.v1` | [`SourceCompositions.kerrEnergy`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L62) | [1](#lean-kerrringdown220direct-theorems) |
 | `kerr.direct220.causal_td_fd.v1` | [`SourceCompositions.causalMode`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L81) | [1](#lean-kerrringdown220direct-theorems) |
 
@@ -789,11 +789,11 @@ separate from the component counts.
 
 | Component ID | Lean declaration | Exact relations |
 | --- | --- | --- |
-| `cw.direct_h1.amplitude.v1` | [`Radiation.triaxialAmplitude`](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean#L47) | [1](#lean-continuouswaveh1direct-theorems) |
+| `cw.direct_h1.amplitude.v1` | [`Radiation.triaxialAmplitude`](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean#L63) | [1](#lean-continuouswaveh1direct-theorems) |
 | `cw.direct_h1.clock.v1` | [`DetectorAuthority.siderealClock`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L16) | — |
-| `cw.direct_h1.delay_phase.v1` | [`DetectorAuthority.delayPhase`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L60) | [1](#lean-continuouswaveh1direct-theorems) |
+| `cw.direct_h1.delay_phase.v1` | [`DetectorAuthority.delayPhase`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L73) | [1](#lean-continuouswaveh1direct-theorems) |
 | `cw.direct_h1.antenna.v1` | [`DetectorAuthority.antenna`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L52) | — |
-| `cw.direct_h1.strain.v1` | [`Radiation.helicityResponse`](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean#L42) | [1](#lean-continuouswaveh1direct-theorems) |
+| `cw.direct_h1.strain.v1` | [`Radiation.helicityResponse`](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean#L58) | [1](#lean-continuouswaveh1direct-theorems) |
 | `cw.direct_h1.site.v1` | [`DetectorAuthority.h1Survey`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L27) | — |
 
 <a id="lean-continuouswaveh1direct-theorems"></a>
@@ -816,7 +816,7 @@ separate from the component counts.
 
 | Component ID | Lean declaration | Exact relations |
 | --- | --- | --- |
-| `memory.dominant_22.v1` | [`Radiation.memoryMultipoles`](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean#L52) | [2](#lean-memorywaveform22direct-theorems) |
+| `memory.dominant_22.v1` | [`Radiation.memoryMultipoles`](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean#L68) | [2](#lean-memorywaveform22direct-theorems) |
 | `memory.sampled_flux.v1` | [`ExistingAuthority.sampledFlux`](https://github.com/xangma/diffgw/blob/main/formal/ExistingAuthority.lean#L80) | [1](#lean-memorywaveform22direct-theorems) |
 
 <a id="lean-memorywaveform22direct-theorems"></a>

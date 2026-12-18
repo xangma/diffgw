@@ -35,6 +35,7 @@ def sourcePartials : List (String × List String) := [
     ("cosmology_mean_0",["redshift"]), ("cosmology_mean_m2",["redshift"])]
 def radiationPartials : List (String × List String) := [
     ("peters_p",["p"]), ("peters_e",["p","e"]), ("cw_h0",["frequency"]),
+    ("cw_barycentric_phase",["frequency","f1","f2"]), ("cw_jks_phase",["frequency","f1","f2"]),
     ("memory_linear",["slopeRe","distance"]), ("memory_plus_from_h20",["inclination"]),
     ("sample_polynomial",["quadratic"])]
 def h1Partials : List (String × List String) := [("cw_h1_fixed_h0",["frequency","origin"]), ("cw_h1_triaxial",["frequency","origin"])]

@@ -7,11 +7,19 @@ Strict Clean-Room Implementation based exclusively on published peer-reviewed li
   [The F-statistic and its generalizations in continuous gravitational-wave data analysis]
 """
 
-from typing import Dict, Optional, Sequence, Tuple, Union
+from typing import Optional, Union
 import math
 import jax
 import jax.numpy as jnp
 
+from diffgw_core.continuous_wave import (
+    AU_SI,
+    OBLIQUITY_RAD,
+    OMEGA_ORBIT,
+    SIDEREAL_YEAR_SEC as SIDEREAL_YEAR_SEC,
+    PhaseModel,
+    phase_cycles,
+)
 from diffgw_core.constants import (
     C_SI,
     G_SI,
@@ -20,18 +28,9 @@ from diffgw_core.constants import (
 from jaxwave.conversions import as_array
 from jaxwave.detectors.network import (
     Detector,
-    DetectorNetwork,
+    DetectorNetwork as DetectorNetwork,
     greenwich_mean_sidereal_time,
 )
-
-# Standard astronomical constants for CW Doppler modeling
-# Earth orbital radius (1 AU) in meters
-AU_SI: float = 1.495978707e11
-# Earth orbital frequency: Omega_Y = 2*pi / (1 sidereal year in seconds)
-SIDEREAL_YEAR_SEC: float = 365.256363004 * 86400.0
-OMEGA_ORBIT: float = 2.0 * math.pi / SIDEREAL_YEAR_SEC
-# Obliquity of the ecliptic in radians (23.4392911 deg)
-OBLIQUITY_RAD: float = 0.4090928042223289
 
 
 def continuous_wave_h0(
@@ -144,14 +143,17 @@ def continuous_wave_phase(
     phi0: Union[float, jnp.ndarray] = 0.0,
     t0: float = 0.0,
     detector: Optional[Union[str, Detector]] = None,
+    *,
+    phase_model: PhaseModel = "barycentric",
 ) -> jnp.ndarray:
     """Compute Doppler-modulated CW phase evolution phi(t) in JAX.
 
-    Formula:
-        phi(t) = phi_0 + 2*pi * sum_{k=0}^s [ f_k / (k+1)! * (t - t_0 + tau(t))^(k+1) ]
-    Reference:
-        Jaranowski, Królak, Schutz (1998) v1 PDF Eq. (14) is first order
-        in tau; this carrier retains higher powers of tau for f1/f2.
+    Use GW frequency and derivatives at the SSB epoch ``t0`` and GW phase
+    ``phi0`` for the 2f component (JKS 1998 v1 PDF, Eqs. 21–22).
+    With ``dt = t - t0`` and geometric delay ``tau``, ``"barycentric"``
+    evaluates the SSB polynomial (Eq. 122) at ``dt + tau``. ``"jks"``
+    keeps only terms through first order in ``tau`` (Eqs. 14 and 131).
+    Keep ``phase_model`` static when using ``jax.jit``.
     """
     t_t = as_array(t, dtype=jnp.float64)
     f0_t = as_array(f0, dtype=t_t.dtype)
@@ -160,10 +162,8 @@ def continuous_wave_phase(
     phi0_t = as_array(phi0, dtype=t_t.dtype)
 
     tau = detector_roemer_delay(t_t, ra=ra, dec=dec, detector=detector, t_epoch=t0)
-    t_bary = (t_t - t0) + tau
-
-    phase = phi0_t + 2.0 * PI * (f0_t * t_bary + 0.5 * f1_t * (t_bary ** 2) + (1.0 / 6.0) * f2_t * (t_bary ** 3))
-    return phase
+    cycles = phase_cycles(t_t - t0, tau, f0_t, f1_t, f2_t, phase_model)
+    return phi0_t + 2.0 * PI * cycles
 
 
 def continuous_wave_amplitudes(
@@ -218,8 +218,12 @@ def continuous_wave_basis(
     f2: Union[float, jnp.ndarray] = 0.0,
     t0: float = 0.0,
     detector: Optional[Union[str, Detector]] = None,
+    *,
+    phase_model: PhaseModel = "barycentric",
 ) -> jnp.ndarray:
     """Compute the four time-dependent basis functions h_mu(t) for mu in {1, 2, 3, 4} in JAX.
+
+    ``phase_model`` selects the delay expansion in ``continuous_wave_phase``.
 
     Formulas:
         h_1(t) = a(t) * cos(Phi(t))
@@ -251,6 +255,7 @@ def continuous_wave_basis(
         phi0=0.0,
         t0=t0,
         detector=detector,
+        phase_model=phase_model,
     )
 
     cos_phi = jnp.cos(phi_t)
@@ -280,8 +285,12 @@ def continuous_wave_strain(
     t0: float = 0.0,
     detector: Optional[Union[str, Detector]] = None,
     i_zz: float = 1.0e38,
+    *,
+    phase_model: PhaseModel = "barycentric",
 ) -> jnp.ndarray:
     """Compute detector strain for the principal-axis 2f_rot CW branch in JAX.
+
+    ``phase_model`` selects the delay expansion in ``continuous_wave_phase``.
 
     Can be evaluated directly via:
         h(t) = h_0 * [ 0.5 * (1 + cos^2 iota) * F_+(t) * cos(phi(t)) + cos(iota) * F_x(t) * sin(phi(t)) ]
@@ -317,6 +326,7 @@ def continuous_wave_strain(
         f2=f2,
         t0=t0,
         detector=detector,
+        phase_model=phase_model,
     )
 
     # Contract over mu dimension: h(t) = sum_mu A^mu h_mu(t)
@@ -368,6 +378,8 @@ class ContinuousWave:
         f1: Union[float, jnp.ndarray] = 0.0,
         f2: Union[float, jnp.ndarray] = 0.0,
         t0: float = 0.0,
+        *,
+        phase_model: PhaseModel = "barycentric",
     ) -> jnp.ndarray:
         return continuous_wave_strain(
             t=t,
@@ -385,6 +397,7 @@ class ContinuousWave:
             t0=t0,
             detector=self.detector,
             i_zz=self.i_zz,
+            phase_model=phase_model,
         )
 
     def __call__(self, *args, **kwargs) -> jnp.ndarray:

@@ -28,9 +28,9 @@ Specification ID: `cw-monochromatic-h1-direct-class/v2`.
 This version covers selected float64 CPU outputs from the direct Torch/JAX
 `ContinuousWave` class with `detector="H1"`, `f1=f2=0`, and the principal-axis
 $2f_{\rm rot}$ branch. Both `h0` and `(ellipticity,distance)` input routes
-are checked. It is a **sampled implementation-verification claim**. The class
-also permits other detectors and spin-down parameters; those calls are outside
-this version.
+are checked. This is a **sampled implementation-verification claim**.
+Separate tests cover the [spin-down phase](#choosing-the-phase-model) and
+historical beam geometry. The catalog claim remains monochromatic.
 
 ## Inputs, conventions, and options
 
@@ -45,6 +45,27 @@ orbit, obliquity 0.4090928042223289 rad, and sidereal year 365.256363004
 days. Earth rotation uses IAU 1982 GMST with UTC substituted for UT1.
 The unchanged amplitude, clock, phase, antenna, and strain components retain
 their v1 IDs; v2 adds the independently sourced `cw.direct_h1.site.v1` gate.
+
+### Choosing the phase model
+
+Pass `phase_model` to a `ContinuousWave` instance when calling it, or to
+`continuous_wave_phase`, `continuous_wave_basis` or `continuous_wave_strain`.
+The option is keyword-only in both backends. With `jax.jit`, close over the
+choice or mark it static. Use float64 for GPS times to retain subsecond offsets.
+
+For GW frequency derivatives $f_1$ in Hz/s and $f_2$ in Hz/s² at the reference
+epoch, write $u=t-t_0$ and $P(u)=f_0u+f_1u^2/2+f_2u^3/6$ in cycles.
+
+| `phase_model` | Phase in radians | When to use it |
+| --- | --- | --- |
+| `"barycentric"` (default) | $\phi_0+2\pi P(u+\tau)$ | Evaluate the full cubic with the geometric delay. |
+| `"jks"` | $\phi_0+2\pi[P(u)+\tau P'(u)]$ | Reproduce JKS Eq. (14) through the second frequency derivative. |
+
+[JKS Appendix A, Eqs. (122)–(131)](https://arxiv.org/pdf/gr-qc/9804014v1#page=19)
+explains the delay expansion. [Lean proves](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean)
+that the default phase minus the first-order phase is exactly
+$2\pi[(f_1+f_2u)\tau^2/2+f_2\tau^3/6]$. The two agree for a monochromatic
+source. Both use the same approximate orbit and clock.
 
 ## Mathematics and components
 
@@ -113,33 +134,36 @@ native clock follows the declared UTC substitution; the measured difference
 from the corresponding UT1 sidereal angle is about 1.86e-5 rad. There is no
 time-varying Earth-orientation input or physical timing claim. The circular
 orbit has no planetary ephemeris, Einstein/Shapiro delay, binary orbit, or
-proper motion. The JKS
-historical H1 arm table was corrected by Anderson; it is not used as an exact
-H1 oracle. Native nonzero spin-down terms contain higher powers of the delay
-than JKS Eq. (14), recorded by a strict expected-failure diagnostic and
-excluded here. This claim establishes neither external binary compatibility
-nor astrophysical or domain-wide physical accuracy.
+proper motion.
+
+### Historical and surveyed Hanford arms
+
+[JKS Table 1](https://arxiv.org/pdf/gr-qc/9804014v1#page=4) gives a horizontal
+arm bisector of $171.8^\circ$ based on [Allen Table I](https://arxiv.org/pdf/gr-qc/9607075#page=2).
+At Hanford, grid north and geodetic north differ by about $0.8^\circ$
+([LIGO T980044-10, Table 4 note a](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf#page=11)).
+[Anderson et al., Appendix B, Table I](https://arxiv.org/pdf/gr-qc/0008066v1#page=19)
+correct the LIGO arm directions. The production H1 detector keeps those
+orientations at the precision printed by Anderson.
+
+The tests use a separate detector with the historical arms to reproduce the
+JKS closed beam formula. For production H1, the tests compare both beams with
+the Lean arm response using the normalized survey vectors. At fixed sidereal
+angle the absolute tolerance is twice the survey's $1.93$ µrad arm uncertainty.
+These checks cover selected sky positions and times. They establish neither
+external binary compatibility nor astrophysical accuracy.
 
 ## Reproduce the checks
 
 With the reference, Torch, JAX and development dependencies installed, run
-the strict CPU checks from the repository root. The suite compares both
-backends with the checked-in Lean equations for the circular-orbit phase
-at three times and its frequency derivative at one time. These checks use
-a zero detector displacement to isolate the phase before testing the full
-H1 strain. They run without a local Lean installation.
+the strict CPU checks from the repository root. The suite checks the
+monochromatic strain, both spin-down phases and their $f_0,f_1,f_2$ derivatives,
+and both Hanford geometries. The phase derivatives use the checked-in Lean
+expressions at zero detector displacement. No local Lean installation is required.
 
 ```sh
 JAX_PLATFORMS=cpu python -m pytest -q --require-selected-reference \
-  --reference-device=cpu tests/test_continuous_wave_direct_class_math_reference.py
-```
-
-Run the paper comparisons separately. Three strict expected failures
-record the discrepancy for nonzero spin-down in Torch and the historical
-H1 geometry discrepancy in each backend.
-
-```sh
-JAX_PLATFORMS=cpu python -m pytest -q -rx tests/test_continuous_wave_phase_response_reference.py
+  --reference-device=cpu tests/test_continuous_wave_*_reference.py
 ```
 
 Run `python scripts/generate_waveform_library_table.py --check` to verify

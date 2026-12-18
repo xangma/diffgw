@@ -1,4 +1,4 @@
-"""Monochromatic CW phase and whole-class implementation checks."""
+"""CW phase checks and monochromatic whole-class implementation checks."""
 
 import jax
 import jax.numpy as jnp
@@ -53,6 +53,8 @@ def test_monochromatic_orbit_phase_matches_paper_given_zero_orbit_phase_epoch(dt
     jt = jnp.asarray([t0 + dt], dtype=jnp.float64)
     actual_t = torch_phase(tt, ra, dec, f0, phi0=phi0, t0=t0)
     actual_j = jax_phase(jt, ra, dec, f0, phi0=phi0, t0=t0)
+    assert torch.equal(actual_t, torch_phase(tt, ra, dec, f0, phi0=phi0, t0=t0, phase_model="jks"))
+    assert jnp.array_equal(actual_j, jax_phase(jt, ra, dec, f0, phi0=phi0, t0=t0, phase_model="jks"))
     np.testing.assert_allclose([actual_t.item(), float(actual_j[0])], expected, rtol=0, atol=2e-9)
 
 
@@ -67,6 +69,31 @@ def test_monochromatic_frequency_gradient_against_paper_scalar():
     jg = jax.grad(lambda frequency: jax_phase(
         jnp.asarray(t0 + dt), ra, dec, frequency, t0=t0))(jnp.asarray(f0))
     np.testing.assert_allclose([tg.item(), float(jg)], expected, rtol=1e-14, atol=0)
+
+
+@pytest.mark.parametrize("phase_model", ["barycentric", "jks"])
+@pytest.mark.parametrize("dt", [0.0, 1234.5, -3600.0])
+def test_spindown_phase_and_partials_against_lean(phase_model, dt):
+    """At the epoch only the first-order model has zero f1 and f2 partials."""
+    gps, ra, dec, origin = T0 + dt, 1.1, -0.3, 0.37
+    spin = (30.0, -2e-10, 1e-15)
+    with mp.workdps(60):
+        expected, *derivatives = [
+            float(lean_cw.spin_phase(gps, T0, ra, dec, *spin, origin, phase_model=phase_model, wrt=axis))
+            for axis in (None, "frequency", "f1", "f2")
+        ]
+    params = dict(phi0=origin, t0=T0, phase_model=phase_model)
+    freq = torch.tensor(spin, dtype=torch.float64, requires_grad=True)
+    phase = torch_phase(torch.tensor(gps, dtype=torch.float64), ra, dec, *freq, **params)
+    (torch_grad,) = torch.autograd.grad(phase, freq)
+
+    def traced(frequencies):
+        return jax_phase(jnp.asarray(gps), ra, dec, *frequencies, **params)
+
+    jphase, jgrad = jax.jit(jax.value_and_grad(traced))(jnp.asarray(spin))
+    np.testing.assert_allclose([phase.item(), float(jphase)], expected, rtol=0, atol=2e-9)
+    for actual in (torch_grad, jgrad):
+        np.testing.assert_allclose(np.asarray(actual), derivatives, rtol=1e-14, atol=0)
 
 
 @pytest.mark.parametrize("backend", ("torch", "jax"))

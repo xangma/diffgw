@@ -43,7 +43,7 @@ def test_portable_waveform_targets_do_not_load_backend_or_symbolic_waveforms():
 import importlib.abc, sys
 class RejectCandidate(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path, target=None):
-        if fullname.split(".")[0] in {"torchwave", "jaxwave"} or (
+        if fullname == "diffgw_core.continuous_wave" or fullname.split(".")[0] in {"torchwave", "jaxwave"} or (
                 fullname.startswith("diffgw_reference.") and fullname != "diffgw_reference.lean_expressions"):
             raise AssertionError(f"waveform implementation used for expected values: {fullname}")
 sys.meta_path.insert(0, RejectCandidate())
@@ -52,6 +52,7 @@ from scripts import lean_phenomd_waveform_vectors as d, lean_phenomhm_waveform_v
 from scripts.phenomxas_waveform_oracle import compose
 assert lean_ppe.amplitude(55, 25, 25, 0.4, 0.5) > 1
 assert lean_cw.h0_from_gw_frequency(30, 1e-5, 1e20, 1e38) > 0
+assert lean_cw.spin_phase(1126259463, 1126259462, 1, .2, 50, -1e-9, 0, 0, phase_model="jks") > 0
 assert lean_memory.sampled_h20([0, 1], [0j, 1j], 1)[-1] > 0
 assert lean_emri.polarizations([0, 1])[-1][0] != 0
 assert all(taylor.waveform(family)["h_plus"] != 0 for family in ("circular", "spin", "tidal", "quad"))
@@ -97,6 +98,9 @@ with mp.workdps(50):
     assert mp.almosteq(jac["phase"]["tc"], 80*mp.pi)
     assert lean_ppe.multiplier(55, 30, 20, .4, .5, .001, -2, 1e24, 1e17, .2, wrt="alpha")
     assert lean_cw.h0_from_gw_frequency(50, .1, 100, 4, wrt="frequency") > 0
+    for model in ("jks", "barycentric"):
+        assert lean_cw.spin_phase(1126259463, 1126259462, 1, .2, 50, -1e-9, 0, 0,
+                                  phase_model=model, wrt="f2") > 0
     assert lean_memory.sampled_h20([0, 1], [0j, 1j], 100, sample_tangents=[0j, 1j])[-1] > 0
     assert lean_emri.polarizations([0, 60], e0=.2, wrt="e0")[-1][0]
     assert spherical_harmonic(2, 2, .7, .3, derivative="theta")
