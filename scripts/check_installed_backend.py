@@ -1,4 +1,4 @@
-"""Smoke-test a wheel from outside the checkout with python -I and one backend."""
+"""Smoke-test a wheel from outside the checkout with python -I and one extra."""
 
 import argparse
 from importlib import import_module
@@ -8,15 +8,38 @@ from pathlib import Path
 import sys
 
 
+def check_reference():
+    from mpmath import mp
+
+    from diffgw.waveforms import list_waveforms
+    from diffgw_reference.lean_expressions import authority
+    from diffgw_reference.taylor_gradients import waveform
+
+    ids = {component.id for model in list_waveforms() for component in model.components}
+    if not ids or ids != authority()["components"].keys():
+        raise RuntimeError("Installed catalog and Lean definitions disagree")
+    # At fixed frequency and mass, strain scales as 1 / distance.
+    with mp.workdps(70):
+        values, jac = waveform(dict(M_sec="0.0003", D_sec=100, eta="0.24", f=45), axes=("D_sec",), dps=70)
+        strain = values["h_plus"]
+        if not strain or not mp.isfinite(strain) or not mp.almosteq(jac["h_plus"]["D_sec"], -strain / 100):
+            raise RuntimeError("Installed TaylorF2 derivative failed the inverse-distance check")
+    if "sympy" in sys.modules:
+        raise RuntimeError("Lean reference evaluation unexpectedly imported SymPy")
+    print(f"Verified {len(ids)} Lean component IDs and the TaylorF2 distance derivative at 70 digits")
+
+
 def check(backend, expected_version):
-    other = "jax" if backend == "torch" else "torch"
-    if find_spec(other) is not None:
-        raise RuntimeError(f"Run this check in a clean {backend} environment without {other}")
+    for framework in {"torch", "jax"} - {backend}:
+        if find_spec(framework) is not None:
+            raise RuntimeError(f"Run this check in a clean {backend} environment without {framework}")
     import diffgw
 
     wheel = distribution("diffgw")
-    frontend = getattr(diffgw, backend)
-    versions = {"distribution": wheel.version, "diffgw": diffgw.__version__, frontend.__name__: frontend.__version__}
+    frontend = import_module("diffgw_reference") if backend == "reference" else getattr(diffgw, backend)
+    versions = {"distribution": wheel.version, "diffgw": diffgw.__version__}
+    if backend != "reference":
+        versions[frontend.__name__] = frontend.__version__
     if any(value != expected_version for value in versions.values()):
         raise RuntimeError(f"Expected diffGW {expected_version}, found {versions}")
     for module in (diffgw, frontend):
@@ -24,6 +47,10 @@ def check(backend, expected_version):
         if Path(module.__file__).resolve() != installed.resolve():
             raise RuntimeError(f"{module.__name__} imported from outside the wheel: {module.__file__}")
 
+    if backend == "reference":
+        return check_reference()
+
+    other = "jax" if backend == "torch" else "torch"
     framework = import_module(backend)
     xp = framework if backend == "torch" else framework.numpy
     cw = import_module(f"{frontend.__name__}.approximants.continuous_wave")
@@ -70,7 +97,7 @@ def check(backend, expected_version):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("backend", choices=("torch", "jax"))
+    parser.add_argument("backend", choices=("torch", "jax", "reference"))
     parser.add_argument("--version", required=True, help="Expected diffGW release version")
     args = parser.parse_args()
     check(args.backend, args.version)
