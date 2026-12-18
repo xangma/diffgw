@@ -1,4 +1,4 @@
-"""Scalar monochromatic H1 direct-class composition with a surveyed-site option.
+"""Scalar H1 direct-class composition with a surveyed-site option.
 
 JKS gr-qc/9804014v1 PDF Eqs. (1)-(6), (14), (18)-(24). The 2015
 GPS-to-UTC offset is fixed to 17 s (IERS Bulletin C49); Aoki's 1982 GMST
@@ -10,14 +10,9 @@ from __future__ import annotations
 
 import mpmath as mp
 
-from .lean_expressions import authority, numeric
-from .continuous_wave_quadrupole import h0_from_gw_frequency
-from .continuous_wave_phase_response import (
-    jks_arm_tensor_beam_patterns, jks_circular_roemer_delay, jks_2f_phase,
-    jks_2f_strain,
-)
+from .lean_expressions import authority, numeric, numeric_partial
 
-SPEC_VERSION = "cw-monochromatic-h1-direct-class/v2"
+SPEC_VERSION = "cw-h1-direct-class/v3"
 COMPONENT_IDS = {
     "amplitude": "cw.direct_h1.amplitude.v1",
     "clock": "cw.direct_h1.clock.v1",
@@ -25,11 +20,13 @@ COMPONENT_IDS = {
     "antenna": "cw.direct_h1.antenna.v1",
     "strain": "cw.direct_h1.strain.v1",
     "site": "cw.direct_h1.site.v1",
+    "spindown": "cw.direct_h1.spindown.v1",
 }
 COMPONENT_SPEC_VERSIONS = {
     **{name: "cw-monochromatic-h1-direct-class/v1" for name in (
         "amplitude", "clock", "delay_phase", "antenna", "strain")},
     "site": "cw-h1-site-survey/v1",
+    "spindown": "cw-h1-spindown/v1",
 }
 SOURCE = "https://arxiv.org/pdf/gr-qc/9804014v1"
 C_SI = mp.mpf("299792458")
@@ -78,6 +75,41 @@ def gmst_ut1_epoch_diagnostic():
                    * 2 * mp.pi / 86400, 2 * mp.pi)
 
 
+def spindown_h1_sample(
+    t_gps, *, t0, ra, dec, f0, f1, f2, cos_iota, psi, phi0,
+    vertex_ecef, x_arm_ecef, y_arm_ecef, h0=None, ellipticity=None,
+    distance=None, i_zz="1e38", phase_model="barycentric", wrt=None,
+):
+    """Evaluate Lean H1 strain or a source partial at fixed GPS time and site.
+
+    Use the direct-class parameter names for wrt. The Lean partial includes
+    both the antenna and the arrival-time dependence on sky direction.
+    """
+    if phase_model not in ("barycentric", "jks"):
+        raise ValueError("phase_model must be 'barycentric' or 'jks'")
+    source = dict(ra=ra, dec=dec, f0=f0, f1=f1, f2=f2, cos_iota=cos_iota, psi=psi, phi0=phi0)
+    if h0 is None:
+        if ellipticity is None or distance is None:
+            raise ValueError("supply h0 or ellipticity and distance")
+        route = "triaxial"
+        source.update(ellipticity=ellipticity, distance=distance, i_zz=i_zz)
+    else:
+        route = "fixed_h0"
+        source["h0"] = h0
+    names = {"f0": "frequency", "cos_iota": "cosIota", "phi0": "origin", "i_zz": "inertia"}
+    inputs = {names.get(k, k): _m(v) for k, v in source.items()}
+    inputs.update(gps=_m(t_gps), epoch=_m(t0), gmst=gmst_utc_2015(t_gps))
+    for prefix, vector in (("vertex", vertex_ecef), ("x", x_arm_ecef), ("y", y_arm_ecef)):
+        axes = "XYZ" if prefix == "vertex" else "xyz"
+        inputs.update((prefix + axis, _m(v)) for axis, v in zip(axes, vector, strict=True))
+    kernel = f"cw_h1_{phase_model}_{route}"
+    if wrt is None:
+        return numeric(kernel, **inputs)
+    if wrt not in source:
+        raise ValueError(f"{wrt!r} is not an active source parameter for {route}")
+    return numeric_partial(kernel, names.get(wrt, wrt), **inputs)
+
+
 def monochromatic_h1_sample(
     t_gps, *, t0, ra, dec, f0, cos_iota, psi, phi0,
     vertex_ecef, x_arm_ecef, y_arm_ecef, h0=None,
@@ -88,6 +120,11 @@ def monochromatic_h1_sample(
     The detector vertex/arms are explicit conditioning inputs; this does not
     independently validate their inherited full-precision site survey digits.
     """
+    from .continuous_wave_quadrupole import h0_from_gw_frequency
+    from .continuous_wave_phase_response import (
+        jks_arm_tensor_beam_patterns, jks_circular_roemer_delay, jks_2f_phase, jks_2f_strain,
+    )
+
     if h0 is None:
         if ellipticity is None or distance is None:
             raise ValueError("supply h0 or ellipticity and distance")

@@ -118,7 +118,7 @@ and calibration evidence for each waveform are recorded separately below.
 [Grammar and smoothness conditions](https://github.com/xangma/diffgw/blob/main/formal/verification/GeneratorSemantics.lean)
 
 **Which derivatives reach the packaged tables?** The current catalog has
-81 coordinate partials across 42 expressions and 65 directional programs.
+127 coordinate partials across 48 expressions and 65 directional programs.
 Lean checks the requested names against the expression trees and rules out
 duplicate keys. Given a successful export, `CatalogExportProof.verified_partial`
 and `verified_direction` identify the stored programs and prove their values
@@ -129,8 +129,13 @@ Kerr ringdown and memory. It does not establish differentiability of every
 branch choice, solver or native backend that consumes them.
 [Request tables](https://github.com/xangma/diffgw/blob/main/formal/WaveformAuthority.lean) · [Expression coverage](https://github.com/xangma/diffgw/blob/main/formal/verification/CatalogDerivativeProof.lean) · [Export lookup](https://github.com/xangma/diffgw/blob/main/formal/verification/CatalogExportProof.lean)
 
-Five of the 81 partials have a separate proof. The H1 delay phase varies
-with frequency, and both H1 strains vary with frequency and phase origin.
+The [H1 spin-down expressions](continuous-wave-direct-class.md) contribute
+40 partials. Each phase law has nine source coordinates for fixed amplitude
+and eleven for the ellipticity route. The same precomputed sidereal angle
+enters the antenna and the geometric delay.
+
+Five partials have a separate proof. The H1 delay phase varies with
+frequency, and both monochromatic strains vary with frequency and phase origin.
 `ClockDerivativeProof.coordinate` treats the sidereal clock reading as fixed.
 Lean checks that substituting the full GPS clock back into the expression
 and derivative gives the original and exported JSON. The result makes no
@@ -765,8 +770,8 @@ separate from the component counts.
 
 | Component ID | Lean declaration | Exact relations |
 | --- | --- | --- |
-| `kerr.direct220.qnm.v1` | [`DetectorAuthority.qnm220`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L176) | — |
-| `kerr.direct220.angular.v1` | [`DetectorAuthority.angular220`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L134) | — |
+| `kerr.direct220.qnm.v1` | [`DetectorAuthority.qnm220`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L177) | — |
+| `kerr.direct220.angular.v1` | [`DetectorAuthority.angular220`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L135) | — |
 | `kerr.direct220.energy_amplitude.v1` | [`SourceCompositions.kerrEnergy`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L62) | [1](#lean-kerrringdown220direct-theorems) |
 | `kerr.direct220.causal_td_fd.v1` | [`SourceCompositions.causalMode`](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean#L81) | [1](#lean-kerrringdown220direct-theorems) |
 
@@ -783,7 +788,7 @@ separate from the component counts.
 
 <a id="lean-continuouswaveh1direct"></a>
 
-## ContinuousWave monochromatic H1 direct class
+## ContinuousWave H1 direct class
 
 [Model specification](continuous-wave-direct-class.md)
 
@@ -791,10 +796,11 @@ separate from the component counts.
 | --- | --- | --- |
 | `cw.direct_h1.amplitude.v1` | [`Radiation.triaxialAmplitude`](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean#L63) | [1](#lean-continuouswaveh1direct-theorems) |
 | `cw.direct_h1.clock.v1` | [`DetectorAuthority.siderealClock`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L16) | — |
-| `cw.direct_h1.delay_phase.v1` | [`DetectorAuthority.delayPhase`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L73) | [1](#lean-continuouswaveh1direct-theorems) |
+| `cw.direct_h1.delay_phase.v1` | [`DetectorAuthority.delayPhase`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L74) | [1](#lean-continuouswaveh1direct-theorems) |
 | `cw.direct_h1.antenna.v1` | [`DetectorAuthority.antenna`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L52) | — |
 | `cw.direct_h1.strain.v1` | [`Radiation.helicityResponse`](https://github.com/xangma/diffgw/blob/main/formal/Radiation.lean#L58) | [1](#lean-continuouswaveh1direct-theorems) |
 | `cw.direct_h1.site.v1` | [`DetectorAuthority.h1Survey`](https://github.com/xangma/diffgw/blob/main/formal/DetectorAuthority.lean#L27) | — |
+| `cw.direct_h1.spindown.v1` | [`RadiationKernels.h1SpinStrain`](https://github.com/xangma/diffgw/blob/main/formal/RadiationKernels.lean#L55) | [1](#lean-continuouswaveh1direct-theorems) |
 
 <a id="lean-continuouswaveh1direct-theorems"></a>
 
@@ -805,7 +811,7 @@ separate from the component counts.
 | Theorem and components | Proved relation | Domain and assumptions |
 | --- | --- | --- |
 | [`Radiation.triaxialAmplitudeSI`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`cw.direct_h1.amplitude.v1` | The intrinsic 2f amplitude agrees with the difference of principal moments in JKS Eqs. (23–24). | Principal-axis rotator, supplied GW frequency twice the rotation frequency, positive SI distance. |
-| [`Radiation.roemerTaylorRemainder`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`cw.direct_h1.delay_phase.v1` | The first-order Roemer phase has the exact remainder of the delayed cubic phase. | Supplied delay, two spin derivatives and a phase origin. The direct-class slice uses zero spin derivatives. |
+| [`Radiation.roemerTaylorRemainder`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`cw.direct_h1.delay_phase.v1`, `cw.direct_h1.spindown.v1` | The first-order Roemer phase has the exact remainder of the delayed cubic phase. | Supplied delay, two frequency derivatives and a GW phase origin. This identity compares the two phase laws. |
 | [`Radiation.detectorHelicities`](https://github.com/xangma/diffgw/blob/main/scripts/lean_radiation.py)<br>`cw.direct_h1.strain.v1` | The detector strain equals the sum of the two circular polarization responses. | Arbitrary supplied beam patterns, phase quadratures and inclination cosine. |
 
 <a id="lean-memorywaveform22direct"></a>

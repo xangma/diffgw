@@ -892,8 +892,8 @@ KERR_RINGDOWN_220_DIRECT = _waveform(
     ),),
 )
 
-_CW_DIRECT_VERSION = "cw-monochromatic-h1-direct-class/v2"
-_CW_DIRECT_COMPONENTS = tuple(
+_CW_DIRECT_VERSION = "cw-h1-direct-class/v3"
+_CW_MONO_COMPONENTS = tuple(
     ComponentDefinition(
         id=f"cw.direct_h1.{name}.v1", name=name.replace("_", " ").title(),
         spec_version="cw-monochromatic-h1-direct-class/v1",
@@ -927,13 +927,25 @@ _CW_DIRECT_COMPONENTS = tuple(
     caveats=("Published vertex rounds to 0.1 m; arm direction error is estimated at 1.93 microrad. Full native digits remain unverified.",),
 ),)
 
+_CW_SPIN = ComponentDefinition(
+    id="cw.direct_h1.spindown.v1", name="H1 strain with spin-down",
+    spec_version="cw-h1-spindown/v1",
+    scope="Principal-axis 2f H1 strain with two frequency derivatives and a supplied H1 site",
+    variant="h1_delayed_cubic_and_first_order",
+    implementation="native_and_reference",
+    evidence=("source_transcription", "lean_source_jacobian_samples"),
+    source_refs=_source("jks1998", "PDF Eqs. 1–6, 14, 18–24, 122 and 131")
+    + _source("project_cw", "GPS epoch, circular orbit, UTC clock and delayed cubic convention"),
+    reference_module="diffgw_reference.continuous_wave_direct_class",
+)
+
 CONTINUOUS_WAVE_H1_DIRECT = _waveform(
-    id="ContinuousWaveH1Direct", name="ContinuousWave monochromatic H1 direct class",
+    id="ContinuousWaveH1Direct", name="ContinuousWave H1 direct class",
     aliases=(), domain="time", modes=((2, 2),),
-    scope="Direct Torch/JAX ContinuousWave class: selected float64 CPU monochromatic principal-axis 2f strain at H1, GPS epoch in 2015–2016.",
+    scope="Selected float64 CPU principal-axis 2f strain at H1 and source derivatives with zero and nonzero spin-down in the direct Torch and JAX classes.",
     reference_version=_CW_DIRECT_VERSION,
     reference_module="diffgw_reference.continuous_wave_direct_class",
-    spec_page="math/continuous-wave-direct-class.md", components=_CW_DIRECT_COMPONENTS,
+    spec_page="math/continuous-wave-direct-class.md", components=_CW_MONO_COMPONENTS + (_CW_SPIN,),
     sources=(
         SourceDefinition("jks1998", "Jaranowski, Królak and Schutz, spinning-neutron-star signal", "https://arxiv.org/pdf/gr-qc/9804014v1", "gr-qc/9804014v1"),
         SourceDefinition("anderson2001", "Anderson et al., corrected H1 arm directions", "https://arxiv.org/pdf/gr-qc/0008066v1", "gr-qc/0008066v1"),
@@ -949,6 +961,9 @@ CONTINUOUS_WAVE_H1_DIRECT = _waveform(
         ParameterDefinition("ra", "Right ascension", "rad", "selected sky points"),
         ParameterDefinition("dec", "Declination", "rad", "selected sky points"),
         ParameterDefinition("f0", "Gravitational-wave frequency, twice rotation frequency", "Hz", "positive; selected 30 and 71"),
+        ParameterDefinition("f1", "First GW frequency derivative at t0", "Hz/s", "selected spin-down values"),
+        ParameterDefinition("f2", "Second GW frequency derivative at t0", "Hz/s²", "selected second derivatives"),
+        ParameterDefinition("i_zz", "Moment of inertia for the ellipticity route", "kg m²", "positive"),
         ParameterDefinition("h0", "Characteristic strain, alternative to ellipticity and distance", "1", "positive"),
         ParameterDefinition("ellipticity", "Principal-axis equatorial ellipticity", "1", "selected 1e-5"),
         ParameterDefinition("distance", "Source distance when ellipticity is supplied", "m", "positive"),
@@ -965,28 +980,37 @@ CONTINUOUS_WAVE_H1_DIRECT = _waveform(
         ConventionDefinition("orbit", "Circular 1-AU orbit in the ecliptic, zero orbital phase at t0; sidereal year 365.256363004 days."),
         ConventionDefinition("clock", "Aoki IAU 1982 GMST with UTC substituted for UT1 and 17-second GPS-UTC offset in the selected epoch."),
         ConventionDefinition("site", "Native H1 vertex and normalized arms are conditioned inputs for tight scalar checks; LIGO T980044-10 Table 4 separately checks survey precision, not inherited full digits."),
-        ConventionDefinition("phase", "JKS first-order Roemer phase at f1=f2=0; phi0 is GW phase and f0 is GW frequency."),
+        ConventionDefinition("phase", "GW phase and frequency. Evaluate the cubic at delayed time or retain only first order in the Roemer delay (JKS Eq. 14)."),
     ),
     options=(
         OptionDefinition("call_route", ("direct_class",), "direct_class", "Only ContinuousWave class calls are covered."),
         OptionDefinition("detector", ("H1",), "H1", "Only the H1 site is covered."),
-        OptionDefinition("spindown", ("f1=f2=0",), "f1=f2=0", "Only monochromatic input is covered."),
+        OptionDefinition("spindown", ("f1=f2=0", "nonzero"), "f1=f2=0", "Sampled frequency derivatives through second order."),
+        OptionDefinition("phase_model", ("barycentric", "jks"), "barycentric", "Delayed cubic or first order in the delay."),
         OptionDefinition("amplitude_input", ("h0", "ellipticity_distance"), "h0", "Both amplitude input routes are sampled."),
     ),
     carrier_parameters=(), capabilities=("td", "detector_strain", "torch", "jax", "scalar_reference"),
-    evidence=("independent_scalar_whole_waveform_sample", "selected_frequency_and_phase_gradients", "survey_precision_site_and_clock_diagnostic"),
+    evidence=("independent_scalar_whole_waveform_sample", "lean_source_jacobian_samples", "survey_precision_site_and_clock_diagnostic"),
     caveats=(
         "The tight scalar comparison conditions on native H1 full-precision digits; the separate LIGO survey gate supports only printed position and estimated angular precision.",
         "UTC replaces UT1 without Earth-orientation corrections; IERS C04 reports UT1-UTC = +0.2553711 s at 2015-09-14 0h UTC. The circular orbit is not a Solar System ephemeris.",
-        "Native nonzero f1/f2 includes higher Roemer-delay powers absent from JKS Eq. 14 and is outside this claim.",
+        "The barycentric cubic retains higher delay powers absent from JKS Eq. 14. Source derivatives hold the sample times, epoch and site fixed.",
         "No external binary, phase-coherent astrophysical, uniform-domain, or physical-validation claim is made.",
     ),
     claims=(VerificationClaim(
-        component_ids=tuple(component.id for component in _CW_DIRECT_COMPONENTS),
+        component_ids=tuple(component.id for component in _CW_MONO_COMPONENTS),
         scope="Two sky/frequency/inclination cases, five GPS samples, both amplitude routes, selected f0 and phi0 gradients; separate H1 survey-precision site gate",
         variant="jks_2f_with_declared_circular_orbit_and_utc_clock",
         backends=("torch", "jax", "scalar_reference"),
         options=(("call_route", "direct_class"), ("detector", "H1"), ("spindown", "f1=f2=0")),
+        domain="selected 2015 GPS samples", precision="float64", device="cpu",
+        category="implementation_verification", status="sampled_pass",
+        evidence_path="tests/test_continuous_wave_direct_class_math_reference.py",
+    ), VerificationClaim(
+        component_ids=(_CW_SPIN.id,),
+        scope="Nonzero f1 and f2, both phase models and amplitude routes, full H1 strain and first source derivatives at fixed sample times",
+        variant=_CW_SPIN.variant, backends=("torch", "jax", "scalar_reference"),
+        options=(("call_route", "direct_class"), ("detector", "H1"), ("spindown", "nonzero")),
         domain="selected 2015 GPS samples", precision="float64", device="cpu",
         category="implementation_verification", status="sampled_pass",
         evidence_path="tests/test_continuous_wave_direct_class_math_reference.py",

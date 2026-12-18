@@ -1,36 +1,37 @@
-# ContinuousWave monochromatic H1 direct class
+# ContinuousWave H1 direct class
 
-Specification ID: `cw-monochromatic-h1-direct-class/v2`.
+Specification ID: `cw-h1-direct-class/v3`.
 
 <!-- BEGIN GENERATED WAVEFORM DEFINITION -->
 
 | Definition field | Catalog value |
 | --- | --- |
 | Model ID | `ContinuousWaveH1Direct` |
-| Reference composition | `cw-monochromatic-h1-direct-class/v2` |
-| Scope | Direct Torch/JAX ContinuousWave class: selected float64 CPU monochromatic principal-axis 2f strain at H1, GPS epoch in 2015–2016. |
+| Reference composition | `cw-h1-direct-class/v3` |
+| Scope | Selected float64 CPU principal-axis 2f strain at H1 and source derivatives with zero and nonzero spin-down in the direct Torch and JAX classes. |
 | Domain and modes | `time`; `(2, 2)` |
 | Native backends | `torch`, `jax` |
-| Scoped verification claims | 5 |
+| Scoped verification claims | 6 |
 | Lean specification | [Component declarations and exact theorems](lean-proofs.md#lean-continuouswaveh1direct) |
 
 | Option | Default | Native choices | Reference-only choices |
 | --- | --- | --- | --- |
 | `call_route` | `direct_class` | `direct_class` | None |
 | `detector` | `H1` | `H1` | None |
-| `spindown` | `f1=f2=0` | `f1=f2=0` | None |
+| `spindown` | `f1=f2=0` | `f1=f2=0`, `nonzero` | None |
+| `phase_model` | `barycentric` | `barycentric`, `jks` | None |
 | `amplitude_input` | `h0` | `h0`, `ellipticity_distance` | None |
 
 <!-- END GENERATED WAVEFORM DEFINITION -->
 
 ## Scope and status
 
-This version covers selected float64 CPU outputs from the direct Torch/JAX
-`ContinuousWave` class with `detector="H1"`, `f1=f2=0`, and the principal-axis
-$2f_{\rm rot}$ branch. Both `h0` and `(ellipticity,distance)` input routes
-are checked. This is a **sampled implementation-verification claim**.
-Separate tests cover the [spin-down phase](#choosing-the-phase-model) and
-historical beam geometry. The catalog claim remains monochromatic.
+The direct Torch and JAX `ContinuousWave` classes produce a detector strain
+at H1 for a principal-axis source at twice its rotation frequency. The
+[spin-down check](#choosing-the-phase-model) covers both timing conventions,
+both amplitude routes and first derivatives of the complete strain with
+respect to the source parameters. The comparisons use selected CPU float64
+samples. The historical beam geometry is tested separately.
 
 ## Inputs, conventions, and options
 
@@ -39,12 +40,13 @@ from 2015-07 to 2016-12. `t0=1126259462` seconds sets both intrinsic frequency
 and zero circular-orbit phase. `f0` is GW frequency in Hz, twice the stellar
 rotation frequency. `ra`, `dec`, `psi`, and `phi0` are radians; `cos_iota` is
 dimensionless. Either `h0` is given directly or the class computes it from
-ellipticity, SI distance, and `i_zz` in kg m². The source is principal-axis,
-non-precessing, and monochromatic. The project model uses a circular 1-AU
+ellipticity, SI distance, and `i_zz` in kg m². The same reference-epoch
+amplitude applies throughout a spinning-down signal. The project model uses a circular 1-AU
 orbit, obliquity 0.4090928042223289 rad, and sidereal year 365.256363004
 days. Earth rotation uses IAU 1982 GMST with UTC substituted for UT1.
 The unchanged amplitude, clock, phase, antenna, and strain components retain
-their v1 IDs; v2 adds the independently sourced `cw.direct_h1.site.v1` gate.
+their v1 IDs. Version 2 added the independent H1 site survey. Version 3 adds
+`cw.direct_h1.spindown.v1` and retains the earlier monochromatic checks.
 
 ### Choosing the phase model
 
@@ -95,8 +97,18 @@ composition and convention signs.
 | `cw.direct_h1.antenna.v1` | JKS PDF Eqs. 1–6; conditioned on supplied H1 site vectors |
 | `cw.direct_h1.strain.v1` | JKS PDF Eqs. 19–22 and native four-amplitude composition |
 | `cw.direct_h1.site.v1` | [LIGO T980044-10, §2.1 and Table 4](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf#page=10), Hanford Earth-fixed/geodetic vertex and arm directions at published precision |
+| `cw.direct_h1.spindown.v1` | JKS PDF Eqs. 1–6, 14, 18–24 and Appendix A, with both phase laws and fixed GPS sample times |
 
 ## Implementation mapping
+
+[`RadiationKernels.h1SpinStrain`](https://github.com/xangma/diffgw/blob/main/formal/RadiationKernels.lean)
+combines the geometric delay, antenna factors, phase and amplitude in Lean.
+The site and sidereal angle are inputs. Lean evaluates the clock at a fixed
+GPS time and differentiates the strain with respect to the active source
+coordinates. Right ascension and declination affect both the delay and the
+antenna. In the ellipticity route, frequency affects both phase and amplitude.
+`diffgw_reference.continuous_wave_direct_class.spindown_h1_sample` evaluates
+the packaged Lean expression or a selected partial via `wrt`.
 
 `diffgw_reference.continuous_wave_direct_class.monochromatic_h1_sample`
 uses mpmath and the existing paper-literal quadrupole and phase-response
@@ -110,9 +122,23 @@ basis, and strain code paths.
 
 ## Evidence and limitations
 
-The maintained whole-class test covers both backends at two sky/frequency
-configurations, five GPS sample times per amplitude route, and selected
-$f_0$ and $\phi_0$ derivatives. The separate source-site gate uses
+Both backends are checked against the same 70-digit evaluation. At 30 and
+71 Hz the spin-down cases use `f1=-2e-10` Hz/s and `f2=1e-15` Hz/s²,
+with offsets from −3600 s through +86400 s including the epoch. Across
+both phase and amplitude choices this gives 36 strains and 360 first
+derivatives per backend. The nine fixed-amplitude coordinates are `ra`,
+`dec`, `f0`, `f1`, `f2`, `cos_iota`, `psi`, `phi0` and `h0`. The triaxial
+route replaces `h0` with `ellipticity`, `distance` and `i_zz`.
+
+Each strain or derivative column must agree within `2e-8` of its own
+peak magnitude. Each entry must also agree within `1e-7` relative error
+with zero absolute floor. At the epoch the JKS derivatives in `f1` and
+`f2` vanish exactly. The full delayed cubic gives nonzero derivatives
+at the sampled sites. At zero spin-down both laws recover the earlier
+monochromatic strain. That check retains its five samples per amplitude
+route and selected frequency and phase derivatives.
+
+The separate source-site gate uses
 [LIGO T980044-10 Table 4](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf#page=10):
 the native H1 vertex is 0.0432 m from the printed Earth-fixed vertex, inside
 the 0.05 m per-coordinate rounding interval. Independently converting the
@@ -157,8 +183,8 @@ external binary compatibility nor astrophysical accuracy.
 
 With the reference, Torch, JAX and development dependencies installed, run
 the strict CPU checks from the repository root. The suite checks the
-monochromatic strain, both spin-down phases and their $f_0,f_1,f_2$ derivatives,
-and both Hanford geometries. The phase derivatives use the checked-in Lean
+monochromatic and spin-down strains, their source derivatives, the isolated
+phase laws and both Hanford geometries. The phase derivatives use the checked-in Lean
 expressions at zero detector displacement. No local Lean installation is required.
 
 ```sh

@@ -12,9 +12,10 @@
     },
     {
       "components": [
-        "cw.direct_h1.delay_phase.v1"
+        "cw.direct_h1.delay_phase.v1",
+        "cw.direct_h1.spindown.v1"
       ],
-      "domain": "Supplied delay, two spin derivatives and a phase origin. The direct-class slice uses zero spin derivatives.",
+      "domain": "Supplied delay, two frequency derivatives and a GW phase origin. This identity compares the two phase laws.",
       "evidence_path": "scripts/lean_radiation.py",
       "scope": "The first-order Roemer phase has the exact remainder of the delayed cubic phase.",
       "specification_path": "formal/Radiation.lean",
