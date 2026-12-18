@@ -6,6 +6,9 @@ on:
   pull_request: {}
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -21,11 +24,11 @@ jobs:
       plan: ${{ steps.select.outputs.plan }}
       parts: ${{ steps.select.outputs.parts }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 64
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.11"
       - name: Test CI selection and publication rules
@@ -45,7 +48,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Python
         uses: ./.github/actions/cpu-python
         with:
@@ -77,7 +82,7 @@ jobs:
       JAX_PLATFORMS: cpu
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Python
@@ -102,7 +107,7 @@ jobs:
           elan toolchain install "$(cat formal/lean-toolchain)"
       - name: Cache compiled Lean dependencies
         if: matrix.part == 'proofs' || (matrix.part == 'all' && fromJSON(needs.scope.outputs.plan).proof)
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           # Keep the project's build and audit outputs out of this cache.
           path: formal/verification/.lake/packages
@@ -125,7 +130,9 @@ jobs:
       LAL_DATA_PATH: ${{ github.workspace }}/.lal-oracle-data
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Python
         uses: ./.github/actions/cpu-python
         with:
@@ -140,7 +147,7 @@ jobs:
         run: |
           python -c "import lal, lalsimulation, pycbc, torch, jax, sympy; import importlib.metadata as m; print({name: m.version(name) for name in ('lalsuite', 'pycbc', 'numpy', 'scipy', 'sympy', 'torch', 'jax', 'jaxlib')})"
       - name: Cache external oracle data
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: .lal-oracle-data
           key: lal-seobnrv4-rom-bb0eab9ae721af6abd06c4872b13e477
@@ -172,7 +179,7 @@ jobs:
           -ra
       - name: Upload binary-oracle reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: parity-oracle-report
           path: |
@@ -194,7 +201,9 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Keep development prototypes off main
         run: |
