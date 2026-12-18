@@ -286,7 +286,7 @@ Check labels are local to this table; function names identify maintained tests.
 
 ## Evidence and limitations
 
-The [maintained LAL binary check](../validation.md#taylorf2-electric-tides-against-lalsuite-23-september-2026)
+The [maintained LAL binary check](../validation/waveform-checks-2026-09.md#taylorf2-electric-tides-against-lalsuite-23-september-2026)
 also compares both frontends with LAL at tidal orders 10, 12, and 13 for
 nonspinning equal- and unequal-mass binaries. It does not qualify spinning
 tidal LAL parity: the tested LAL call has an additional spin-dependent response

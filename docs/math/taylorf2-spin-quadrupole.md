@@ -133,7 +133,7 @@ paper identities and label exchange. The frontend tests cover FP64 coefficients,
 phases, polarizations, parameter derivatives including the Kerr point, term
 selection, batching, compilation and changes to JAX generator inputs.
 
-The [dated LALSuite binary comparison](../validation.md#taylorf2-spin-induced-quadrupoles-against-lalsuite-23-september-2026)
+The [dated LALSuite binary comparison](../validation/waveform-checks-2026-09.md#taylorf2-spin-induced-quadrupoles-against-lalsuite-23-september-2026)
 independently confirms the 2PN and 3PN non-Kerr coefficients and both complex
 polarizations for three matched cases. LALSuite 7.21's TaylorF2 does not expose
 the non-Kerr 3.5PN terms at an accepted spin selector, so the paper-equation

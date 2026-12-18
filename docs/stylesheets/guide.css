@@ -1,0 +1,40 @@
+/* Leave space between the two calls to action when the line wraps. */
+.md-typeset .start-links p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+
+@media screen and (max-width: 32em) {
+  .md-typeset .start-links a {
+    width: 100%;
+    text-align: center;
+  }
+
+  /* Keep the tested environment and its scope together on small screens. */
+  .md-typeset .compatibility :is(table, tbody, tr, td) {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .md-typeset .compatibility thead {
+    position: absolute;
+    clip-path: inset(100%);
+  }
+
+  .md-typeset .compatibility tr {
+    padding: .6rem;
+    border-bottom: 1px solid var(--md-default-fg-color--lightest);
+  }
+
+  .md-typeset .compatibility table:not([class]) td {
+    padding: .1rem;
+    border: 0;
+  }
+
+  .md-typeset .compatibility table:not([class]) td:first-child {
+    font-weight: bold;
+    font-size: 1.1em;
+  }
+}

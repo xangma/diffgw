@@ -231,7 +231,7 @@ and for each aligned spin, at $u=0.012,0.028,0.080$ with the declared phase
 conventions. These are implementation-consistency checks for extreme binary
 parameters, not physical-accuracy bounds.
 
-An additional [LALSuite binary-oracle check](../validation.md#imrphenomd-intrinsic-derivatives-against-lalsuite-23-september-2026)
+An additional [LALSuite binary-oracle check](../validation/waveform-checks-2026-09.md#imrphenomd-intrinsic-derivatives-against-lalsuite-23-september-2026)
 compares ordinary-domain complex $q$, $\chi_1$, and $\chi_2$ derivatives with
 independent fourth-order finite differences of public LAL waveform values.
 It tests the complete production coefficient and QNM path without supplying

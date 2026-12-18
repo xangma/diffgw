@@ -4,8 +4,12 @@ Generate gravitational-wave signals and their derivatives in native
 PyTorch or JAX. Use either backend to evaluate a single source, batch a
 population or connect a waveform to a likelihood.
 
+<div class="start-links" markdown>
+
 [Install diffGW](installation.md){ .md-button .md-button--primary }
 [Generate a waveform](tutorials/01_quickstart_and_parity.md){ .md-button }
+
+</div>
 
 [0.1.0rc1 release notes](releases/0.1.0rc1.md) ·
 [Compatibility matrix](releases/0.1.0rc1.md#compatibility-matrix)

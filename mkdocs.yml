@@ -68,6 +68,7 @@ extra_javascript:
   - javascripts/katex.js
 
 extra_css:
+  - stylesheets/guide.css
   - stylesheets/comparison.css
   - https://unpkg.com/katex@0/dist/katex.min.css
 
@@ -92,9 +93,11 @@ not_in_nav: |
   /differences_from_lal.md
 
 validation:
-  omitted_files: warn
-  absolute_links: info
-  unrecognized_links: info
+  nav:
+    omitted_files: warn
+  links:
+    anchors: warn
+    unrecognized_links: warn
 
 # Operational records and investigation journals are not public documentation.
 exclude_docs: |

@@ -94,11 +94,23 @@ the wheel and unpack it with `tar -xzf diffgw-0.1.0rc1.tar.gz`. Stay in the
 directory **containing** the unpacked folder. Run the command matching your
 active environment.
 
-| Environment | Command |
-| --- | --- |
-| PyTorch only | `python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py torch --version 0.1.0rc1` |
-| JAX only | `python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py jax --version 0.1.0rc1` |
-| Reference only | `python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py reference --version 0.1.0rc1` |
+=== "PyTorch only"
+
+    ```sh
+    python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py torch --version 0.1.0rc1
+    ```
+
+=== "JAX only"
+
+    ```sh
+    python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py jax --version 0.1.0rc1
+    ```
+
+=== "Reference only"
+
+    ```sh
+    python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py reference --version 0.1.0rc1
+    ```
 
 The backend checks cover the installed version, continuous-wave and Kerr
 ringdown outputs and source-parameter gradients. The reference check
