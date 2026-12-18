@@ -15,6 +15,7 @@ pytestmark = pytest.mark.usefixtures("lean_toolchain")
 @pytest.mark.parametrize("family,module,function,theorem", [
     (radiation._kerr, radiation.kerr, "_real_mode_response", "causalPoles"),
     (radiation._continuous_wave, radiation.cw, "_project_2f", "detectorHelicities"),
+    (radiation._continuous_wave, radiation.cw, "_roemer_phase", "roemerTaylorRemainder"),
     (radiation._memory, radiation.memory, "_plus_from_flux", "evenMemoryModes"),
     (radiation._emri, radiation.peters, "semilatus_rectum_rate_expr", "petersRates"),
 ])

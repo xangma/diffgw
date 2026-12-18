@@ -1200,7 +1200,13 @@ class IMRPhenomHM(nn.Module):
             )
             if phase_raw is None:
                 raise RuntimeError("base carrier did not provide a phase")
-            return _reshape_if_same_numel(phase_raw, geom_frequency.shape)
+            phase_raw = _reshape_if_same_numel(phase_raw, geom_frequency.shape)
+            # D exposes an unmasked diagnostic phase. The published HM
+            # carrier applies the cutoff at the phase map, independently
+            # of the amplitude map and before the ringdown correction.
+            if calibration == "published":
+                return torch.where(geom_frequency > 0.2, 0.0, phase_raw)
+            return phase_raw
 
         # D's remnant call provides the absolute carrier pair in total-mass
         # units.  HM mode_qnm_frequencies supplies the independent N=61 pair.

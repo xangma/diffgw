@@ -5,17 +5,28 @@ import importlib
 import numpy as np
 import pytest
 
-sp = pytest.importorskip("sympy")
-pytest.importorskip("mpmath")
-
 from scripts import lean_phenomd_waveform_vectors as lean
-from diffgw_reference import imrphenomd_waveform as ref
-from diffgw_reference import imrphenomd_intrinsic as full_ref
 
 CASES = ((30., 30., 0., 0.), (45., 15., .45, -.25))
 
 
-def test_composed_component_bindings_are_complete():
+@pytest.fixture(scope="module")
+def ref():
+    pytest.importorskip("sympy")
+    from diffgw_reference import imrphenomd_waveform
+
+    return imrphenomd_waveform
+
+
+@pytest.fixture(scope="module")
+def full_ref():
+    pytest.importorskip("sympy")
+    from diffgw_reference import imrphenomd_intrinsic
+
+    return imrphenomd_intrinsic
+
+
+def test_composed_component_bindings_are_complete(ref):
     assert set(ref.COMPONENT_IDS.values()) == set(ref.COMPONENT_SOURCES)
     assert set(ref.COMPONENT_BINDINGS) == set(ref.COMPONENT_SOURCES)
     assert ref.COMPONENT_VERSIONS[:2] == (ref.amp.SPEC_VERSION, ref.phase.SPEC_VERSION)
@@ -95,8 +106,9 @@ def test_complete_complex_polarizations(backend, case, convention):
     assert actual_plus[-1] == actual_cross[-1] == 0
 
 
-def test_polarization_geometry_and_distance_scaling():
+def test_polarization_geometry_and_distance_scaling(ref):
     """Analytic limiting identities independent of the frontend comparisons."""
+    import sympy as sp
     a, psi = sp.symbols("a psi", real=True)
     hp, hc = ref.polarizations(a, psi, sp.pi / 2)
     assert sp.simplify(hc) == 0
@@ -206,7 +218,7 @@ def test_complex_mass_scale_gradient(backend, derivative_spec, u, convention):
     _assert_complex_derivative(actual, expected)
 
 
-def test_full_intrinsic_component_bindings_are_complete():
+def test_full_intrinsic_component_bindings_are_complete(ref, full_ref):
     assert set(full_ref.COMPONENT_IDS.values()) == set(full_ref.COMPONENT_SOURCES)
     assert set(full_ref.COMPONENT_BINDINGS) == set(full_ref.COMPONENT_SOURCES)
     assert full_ref.COMPONENT_VERSIONS == (
@@ -223,7 +235,7 @@ def test_full_intrinsic_component_bindings_are_complete():
 
 
 @pytest.fixture(scope="module")
-def full_intrinsic_inputs():
+def full_intrinsic_inputs(ref):
     """Explicit inherited fit digits and numerical QNM knots at the test boundary."""
     from diffgw_core.constants import MSUN_SEC
     from diffgw_core.fits import (
@@ -386,7 +398,7 @@ def test_high_spin_complex_intrinsic_derivatives(
     _assert_complex_derivative(actual, expected)
 
 
-def test_high_spin_clamp_crossing_stencil_is_rejected(high_spin_options):
+def test_high_spin_clamp_crossing_stencil_is_rejected(full_ref, high_spin_options):
     """A finite difference must remain on the active remnant-cap branch."""
     from diffgw_core.constants import MSUN_SEC
 
@@ -400,7 +412,7 @@ def test_high_spin_clamp_crossing_stencil_is_rejected(high_spin_options):
 @pytest.mark.parametrize("case", ((150., 1., .999, .999),
                                   (1000., 1., .9998, .9998),
                                   (2000., 1., -.999, -.999)))
-def test_high_spin_derivative_stencil_converges(high_spin_options, case):
+def test_high_spin_derivative_stencil_converges(full_ref, high_spin_options, case):
     """The independent high-spin mass-ratio slope is stable to step halving."""
     from diffgw_core.constants import MSUN_SEC
 
@@ -476,7 +488,7 @@ def _full_intrinsic_autodiff(backend, case, m_sec, parameter, u,
     return _numbers(actual, name)
 
 
-def test_full_intrinsic_derivative_stencil_converges(full_intrinsic_inputs):
+def test_full_intrinsic_derivative_stencil_converges(full_ref, full_intrinsic_inputs):
     """The scalar derivative is stable to halving its independent stencil."""
     case, m_sec, options = full_intrinsic_inputs
     kwargs = dict(inclination=.7, tc=.003, phic=.23)
@@ -489,14 +501,14 @@ def test_full_intrinsic_derivative_stencil_converges(full_intrinsic_inputs):
     _assert_complex_derivative(fine_channels, lean.strain(case, "smooth", .08, "coalescence", "chi1"))
 
 
-def test_full_intrinsic_explicit_knot_crossing_is_rejected(full_intrinsic_inputs):
+def test_full_intrinsic_explicit_knot_crossing_is_rejected(full_ref, full_intrinsic_inputs):
     case, m_sec, options = full_intrinsic_inputs
     with pytest.raises(ValueError, match="QNM spline knot"):
         full_ref.polarization_derivative(
             *case, 400., .08 / m_sec, "chi1", **options, step="0.001")
 
 
-def test_full_intrinsic_default_step_avoids_knot(full_intrinsic_inputs):
+def test_full_intrinsic_default_step_avoids_knot(full_ref, full_intrinsic_inputs):
     case, _, options = full_intrinsic_inputs
     frequency, pr, pi, cr, ci, _ = lean.datum(case, "stencil.knot")
     near_knot = (case[0], case[1], .4485, case[3])
@@ -517,7 +529,7 @@ def test_full_intrinsic_default_step_avoids_knot(full_intrinsic_inputs):
     np.testing.assert_allclose(fine, [complex(pr, pi), complex(cr, ci)], rtol=1e-10, atol=1e-31)
 
 
-def test_full_intrinsic_moving_join_step_policy(full_intrinsic_inputs):
+def test_full_intrinsic_moving_join_step_policy(full_ref, full_intrinsic_inputs):
     case, _, options = full_intrinsic_inputs
     frequency, pr, pi, cr, ci, _ = lean.datum(case, "stencil.join")
     kwargs = dict(inclination=.7, tc=.003, phic=.23)
@@ -562,7 +574,7 @@ def test_full_intrinsic_derivative_near_moving_join(
     _assert_complex_derivative(actual, expected)
 
 
-def test_full_intrinsic_spin_endpoint_policy(full_intrinsic_inputs):
+def test_full_intrinsic_spin_endpoint_policy(full_ref, full_intrinsic_inputs):
     case, m_sec, options = full_intrinsic_inputs
     with pytest.raises(ValueError, match="central spin derivative requires an interior"):
         full_ref.polarization_derivative(
@@ -573,3 +585,130 @@ def test_full_intrinsic_spin_endpoint_policy(full_intrinsic_inputs):
             *case, knot_spins=options["knot_spins"][:3],
             cyclic_ordinates=options["cyclic_ordinates"][:3],
             remnant_rows=options["remnant_rows"])
+
+
+@pytest.mark.parametrize("case", lean.JOIN_REFERENCES)
+@pytest.mark.parametrize("convention", ("coalescence", "reference_frequency"))
+def test_physical_join_jets(backend, case, convention):
+    """Differentiate through the physical QNM, moving joins and reference subtraction."""
+    from diffgw_core.constants import MSUN_SEC
+
+    name, model, array = backend
+    if name == "torch":
+        import torch
+        stack = torch.stack
+        evaluate = model()
+    else:
+        import jax
+        import jax.numpy as jnp
+        stack = jnp.stack
+        evaluate = model.evaluate
+
+    total = sum(case[:2])
+    m_sec = total * MSUN_SEC
+    nodes = np.array(lean.datum(case, "high.grid"))
+    joins = np.array(lean.datum(case, "joins"))
+    np.testing.assert_allclose(nodes[4:].reshape(4, 2), joins[:, None] + [-1e-5, 1e-5],
+                               rtol=0, atol=1e-16)
+    assert nodes[2] < .2 < nodes[3]
+    us = np.sort(nodes)
+    active = us <= .2
+    frequencies = array(us / m_sec)
+    anchored = convention == "reference_frequency"
+    # Inputs in Hz stay fixed for the intrinsic tangent, including the mass scale.
+    params = dict(mass_ratio=case[0]/case[1], chi1=case[2], chi2=case[3],
+                  mass_scale=1., frequency_hz=0.)
+    if anchored:
+        params["reference_hz"] = lean.JOIN_REFERENCES[case] / m_sec
+
+    def output(x):
+        q, chi1, chi2, mass_scale, offset = x[:5]
+        mass = total * mass_scale
+        hp, hc, phase = evaluate(
+            f=frequencies + offset, mass1=mass*q/(1+q), mass2=mass/(1+q),
+            chi1=chi1, chi2=chi2, distance=array(400.), inclination=array(.7),
+            tc=array(.003), phic=array(.23), phasing_convention=convention,
+            f_ref=x[5] if anchored else None, return_phase=True)
+        return stack((hp.real, hp.imag, hc.real, hc.imag, phase), -1)
+
+    def compare(result, parameter=None):
+        values = _numbers(result, name)
+        expected = np.array([lean.strain(case, "high", u, convention, parameter) for u in us])
+        # Only strain is masked by the frontends above Mf=0.2. The diagnostic
+        # phase is meaningful for comparison on supported frequencies only.
+        np.testing.assert_array_equal(values[~active, :4], 0)
+        np.testing.assert_array_equal(expected[~active, :2], 0)
+        values = values[active]
+        hp, hc, phase = expected[active].T
+        if parameter is None:
+            np.testing.assert_allclose(values[:, 0]+1j*values[:, 1], hp, rtol=3e-8, atol=1e-31)
+            np.testing.assert_allclose(values[:, 2]+1j*values[:, 3], hc, rtol=3e-8, atol=1e-31)
+            np.testing.assert_allclose(values[:, 4], phase.real, rtol=3e-8, atol=3e-7)
+        else:
+            for row, target in zip(values, zip(hp, hc), strict=True):
+                _assert_complex_derivative(row[:4], target)
+            np.testing.assert_allclose(values[:, 4], phase.real, rtol=2e-6, atol=2e-6,
+                                       err_msg=parameter)
+
+    point = array(list(params.values()))
+    if name == "torch":
+        point.requires_grad_(True)
+        values = output(point)
+        # Differentiate scalar components directly. Torch's vector-Jacobian
+        # helper imports symbolic shape machinery even on fixed-size CPU grids.
+        rows = [torch.autograd.grad(v, point, retain_graph=True)[0] for v in values.flatten()]
+        jacobian = stack(rows).reshape(*values.shape, len(params))
+    else:
+        values = output(point)
+        jacobian = jax.jacfwd(output)(point)
+    compare(values)
+    for index, param in enumerate(params):
+        compare(jacobian[..., index], param)
+
+
+@pytest.mark.parametrize("convention", ("coalescence", "reference_frequency"))
+def test_hard_cutoff_neighbors(backend, convention):
+    """Include the cutoff in support. Only the two neighbors have derivatives."""
+    from diffgw_core.constants import MSUN_SEC
+
+    name, model, array = backend
+    case = CASES[1]
+    mass_sec = sum(case[:2]) * MSUN_SEC
+    frequencies = np.array(lean.datum(case, "cutoff.hz"))
+    edge = .2 / mass_sec
+    np.testing.assert_array_equal(frequencies, [np.nextafter(edge, 0.), edge, np.nextafter(edge, np.inf)])
+    anchored = convention == "reference_frequency"
+    key = "cutoff." + str(anchored).lower()
+    if name == "torch":
+        import torch
+        evaluate, stack = model(), torch.stack
+    else:
+        import jax
+        import jax.numpy as jnp
+        evaluate, stack = model.evaluate, jnp.stack
+
+    def strain(f):
+        hp, hc = evaluate(
+            f=f, mass1=array(case[0]), mass2=array(case[1]), chi1=array(case[2]), chi2=array(case[3]),
+            distance=array(400.), inclination=array(.7), tc=array(.003), phic=array(.23),
+            phasing_convention=convention, f_ref=array(.024 / mass_sec) if anchored else None)
+        return stack((hp.real, hp.imag, hc.real, hc.imag), -1)
+
+    expected = np.array([lean.datum(case, f"{key}.{i}")[:4] for i in range(3)])
+    assert np.any(expected[1] != 0)
+    np.testing.assert_array_equal(expected[2], 0)
+    np.testing.assert_allclose(_numbers(strain(array(frequencies)), name), expected, rtol=3e-8, atol=0)
+
+    # Each bin depends only on its own frequency. A unit shift of both
+    # neighbors gives the two frequency derivatives in one evaluation.
+    sides = array(frequencies[[0, 2]])
+    if name == "torch":
+        values = strain(sides.requires_grad_(True))
+        slopes = stack([torch.autograd.grad(c.sum(), sides, retain_graph=True)[0]
+                        for c in values.unbind(-1)], -1)
+    else:
+        _, slopes = jax.jvp(strain, (sides,), (jnp.ones_like(sides),))
+    slopes = _numbers(slopes, name)
+    expected_df = np.array([lean.datum(case, f"{key}.{i}.frequency_hz")[:4] for i in (0, 2)])
+    np.testing.assert_array_equal(expected_df[1], 0)
+    np.testing.assert_allclose(slopes, expected_df, rtol=2e-6, atol=0)

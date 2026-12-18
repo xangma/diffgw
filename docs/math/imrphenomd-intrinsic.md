@@ -106,9 +106,10 @@ QNM-driven amplitude peak, collocation points, phase joins, and the peak phase
 gauge. At fixed physical frequency, $q$ leaves $M_s f$ unchanged, whereas a
 spin change leaves both $M_s f$ and the physical amplitude prefactor unchanged.
 
-The full complex-polarization derivative is an **independent numerical slope**
-of scalar reference evaluations, not a symbolic proof of the entire piecewise
-waveform. For each polarization $h$ and parameter $p$, it uses
+The native derivative tests compare Torch and JAX with analytical
+derivatives exported by [Lean](lean-proofs.md). A separate numerical
+cross-check differentiates scalar reference evaluations. For each
+polarization $h$ and parameter $p$, the scalar cross-check uses
 
 $$\partial_p h\simeq
 \frac{h(p-2\epsilon)-8h(p-\epsilon)+8h(p+\epsilon)-h(p+2\epsilon)}
@@ -133,7 +134,9 @@ find an interior stencil; it raises if none is found. A center on or within
 floating-point resolution of a knot or switch, or at a physical spin endpoint,
 is rejected. Tests check the guard and stencil convergence. They compare
 derivatives on each side of moving joins without assigning a derivative at a
-join. Opt-in tapers remain outside this qualification.
+join. The [Lean source derivative proof](lean-proofs.md) separately covers
+the joins themselves by matching the two branch values and derivatives.
+Opt-in tapers remain outside this qualification.
 
 ## Implementation mapping
 
@@ -144,6 +147,54 @@ join. Opt-in tapers remain outside this qualification.
 | `phenomd.intrinsic.derivatives.v1` | Chain rule and fourth-order central stencil of the sourced composition | `polarization_derivative` | Full-chain $q$, $\chi_1$, $\chi_2$ complex Jacobians on rounded, signed generated, and active-cap branches against both frontends |
 
 ## Evidence and limitations
+
+### Lean derivatives near the joins
+
+The [waveform test](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomd_waveform_math_reference.py)
+uses the default inherited calibration. The [Lean exporter](https://github.com/xangma/diffgw/blob/main/scripts/lean_phenomd_waveform_vectors.py)
+takes the archived fit digits and Kerr data as inputs and computes the
+remnant, join positions, waveform and derivatives.
+
+| $q$ | $(m_1,m_2)$ in $M_\odot$ | $(\chi_1,\chi_2)$ | $M_s f_\mathrm{ref}$ when anchored |
+| --- | --- | --- | --- |
+| 1.25 | (35, 28) | (0.8, 0.4) | 0.011 |
+| 2 | (40, 20) | (−0.6, −0.3) | 0.024 |
+| 3 | (45, 15) | (0.45, −0.25) | 0.024 |
+| 8 | (64, 8) | (−0.8, 0.35) | 0.090 |
+| 18 | (90, 5) | (0.1, 0.45) | 0.020 |
+
+For each binary, the grid includes $M_s f=0.010,0.025,0.199,0.201$
+and $u_j\pm10^{-5}$ at each of the two amplitude and two phase joins.
+At each point, both phase conventions use the same five derivatives.
+These vary $q$ at fixed total mass, each aligned spin separately, the
+logarithm of total mass at fixed $q$, and the signal frequency in Hz.
+The anchored convention adds a reference-frequency derivative in Hz.
+Signal and reference frequencies stay fixed in Hz during changes to the
+binary. This gives 120 waveform samples and 660 derivative samples per
+backend, counting the two conventions separately.
+
+The test compares both complex polarizations and the unwrapped phase
+inside the support. The strain derivative check divides the four real
+components by the largest absolute Lean component at that frequency,
+then applies relative and absolute tolerances of $2\times10^{-6}$.
+At $M_s f=0.201$ the test checks exact zero strain and
+strain derivatives. The native diagnostic phase can remain nonzero
+there. The [Lean proof](lean-proofs.md) covers equality at the
+four joins under its stated assumptions. The hard cutoff is excluded.
+
+### Hard cutoff in Hz
+
+The [cutoff test](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomd_waveform_math_reference.py)
+uses $(m_1,m_2,\chi_1,\chi_2)=(45,15,0.45,-0.25)$ and both phase
+conventions. For this binary, converting $M_s f=0.2$ to Hz and back
+reproduces the same binary64 value. Lean exports the waveform at that
+frequency and at the adjacent binary64 frequencies on either side.
+The last in-band sample has nonzero strain. The next higher frequency
+has exactly zero strain and zero frequency derivative. Only the two
+neighboring points enter the derivative check. The jump at the cutoff
+precludes a two-sided derivative there.
+
+### Additional checks and limitations
 
 The default remnant coefficients use **only the printed Paper I digits** and
 the default waveform coefficients use **only the printed Paper II digits**.

@@ -58,6 +58,34 @@ def test_gate_rejects_missing_reference_module(pytester):
     assert "Required math reference modules were not collected" in result.stderr.str()
 
 
+def test_selected_gate_checks_complete_files_only(pytester):
+    prepare(pytester, "def test_probe(): pass")
+    (pytester.path / "tests" / "test_other_math_reference.py").write_text("def test_other(): pass")
+    path = "tests/test_probe_math_reference.py"
+    flag = "--require-selected-reference"
+    result = pytester.runpytest_subprocess(path, flag, "-q")
+    assert result.ret == 0
+    assert "selected reference: 1/1 passed" in result.stdout.str()
+    for args in ((path, "--require-math-reference"), (path + "::test_probe",), ("tests",)):
+        rejected = pytester.runpytest_subprocess(*args, flag, "-q")
+        assert rejected.ret == pytest.ExitCode.USAGE_ERROR
+
+
+@pytest.mark.parametrize("body,args", [
+    ("import pytest\ndef test_probe(): pytest.skip('missing evidence')", ()),
+    ("import pytest\n@pytest.mark.xfail\ndef test_probe(): assert False", ()),
+    ("def test_probe(): pass\ndef test_other(): pass", ("-k", "not test_other")),
+    ("def test_probe(): pass", ("--collect-only",)),
+    ("", ()),
+])
+def test_selected_gate_rejects_incomplete_checks(pytester, body, args):
+    prepare(pytester, body)
+    result = pytester.runpytest_subprocess(
+        "tests/test_probe_math_reference.py", "--require-selected-reference", *args, "-q"
+    )
+    assert result.ret != 0
+
+
 def test_gate_requires_formal_modules_only_with_lean(pytester):
     filename = "test_lean_probe.py"
     prepare(pytester, "def test_probe(): pass", extra_filename=filename)

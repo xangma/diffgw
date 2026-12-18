@@ -622,6 +622,11 @@ class IMRPhenomHM:
                 reference_frequency=fref_eval,
                 need_phase=True,
             )
+            # D exposes an unmasked diagnostic phase. The published HM
+            # carrier applies the cutoff at the phase map, independently
+            # of the amplitude map and before the ringdown correction.
+            if calibration == "published":
+                return jnp.where(geom_frequency > 0.2, 0.0, phase_raw)
             return phase_raw
 
         m_final, a_final, base_fr22, base_fd22 = IMRPhenomD.remnant_properties(m1_batch, m2_batch, s1_batch, s2_batch, calibration=calibration)

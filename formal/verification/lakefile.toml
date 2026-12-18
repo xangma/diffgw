@@ -12,5 +12,28 @@ rev = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
 
 [[lean_lib]]
 name = "WaveformDerivativeProof"
-roots = ["WaveformDerivativeProof", "AuditDerivativeProof"]
+roots = [
+  "GeneratorSemantics", "GeneratorProof", "DirectionalProof", "WaveformDerivativeProof",
+  "TaylorPhaseProof", "TaylorProjectionProof", "TaylorStrainProof",
+  "TaylorStageProof", "TaylorUnitsProof", "TaylorParameterProof", "TaylorAmplitudeProof", "TaylorBinaryProof",
+  "TaylorSpinPath", "TaylorRawProof", "TaylorSpinCorrectionProof", "TaylorSpinStrainProof",
+  "TaylorModePolynomialProof", "TaylorModeScalarProof", "TaylorModeGeometryProof", "TaylorModeStrainProof",
+  "TaylorQuadRawProof", "TaylorQuadStrainProof",
+  "TaylorEccentricProof", "TaylorEccentricStrainProof",
+  "ScalarReader", "CatalogDerivativeProof", "CatalogExportProof", "ClockDerivativeProof",
+  "PPEProof", "PPEExportProof", "PPEPhysicalProof",
+  "OrbitKernelProof", "OrbitStepProof",
+  "PhenomProjectionProof", "PhenomIntrinsicProof", "PhenomJoinProof", "PhenomFrequencyProof",
+  "PhenomStrainProof", "PhenomSourceProof", "PhenomNaturalProof", "PhenomEndpointProof",
+  "PhenomMixedProof", "PhenomMovingProof", "PhenomPeakProof", "PhenomAssemblyProof",
+  "PhenomJetShift", "PhenomMovingJoin",
+  "PhenomPhysicalProof", "PhenomCyclicProof", "PhenomParameterProof",
+  "HMRingJoinProof", "HMMapJoinProof", "HMPhaseSlope", "HMTransferJet",
+  "HMSourceProof", "HMEnvelopeProof", "HMPhaseProof", "HMModeProof", "HMProjectionProof", "HMStrainProof",
+  "KerrAngleProof", "KerrSpectrumProof", "KerrCarrierProof", "KerrWaveformProof",
+  "XASAmpJoinProof", "XASPhaseJoinProof", "XASMovingAmp", "XASMovingPhase",
+  "XASIntrinsicProof", "XASBranchProof", "XASStrainProof", "XASTangentProof",
+  "XASCalibrationDataProof", "XASSolveProof", "XASAmpCalibrationProof", "XASJoinCalibrationProof", "XASPhaseCalibrationProof", "XASSurfacesProof", "XASCalibrationProof",
+  "AuditDerivativeProof"
+]
 leanOptions = {warningAsError = true}

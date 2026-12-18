@@ -44,6 +44,12 @@ def orders := [0,2,3,4,5,6]
 def phase (order : Nat) : Scalar :=
   normalization*((orders.filter (· ≤ order)).map increment).foldl (·+·) 0
 
+/-- The cumulative phase rows packed by the Taylor test exporter. -/
+def phaseRows : List (String × Scalar) :=
+  orders.map fun k => ("ecc_phase_" ++ toString k,phase k)
+
+def phaseExpressions := Lean.Json.mkObj (phaseRows.map fun (key,expr) => (key,expr.json))
+
 def expressions : Lean.Json := Lean.Json.mkObj <|
   ("ecc_normalization",normalization.json) ::
   orders.map (fun k => ("ecc_increment_" ++ toString k,(increment k).json))

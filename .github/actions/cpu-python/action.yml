@@ -1,0 +1,27 @@
+name: CPU Python
+description: Set up a Python interpreter and isolate the pip download cache by dependency set.
+inputs:
+  python-version:
+    description: Python interpreter version
+    required: true
+  cache-group:
+    description: Dependency set to restore, or none for the lightweight proof job
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      id: python
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Locate the pip cache
+      id: pip
+      if: inputs.cache-group != 'none'
+      shell: bash
+      run: echo "path=$(python -m pip cache dir)" >> "$GITHUB_OUTPUT"
+    - name: Restore only this dependency set
+      if: inputs.cache-group != 'none'
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.pip.outputs.path }}
+        key: diffgw-pip-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}-${{ inputs.cache-group }}-${{ hashFiles('pyproject.toml') }}

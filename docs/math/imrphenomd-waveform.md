@@ -106,8 +106,9 @@ $\partial_{\phi_c}\tilde h=2i\tilde h$. Inclination derivatives follow the
 two explicit polarization factors. The tests compare real and imaginary
 Torch/JAX autodiff Jacobians with these scalar expressions at interior points
 of all three frequency regions. Frequency and mass-scale derivatives at the
-hard cutoff are undefined; the tests avoid all branch boundaries. The fixed QNM
-pair excludes remnant and QNM response to changing mass ratio or spins from the
+hard cutoff are undefined. The [intrinsic cutoff test](imrphenomd-intrinsic.md#hard-cutoff-in-hz)
+checks the value at equality and the frequency derivatives on either side.
+The fixed QNM pair excludes remnant and QNM response to changing mass ratio or spins from the
 mass-scaling check.
 
 ## Implementation mapping
@@ -126,6 +127,14 @@ mass-scaling check.
 entry points, and a maintained test.
 
 ## Evidence and limitations
+
+Lean proves the frequency derivatives of both complex polarizations and
+the reported phase below the hard cutoff, including the amplitude and phase
+joins. It holds the source, supplied QNM pair and optional reference fixed.
+The interpolation proof checks the three values and two endpoint slopes.
+The phase proof checks that the affine corrections match both value and
+slope. These statements require ordered joins and nonzero ringdown width.
+[Full assumptions and verification command](lean-proofs.md#derivatives-of-exported-expressions)
 
 The FP64 cases include equal and unequal
 masses, aligned spins, both sides of the amplitude and phase joins, a supplied

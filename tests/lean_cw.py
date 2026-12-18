@@ -1,4 +1,4 @@
-"""Monochromatic continuous-wave expectations from the Lean H1 specification."""
+"""Continuous-wave expectations from the packaged Lean expressions."""
 
 from tests.lean_values import number, value
 
@@ -12,6 +12,14 @@ def phase(gps, epoch, ra, dec, frequency, origin, vertex=(0, 0, 0), *, wrt=None)
     site = dict(zip(("vertexX", "vertexY", "vertexZ"), vertex))
     return value("cw_delay_phase", wrt=wrt, gps=gps, epoch=epoch, ra=ra, dec=dec, frequency=frequency,
                  origin=origin, **site)
+
+
+def spin_phase(gps, epoch, ra, dec, frequency, f1, f2, origin, *, phase_model, wrt=None):
+    """Isolate orbital timing by placing the detector at the geocentre."""
+    delay = value("cw_roemer_delay", gps=gps, epoch=epoch, ra=ra, dec=dec,
+                  vertexX=0, vertexY=0, vertexZ=0)
+    return value(f"cw_{phase_model}_phase", wrt=wrt, dt=number(gps) - number(epoch),
+                 delay=delay, frequency=frequency, f1=f1, f2=f2, origin=origin)
 
 
 def strain(h0, cos_iota, gw_phase, f_plus, f_cross):

@@ -16,6 +16,19 @@ abbrev triaxialNumerator (f inertiaDifference pi : S) :=
   gravitationalConstant * inertiaDifference * (2*pi*f)^2
 abbrev memoryNumerator (distance flux x : S) :=
   distance*flux*(120*(1-x^2) + (1-x^2)*(7*x^2-1))
+
+/-- Intrinsic phase integral in GW cycles, through the second frequency
+    derivative at the reference epoch. JKS gr-qc/9804014v1, Eq. (14). -/
+def cycles (t f fd fdd : S) : S := f*t + fd*t^2/2 + fdd*t^3/6
+
+/-- Evaluate the intrinsic cubic at the geometrically delayed time. -/
+def barycentricPhase (t delay f fd fdd origin pi : S) : S :=
+  origin + 2*pi*cycles (t+delay) f fd fdd
+
+/-- JKS Eqs. (14), (131). The delay multiplies the instantaneous
+    GW frequency at the undelayed time. -/
+def jksPhase (t delay f fd fdd origin pi : S) : S :=
+  origin + 2*pi*(cycles t f fd fdd + delay*(f + fd*t + fdd*t^2/2))
 end
 
 /- Ruiz et al., arXiv:0707.4654v3 Eq. (2.8). A unit-normalized decaying mode
@@ -31,12 +44,15 @@ def oscillatorResponse (response s omega i projection mirror : K) : Prop :=
   2 * response * (s^2 + omega^2) =
     (projection + mirror) * s + i * omega * (projection - mirror)
 
-/- Jaranowski, Królak & Schutz, gr-qc/9804014v1 Eq. (14), in GW cycles. -/
-def cycles (t f fd fdd : K) : K := f*t + fd*t^2/2 + fdd*t^3/6
-
 def firstOrderDelay (phase t delay f fd fdd origin pi : K) : Prop :=
-  origin + 2*pi*cycles (t+delay) f fd fdd - phase =
+  barycentricPhase t delay f fd fdd origin pi - phase =
     2*pi*(delay^2*(fd+fdd*t)/2 + delay^3*fdd/6)
+
+/-- Exact difference between the two exported timing conventions. -/
+theorem jksPhase_remainder [IsCharP K 0] (t delay f fd fdd origin pi : K) :
+    firstOrderDelay (jksPhase t delay f fd fdd origin pi) t delay f fd fdd origin pi := by
+  unfold firstOrderDelay barycentricPhase jksPhase cycles
+  grind
 
 /- Circular polarizations reproduce JKS Eqs. (19–22) for a triaxial source. -/
 def helicityResponse (strain h c fp fx cp sp : K) : Prop :=

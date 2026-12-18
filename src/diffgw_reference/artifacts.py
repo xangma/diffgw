@@ -54,11 +54,10 @@ def _waveform_snapshot(family, parameters, anchored, derivatives, *,
     return values | (coefficients or {}) | gradients
 
 
-def _coefficient_snapshot(ref, expressions, parameters):
-    return {
-        key: _converged(ref.evaluate(expr, parameters, dps=100), ref.evaluate(expr, parameters, dps=160), key)
-        for key, expr in expressions.items()
-    }
+def _coefficient_snapshot(names, parameters):
+    low = taylor_gradients._coefficient_values(names, parameters, dps=100)
+    high = taylor_gradients._coefficient_values(names, parameters, dps=160)
+    return {key: _converged(low[key], high[key], key) for key in names}
 
 
 def fixtures():
@@ -91,14 +90,14 @@ def coefficient_table():
     return "\n".join(lines) + "\n"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def _artifact_cli(description, stem, table, snapshot):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="DiffGW repository root")
     parser.add_argument("--check", action="store_true", help="Fail if maintained artifacts differ")
     args = parser.parse_args()
     files = {
-        "docs/math/taylorf2-coefficients.md": coefficient_table(),
-        "tests/data/taylorf2_reference_v1.json": json.dumps(fixtures(), indent=2) + "\n",
+        f"docs/math/{stem.replace('_', '-')}-coefficients.md": table(),
+        f"tests/data/{stem}_reference_v1.json": json.dumps(snapshot(), indent=2) + "\n",
     }
     for relative, content in files.items():
         path = args.root / relative
@@ -109,6 +108,10 @@ def main():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content)
         print(f"{'Checked' if args.check else 'Wrote'} {relative}")
+
+
+def main():
+    _artifact_cli(__doc__, "taylorf2", coefficient_table, fixtures)
 
 
 if __name__ == "__main__":

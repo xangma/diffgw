@@ -66,7 +66,7 @@ model pages' identity, Lean links and option tables.
 | [IMRPhenomXHM (3,2) spheroidal alignment, `xhm.phase.32.spheroidal-alignment.v1`](imrphenomxhm-32-spheroidal-alignment.md) | Eqs. (49)–(50) alignment algebra at author-notebook reference frequencies on supplied fit targets, with scalar/Torch/JAX values and full Jacobians | Four-target Eq. (48) calibration, fitted alignment surfaces, exceptional `(3,2)` cuts, and complete mode qualification |
 | [IMRPhenomXHM (3,2) four-target ringdown phase solve, `xhm.phase.32.spheroidal-four-target-solve.v1`](imrphenomxhm-32-four-target-ringdown-phase.md) | Eq. (48) linear solve at four published nodes with supplied derivative targets; scalar and standalone Torch/JAX coefficient and Jacobian checks, with rank and conditioning diagnostics | Target fit surfaces, production three-target calibration, exceptional `(3,2)` cuts, and complete mode qualification |
 | [KerrRingdown direct-class physical-energy 220, `kerr-ringdown-220-energy-direct-class/v1`](kerr-ringdown-direct-class.md) | Source-backed independent QNM and spectral angular factors composed with energy amplitude into causal TD/FD polarizations; two selected whole-waveform Torch/JAX checks and extrinsic derivatives | Direct-class public-binary mismatch, dispatcher and other options/modes, intrinsic JAX spin gradient, excitation physics, and domain-wide validation |
-| [ContinuousWave monochromatic H1 direct class, `cw-monochromatic-h1-direct-class/v1`](continuous-wave-direct-class.md) | Selected principal-axis 2f strain, paper scalar composition, H1 detector response, both amplitude routes, and Torch/JAX values and gradients | Nonzero spin-down, other sites, independent full-precision H1 survey and UT1, ephemeris, external binary and physical validation |
+| [ContinuousWave monochromatic H1 direct class, `cw-monochromatic-h1-direct-class/v2`](continuous-wave-direct-class.md) | Monochromatic 2f strain, both amplitude routes and H1 response. Separate tests check the two spin-down phases, their derivatives and historical beam geometry. | A full spin-down waveform claim, other sites, full-precision H1 survey, UT1, ephemeris, external binary and physical validation |
 | [Kerr 220 public-clean carrier, `kerr-220-energy-carrier-conditional/v1`](kerr-ringdown.md) | Scalar energy normalization, causal mode/mirror polarizations, and Fourier transform checked against both frontends on supplied inputs; separate selected 220 QNM and angular-input checks | [Opt-in public-clean composition is blocked by an independent angular mismatch](kerr-ringdown-public-clean-gate.md); excitation physics, other modes/overtones, and domain-wide validation |
 | [Kerr 220 source-spectral angular composition, `kerr-220-source-spectral-angular-composition/v1`](kerr-ringdown-source-angular-gate.md) | Explicit direct-call spectral-angular option checked against an independent QNM, Galerkin angular, and TD/FD scalar carrier on two selected spins in Torch/JAX | The default public-compatible route retains its angular blocker; dispatcher, binary parity, spin gradients, and domain-wide validation remain open |
 | [Kerr angular projection, `kerr-angular-projection-scalar/v1`](kerr-angular-projection.md) | Independent scalar spherical and spheroidal angular factors, selected eigenvalues, and angle derivatives checked against Torch/JAX; Torch real-oblateness derivative | JAX oblateness gradient, all supported modes, angular-series stopping rule, and domain-wide validation |
@@ -157,7 +157,7 @@ python -m scripts.run_math_reference_ci
 The command checks the generated artifacts, the public quickstart and the
 numerical reference tests. To also rebuild the definitions, check the packaged equations and test data
 against fresh Lean output and run the proofs, install the pinned toolchain with
-elan and add `--with-lean`. CI runs this combined check. [Optional Lean setup](../installation.md#optional-lean-verification)
+elan and add `--with-lean`. [Optional Lean setup](../installation.md#optional-lean-verification)
 
 ```sh
 elan toolchain install "$(cat formal/lean-toolchain)"
@@ -167,12 +167,65 @@ python -m scripts.run_math_reference_ci --with-lean
 Both modes require every test in their inventory to execute and pass. Ordinary
 local `pytest` skips the toolchain-dependent tests unless you pass `--with-lean`.
 
+In a full CI run, the Lean derivative proofs and the preflight checks run
+alongside ten groups of CPU tests on GitHub and twelve on Forgejo.
+Timing estimates determine how the jobs divide up the files in
+`tests/math_reference_files.txt`. The selection tests check that each layout
+covers every required file exactly once. To reproduce a GitHub job, append
+`--part proofs`, `--part preflight` or `--part cpu-1` through `--part cpu-10`
+to the command above. For Forgejo, use `--forgejo --part cpu-1` through
+`--forgejo --part cpu-12`. Omit `--part` for the complete run.
+
+The Lean job reuses compiled dependencies for the pinned toolchain and
+Lake manifests. It builds the project's proofs from the current checkout and
+runs the axiom audit on every scheduled proof check. GitHub keeps the Python
+download caches for documentation, reference tests, external oracles and
+installation tests separate. The proof job skips those caches.
+
 A separate CPU CI job installs current LALSuite and PyCBC releases, then runs
 maintained focused LAL tests and frozen strict binary-oracle comparisons. This includes
 selected same-model IMRPhenomD intrinsic derivatives, TaylorF2 non-Kerr
 quadrupoles, and nonspinning TaylorF2 electric tides. Its
 [coverage and model boundaries](../validation.md) are distinct from the
 paper-based mathematical-reference gate.
+
+### Reproduce the CUDA checks
+
+With CUDA builds of PyTorch and JAX, run the following from an installed
+checkout on a Linux host with an NVIDIA GPU.
+
+```sh
+ci/forgejo/test-cuda.sh
+```
+
+The private Forgejo workflow runs the two backends in separate processes on
+the same GPU. It compares batched IMRPhenomD polarizations and spin derivatives
+with the checked-in Lean vectors, checks Kerr interpolation values and slopes,
+and tests IMRPhenomXAS across its frequency regions. The CUDA checks fail if
+a backend falls back to CPU. They require no local Lean installation.
+
+### Which checks run on pull requests?
+
+Pushes to `main` and manual runs of the **CI** workflow run the full suite.
+On pull requests, **Select checks** lists the comparison commit and the
+checks for the proposed merge. For an update to the same PR, it can compare
+against the previous head when that commit passed CI, contains the current
+base and is an ancestor of the new head. Otherwise it checks the whole PR
+against its base.
+
+| Change | Checks on the PR |
+| --- | --- |
+| Guide or tutorial | Strict documentation build and generated tables |
+| Mathematical specification | Documentation, catalog, generated artifacts and tests that read the page |
+| Reference test | The whole file and tests that use its helpers |
+| Phenom test vectors | Regenerate the vectors with Lean, check the affected consumers and inspect the release packages |
+| Derivative proofs in `formal/verification` | Rebuild the proof audit and inspect the release packages |
+| Runtime code, shared configuration, deletions or unrecognized paths | Full suite |
+
+Mixed changes combine their checks. A full run takes precedence. A selected
+reference run fails on a missing file, skipped test, expected failure or
+deselection. Its report covers only the listed files. Use the full command
+above to reproduce the complete CPU qualification.
 
 See the [TaylorF2 reproduction commands](taylorf2.md#reproduce-the-checks) and the
 broader [validation evidence](../validation.md).

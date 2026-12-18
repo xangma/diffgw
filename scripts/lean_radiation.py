@@ -76,7 +76,8 @@ def _continuous_wave():
         "Supplied delay, two spin derivatives and a phase origin. The direct-class slice uses zero spin derivatives.",
         "(t tau f fd fdd phi pi : K)",
         f"Radiation.firstOrderDelay ({term(phase, atoms)}) t tau f fd fdd phi pi",
-        "unfold Radiation.firstOrderDelay Radiation.cycles\n  grind",
+        "have h := Radiation.jksPhase_remainder t tau f fd fdd phi pi\n"
+        "  unfold Radiation.jksPhase Radiation.cycles at h\n  grind",
     )
     h, c, cp, ss, fp, fx = sp.symbols("h c cp ss fp fx")
     projected = cw._project_2f(h, c, cp, ss, fp, fx)

@@ -54,10 +54,9 @@ def antenna : Scalar × Scalar :=
   let (w,z) := projectedArm (x "yx") (x "yy") (x "yz")
   ((u^2-v^2-w^2+z^2)/2,u*v-w*z)
 
-/-- JKS Eqs. 14,18 and the versioned circular-orbit epoch convention.
-    The surveyed Earth-fixed vertex rotates by GMST. dt and delay are seconds,
-    f is the GW carrier frequency; the direct-class slice is monochromatic. -/
-def delayPhase : Scalar :=
+/-- JKS Eq. (18) with the circular-orbit epoch convention. The surveyed
+    Earth-fixed vertex rotates by GMST. Return the geometric delay in seconds. -/
+def roemerDelay : Scalar :=
   let t := (x "gps"-x "epoch")
   let θ := siderealClock
   let ra := x "ra"
@@ -68,8 +67,11 @@ def delayPhase : Scalar :=
     (.cos eps* .cos dec* .sin ra+ .sin eps* .sin dec)* .sin orbit
   let v := x "vertexX"* .cos dec* .cos (ra-θ) +
     x "vertexY"* .cos dec* .sin (ra-θ)+x "vertexZ"* .sin dec
-  let τ := (149597870700*projection+v)/299792458
-  x "origin"+2*pi*x "frequency"*(t+τ)
+  (149597870700*projection+v)/299792458
+
+/-- Monochromatic limit of JKS Eq. (14) at the GW carrier frequency. -/
+def delayPhase : Scalar :=
+  x "origin"+2*pi*x "frequency"*(x "gps"-x "epoch"+roemerDelay)
 
 /-- Cook & Zalutskiy (1410.7698v2), Eqs. 48–57. x₁ and x₂ are the matrix
     elements of cos θ and cos²θ in the unit spherical basis with s=−2.
@@ -183,6 +185,7 @@ def sphericalModes : List (Nat × Nat) :=
   ((List.range 11).map (fun j => (j+2,2))) ++ [(2,1),(3,3),(4,3),(4,4)]
 
 private def kernels : List (String × Scalar) := [
+  ("cw_roemer_delay",roemerDelay),
   ("sidereal_clock",siderealClock), ("cw_delay_phase",delayPhase), ("sidereal_rate",siderealRate (x "t")),
   ("geodetic_x",geodeticVertex.1),("geodetic_y",geodeticVertex.2.1),("geodetic_z",geodeticVertex.2.2),
   ("antenna_plus",antenna.1),("antenna_cross",antenna.2),("angular_matrix",angularMatrix),

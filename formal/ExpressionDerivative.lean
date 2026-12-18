@@ -4,14 +4,14 @@ namespace ExpressionDerivative
 open Lean
 
 /-- Test an exact JSON natural without the opaque general-purpose JSON equality. -/
-private def isNatLiteral (v : Json) (n : Nat) : Bool :=
+def isNatLiteral (v : Json) (n : Nat) : Bool :=
   match v with
   | .num q => q == JsonNumber.fromNat n
   | _ => false
 
 /-- Eliminate inactive terms before evaluation. In particular, multiplying
     by a zero tangent must not introduce a logarithm or division at zero. -/
-private def bin (op : String) (a b : Json) : Json :=
+def bin (op : String) (a b : Json) : Json :=
   if op == "+" && isNatLiteral a 0 then b
   else if (op == "+" || op == "-") && isNatLiteral b 0 then a
   else if (op == "*" || op == "/") && isNatLiteral a 0 then toJson 0
@@ -21,7 +21,7 @@ private def bin (op : String) (a b : Json) : Json :=
   else if op == "pow" && isNatLiteral b 0 then toJson 1
   else .arr #[toJson op, a, b]
 
-private def neg (a : Json) := if isNatLiteral a 0 then a else Json.arr #["neg", a]
+def neg (a : Json) := if isNatLiteral a 0 then a else Json.arr #["neg", a]
 
 /-- Differentiate an exported scalar on its smooth branch. Fixed rational powers
     retain their exact numerator and denominator. Variable exponents use the
@@ -75,7 +75,7 @@ decreasing_by all_goals simp +arith <;> omega
 /-- Each local differential is an executable Lean expression, including the
     chain rule through its upstream arguments. The consumer supplies numerical
     values and tangent seeds and evaluates the emitted arithmetic verbatim. -/
-private def variables (j : Json) : List String := match j with
+def variables (j : Json) : List String := match j with
   | .str s => if ["pi", "gamma", "i"].contains s then [] else [s]
   | .arr ⟨_ :: xs⟩ => xs.attach.flatMap fun x => variables x.val
   | _ => []
@@ -85,15 +85,17 @@ decreasing_by
   simp +arith
   omega
 
-def directional (e : Json) : Except String Json := do
-  let mut total := toJson 0
-  for name in (variables e).eraseDups do
-    let d ← ExpressionDerivative.derivative name e
-    unless isNatLiteral d 0 do
-      let seed := Json.str ("d:" ++ name)
-      let term := if isNatLiteral d 1 then seed else Json.arr #["*", d, seed]
-      total := if isNatLiteral total 0 then term else Json.arr #["+",total,term]
-  return total
+/-- Accumulate partial derivatives in the order of first occurrence. Using
+    the same simplifier as `derivative` keeps the zero and unit rules shared. -/
+def accumulate (e total : Json) : List String → Except String Json
+  | [] => .ok total
+  | name :: names => do
+    let d ← derivative name e
+    let term := bin "*" d (.str ("d:" ++ name))
+    accumulate e (bin "+" total term) names
+
+def directional (e : Json) : Except String Json :=
+  accumulate e (toJson 0) (variables e).eraseDups
 
 /-- Pack the primal and the seeded tangent in the order consumed by TF2G. -/
 def packed (e : Json) : Except String Json := do

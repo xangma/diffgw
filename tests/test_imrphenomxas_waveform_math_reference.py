@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 
 from scripts.phenomxas_waveform_oracle import compose as lean_compose
-from scripts.phenomxas_waveform_oracle import sampled_intrinsic
+from scripts.lean_xas_calibration import AXES, CASES as INTRINSIC_CASES, REGIONS
+from scripts.phenom_test_vectors import read
 
 
 CASES = ((30., 30., 0., 0.), (50., 10., .5, -.3))
@@ -316,76 +317,64 @@ def test_native_log_total_mass_gradient(backend, reference_region,
                                rtol=2e-7, atol=2e-6)
 
 
-@pytest.mark.parametrize("parameter", ("q", "chi1", "chi2"))
-@pytest.mark.parametrize("frequency_region", ("inspiral", "intermediate", "ringdown"))
-def test_intrinsic_composition_derivatives(backend, parameter, frequency_region):
-    """Check native intrinsic AD against the Lean tangent at shifted fit inputs.
-
-    Shifted fit inputs come from the SHA-pinned author deposit. Lean branch
-    equations transport them through the calibrated physical waveform.
-    """
+@pytest.mark.parametrize("label", INTRINSIC_CASES)
+def test_intrinsic_composition_derivatives(backend, label):
+    """Check all three fixed-Hz partials, including both sides of each moving join."""
     name, carrier, array = backend
-    q0, chi10, chi20 = 5., .5, -.3
-    total_mass = 60.
-
-    values = {"q": q0, "chi1": chi10, "chi2": chi20}
-    step = 2e-5
-    models = []
-    for sign in (-1, 0, 1):
-        point = dict(values)
-        point[parameter] += sign*step
-        q = point["q"]
-        models.append(lean_compose(total_mass*q/(1+q), total_mass/(1+q),
-                                   point["chi1"], point["chi2"], 470.))
-    middle = models[1]
-    a0, a1 = middle.amp_joins
-    p0, p1 = middle.phase_joins
-    f_ref = .5*(p0+p1)/middle.m_sec
-    mf = {"inspiral": .7*min(a0, p0),
-          "intermediate": .5*(a0+a1),
-          "ringdown": 1.2*max(a1, p1)}[frequency_region]
-    frequency = mf/middle.m_sec
-    expected_hp, expected_hc, expected_phase = sampled_intrinsic(
-        models, step, frequency, f_ref, .7, .003, .23)
-
-    def native_outputs(variable):
-        point = dict(values)
-        point[parameter] = variable
-        q = point["q"]
-        state = carrier(total_mass*q/(1+q), total_mass/(1+q),
-                        chi1=point["chi1"], chi2=point["chi2"], f_ref=f_ref)
-        hp, hc, phase = state.eval_waveform(
-            array([frequency]), distance=array(470.),
-            inclination=array(.7), t_c=array(.003), phi_c=array(.23),
-            return_phase=True)
-        return hp[0], hc[0], phase[0]
+    case = INTRINSIC_CASES[label]
+    point = array([case.m1 / case.m2, case.chi1, case.chi2])
+    total_mass = case.m1 + case.m2
+    data = read("phenomxas_calibration")[label]
+    frequencies = np.array(data["frequency_hz"])
+    probe = carrier(case.m1, case.m2, chi1=case.chi1, chi2=case.chi2, f_ref=case.reference)
+    joins = np.array([float(probe.f_trans_amp), float(probe.f_peak),
+                      float(probe.f_trans_phase), float(probe.f_join_rd)]) / float(probe.m_sec)
+    for lo, hi in joins.reshape(2, 2):
+        assert frequencies[0] < lo < frequencies[1] < hi < frequencies[2]
+    np.testing.assert_allclose(frequencies[3:].reshape(4, 2), joins[:, None] * [.999, 1.001],
+                               rtol=2e-10, atol=0)
+    if case.reference is not None:
+        assert REGIONS[np.searchsorted(joins[2:], case.reference)] == case.reference_region
 
     if name == "torch":
         import torch
-        variable = array(values[parameter]).detach().clone().requires_grad_(True)
-        hp, hc, phase = native_outputs(variable)
-        components = (hp.real, hp.imag, hc.real, hc.imag, phase)
-        derivative = np.array([
-            float(torch.autograd.grad(x, variable, retain_graph=i<4)[0])
-            for i, x in enumerate(components)])
+        stack = torch.stack
+        jvp = torch.autograd.functional.jvp
     else:
         import jax
         import jax.numpy as jnp
-        def real_outputs(variable):
-            hp, hc, phase = native_outputs(variable)
-            return jnp.stack((hp.real, hp.imag, hc.real, hc.imag, phase))
-        derivative = np.asarray(jax.jacfwd(real_outputs)(array(values[parameter])))
+        stack = jnp.stack
+        jvp = jax.jvp
 
-    baseline = middle.evaluate(frequency, inclination=.7, tc=.003, phic=.23, f_ref_hz=f_ref)
-    amplitude = abs(baseline[0])
-    actual_hp = complex(*derivative[:2])
-    actual_hc = complex(*derivative[2:4])
-    np.testing.assert_allclose(actual_hp/amplitude, expected_hp/amplitude,
-                               rtol=3e-5, atol=3e-5)
-    np.testing.assert_allclose(actual_hc/amplitude, expected_hc/amplitude,
-                               rtol=3e-5, atol=3e-5)
-    np.testing.assert_allclose(derivative[4], expected_phase,
-                               rtol=3e-5, atol=3e-5)
+    def native_outputs(parameters):
+        q, chi1, chi2 = parameters
+        state = carrier(total_mass*q/(1+q), total_mass/(1+q),
+                        chi1=chi1, chi2=chi2, f_ref=case.reference)
+        hp, hc, phase = state.eval_waveform(
+            array(frequencies), distance=array(470.),
+            inclination=array(.7), t_c=array(.003), phi_c=array(.23),
+            return_phase=True)
+        return stack((hp.real, hp.imag, hc.real, hc.imag, phase), -1)
+
+    baseline = np.array(data["strain"])
+    amplitude = np.hypot(baseline[:, 0], baseline[:, 1])
+    assert np.all(amplitude > 0)
+
+    def compare(actual, field):
+        actual = as_numpy(actual, name)
+        expected = np.array(data[field])
+        for col in (0, 2):
+            h = actual[:, col] + 1j*actual[:, col + 1]
+            ref = expected[:, col] + 1j*expected[:, col + 1]
+            np.testing.assert_allclose(h/amplitude, ref/amplitude, rtol=2e-8, atol=2e-8,
+                                       err_msg=field)
+        np.testing.assert_allclose(actual[:, 4], expected[:, 4], rtol=2e-8, atol=2e-8,
+                                   err_msg=field)
+
+    for axis, seed in zip(AXES, np.eye(3), strict=True):
+        value, derivative = jvp(native_outputs, (point,), (array(seed),))
+        compare(value, "strain")
+        compare(derivative, axis)
 
 
 def test_mass_phase_tangent_cancels_at_reference(symbolic_reference):

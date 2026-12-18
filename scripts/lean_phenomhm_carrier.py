@@ -8,18 +8,18 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from functools import lru_cache, partial
 import os
 from pathlib import Path
-import struct
 import subprocess
 from tempfile import TemporaryDirectory
 
 from diffgw_core.hm_qnm_n61_data import N61_COEFFICIENTS
 from scripts import lean_phenomd_authority as dominant
 from scripts.phenom_test_vectors import HM_TRANSITIONS as TRANSITIONS
+from scripts.phenom_test_vectors import binary64, check, read
 
 FORMAL = dominant.FORMAL
 MODES = ((2, 2), (2, 1), (3, 3), (3, 2), (4, 4), (4, 3))
@@ -34,6 +34,28 @@ POINT = (*SOURCES[0], 100., 174., .93, .008, .37, 40., .27)
 # The choice rotates between maps and reference/SPA gauges.
 DERIVATIVES = ((0, 0), (1, 1), (0, 2), (1, 3), (0, 0), (1, 0),
                (0, 3), (1, 2), (0, 1), (1, 1), (0, 2))
+
+
+# (transition, gauge, physical point). Frequency is an additive perturbation
+# of each Lean-generated grid point. A zero reference denotes no anchor.
+JOIN_CASES = (
+    (0, 0, (31, 29, .45, -.35, 180, 0, .55, .002, .1, 0, -.2)),
+    (0, 1, (36, 18, -.65, .12, 540, 0, .87, -.003, -.2, 33, .7)),
+    (0, 2, (48, 12, .73, .42, 260, 0, 1.2, .006, .7, 52, .3)),
+    (0, 3, (56, 7, -.48, -.55, 830, 0, 2.16, .004, -.5, 25, -.6)),
+    (1, 0, (28, 21, -.21, .71, 350, 0, 1.05, -.005, -.4, 62, .25)),
+    (1, 1, (60, 20, .36, -.62, 720, 0, 2.3, .007, .8, 32, -.8)),
+    (1, 2, (40, 8, -.72, .62, 135, 0, .68, -.002, .4, 0, .15)),
+    (1, 3, (63, 9, .8, -.5, 480, 0, 1.37, .001, -.7, 44, -.4)),
+)
+JOIN_DIRECTIONS = {
+    "intrinsic": (-.8, .6, .13, -.2, 0, 0, 0, 0, 0, 0, 0),
+    "mixed": (1.7, -.4, .11, .07, -3, 2.1, 1, -.002, .4, 1.2, -.09),
+}
+JOIN_NAMES = ("amp", "phase", "rd")
+# At q=4, the (2,1) amplitude is still active when the *phase* map
+# reaches the D cutoff. Check both sides of this jump, never its center.
+PHASE_CUTOFF_CASE = 2
 
 
 @dataclass(frozen=True)
@@ -91,8 +113,52 @@ _DERIV = ("legacyDerivatives", "orbitalDerivatives", "spaDerivatives false", "sp
 _MAPS = (".london2018", ".phenomDRuntime")
 
 
+# London (5), (8). The Lean carrier supplies every anchor. Only the
+# evaluation frequencies are offset, keeping the tangent independent of
+# the motion of the boundary. Compare the selected mode as well as the sum.
+_JOIN_PROBE = """
+def around (assets : Assets) (mapping : Transition) (orbital spa : Bool)
+    (checkCut : Bool) (label : String) (p : Physical J) : IO Unit := do
+  let s := p.source
+  let some c := makeCarrier assets s p.observer | throw (IO.userError "missing HM carrier")
+  for (mode,i) in allModes.zipIdx do
+    let rd := (poleValue assets mode c.rem.spin (s.m1+s.m2) c.rem.mass).1
+    let (a,b) := cutoffs mapping rd c.rd22
+    let extra := if checkCut && mode == .m21 then [q (1/5)*rd/c.rd22] else []
+    for (k,j) in ([a,b,rd] ++ extra).zipIdx do
+      let center := k.val / c.mSec.val
+      for (offset,n) in ([0.99999,1.00001] : List Float).zipIdx do
+        let f := center*offset
+        let x := { p with observer := { p.observer with frequency := ⟨f,p.observer.frequency.slope⟩ } }
+        let some total := strain orbital spa assets mapping x allModes
+          | throw (IO.userError "missing HM strain")
+        let some single := strain orbital spa assets mapping x [mode]
+          | throw (IO.userError "missing HM mode")
+        emit s!"join.{label}.{i}.{j}.{n}" ([center,f] ++ [total,single].flatMap fun z =>
+          pol (some (readStrain false z)) ++ pol (some (readStrain true z)))
+"""
+
+
+def physical_jet(point, direction):
+    x = [f"⟨{v},{d}⟩" for v, d in zip(point, direction, strict=True)]
+    ref = "some " + x[9] if point[9] else "none"
+    source = "⟨" + ",".join(x[:4]) + "⟩"
+    obs = "⟨" + ",".join([x[5], x[4], x[6], x[7], x[8], ref]) + "⟩"
+    return f"⟨{source},{obs},{x[10]}⟩"
+
+
+def _join_lines():
+    for i, (mapping, gauge, point) in enumerate(JOIN_CASES):
+        orbital = str(GAUGES[gauge][0] == "orbital").lower()
+        spa = str(GAUGES[gauge][1] == "spa_sxs_v1").lower()
+        cutoff = str(i == PHASE_CUTOFF_CASE).lower()
+        for name, direction in JOIN_DIRECTIONS.items():
+            yield (f'  around assets {_MAPS[mapping]} {orbital} {spa} {cutoff} "{i}.{name}" '
+                   f'{physical_jet(point, direction)}')
+
+
 def _program():
-    lines = [_PROBE, _assets()]
+    lines = [_PROBE, _assets(), _JOIN_PROBE]
     for i, source in enumerate(SOURCES):
         lines.append(f"def s{i} : Source Float := {dominant._source(source)}")
     _, _, _, _, dist, _, inc, tc, phic, ref, az = POINT
@@ -122,7 +188,7 @@ def _program():
         o = "⟨" + ",".join([x[5],x[4],x[6],x[7],x[8],"some " + x[9]]) + "⟩"
         lines += [f"  let p : Physical J := ⟨{s},{o},{x[10]}⟩",
                   f'  emit "d.{NAMES[j]}" (pol ({_DERIV[gauge]} assets {_MAPS[mapping]} p))']
-    return "\n".join([*lines, "end PhysicalHMProbe", ""])
+    return "\n".join([*lines, *_join_lines(), "end PhysicalHMProbe", ""])
 
 
 def _compile_expectations(program=None):
@@ -145,7 +211,7 @@ def _compile_expectations(program=None):
         if prefix == "ID" and key not in ids:
             ids.add(key)
         elif prefix == "HM" and key not in rows:
-            rows[key] = tuple(struct.unpack(">d", int(w).to_bytes(8, "big"))[0] for w in words)
+            rows[key] = tuple(binary64(int(w)) for w in words)
         else:
             raise RuntimeError(f"invalid Lean output: {line[:160]}")
     return Output(frozenset(ids), rows)
@@ -157,13 +223,11 @@ def _vector_payload():
 
 
 def check_vectors(*, write=False):
-    from scripts.phenom_test_vectors import check
     check("phenomhm", _vector_payload, write)
 
 
 @lru_cache(maxsize=1)
 def expectations():
-    from scripts.phenom_test_vectors import read
     data = read("phenomhm")
     return Output(frozenset(data.pop("components")), {k: tuple(v) for k, v in data.items()})
 
@@ -238,7 +302,43 @@ def check_reference(e):
                         _complexes(e.values[f"d.{NAMES[j]}"]), rtol=2e-6)
 
 
-def check_native(e, backend):
+def _join_rows(e, i, direction):
+    for mode_index, mode in enumerate(MODES):
+        extra = ("phase cutoff",) if i == PHASE_CUTOFF_CASE and mode == (2, 1) else ()
+        for join_index, join in enumerate(JOIN_NAMES + extra):
+            key = f"join.{i}.{direction}.{mode_index}.{join_index}"
+            left, right = (e.values[f"{key}.{side}"] for side in (0, 1))
+            if not (len(left) == len(right) == 18 and left[0] == right[0]
+                    and 0 < left[1] < left[0] < right[1]):
+                raise AssertionError(f"{key}: invalid Lean join bracket")
+            for side, row in zip(("below", "above"), (left, right)):
+                yield mode, f"case {i} {direction} {mode} {join} {side}", row[1], _complexes(row[2:])
+
+
+def _check_native_joins(e, backend, array, stack, jvp, evaluate):
+    for i, (mapping, gauge, point) in enumerate(JOIN_CASES):
+        for name, direction in JOIN_DIRECTIONS.items():
+            samples = list(_join_rows(e, i, name))
+            grid = array([f for _, _, f, _ in samples])
+
+            def forward(z):
+                hp, hc, modes = evaluate(z, grid + z[5], mapping, gauge, bool(point[9]), projected=True)
+                return stack((hp, hc, *(v for mode in MODES for v in modes[mode])))
+
+            values, slopes = jvp(forward, (array(point),), (array(direction),))
+            # Transfer once per spectrum to avoid per-scalar device dispatch.
+            values, slopes = values.tolist(), slopes.tolist()
+            for j, (mode, label, _, expected) in enumerate(samples):
+                for channel, offset, tag in ((0, 0, "sum"), (2 + 2*MODES.index(mode), 4, "mode")):
+                    for result, start, tol, kind in ((values, offset, 5e-8, "value"),
+                                                     (slopes, offset+2, 2e-7, "JVP")):
+                        dominant._equal(f"{backend} {label} {tag} {kind}",
+                                        (result[channel][j], result[channel+1][j]),
+                                        expected[start:start+2], rtol=tol)
+
+
+@contextmanager
+def native_backend(backend):
     if backend == "torch":
         import torch
         from torchwave import get_fd_waveform
@@ -246,6 +346,7 @@ def check_native(e, backend):
         array = partial(torch.as_tensor, dtype=torch.float64)
         stack = torch.stack
         jacobian = torch.autograd.functional.jacobian
+        jvp = torch.autograd.functional.jvp
     elif backend == "jax":
         import jax
         import jax.numpy as jnp
@@ -253,13 +354,14 @@ def check_native(e, backend):
         context = dominant._jax_x64(jax)
         array = partial(jnp.asarray, dtype=jnp.float64)
         stack = jnp.stack
+        jvp = jax.jvp
 
         def jacobian(fn, x):
             return jax.jacrev(fn)(x)
     else:
         raise ValueError(f"unknown backend {backend}")
 
-    def evaluate(x, f, mapping, gauge, anchor, raw=False):
+    def evaluate(x, f, mapping, gauge, anchor, raw=False, projected=False):
         return get_fd_waveform(
             approximant="IMRPhenomHM", modes=MODES, sample_frequencies=f, mass1=x[0], mass2=x[1],
             spin1z=x[2], spin2z=x[3], distance=x[4], inclination=x[6],
@@ -268,9 +370,14 @@ def check_native(e, backend):
             hm_mapping_transitions=TRANSITIONS[mapping], hm_reference_phase=GAUGES[gauge][0],
             hm_phase_convention=GAUGES[gauge][1], hm_21_pn_variant="mishra_eq12b",
             hm_32_pn_variant="mishra_eq12d", hm_43_pn_variant="mishra_eq12g",
-            return_unprojected_modes=raw)
+            return_unprojected_modes=raw, return_modes=projected)
 
     with context:
+        yield array, stack, jvp, jacobian, evaluate
+
+
+def check_native_values(e, backend):
+    with native_backend(backend) as (array, _, _, _, evaluate):
         x = array(POINT)
         grid = array(FREQUENCIES)
         for mapping in range(2):
@@ -286,6 +393,11 @@ def check_native(e, backend):
                         key = f"pol.{mapping}.{anchor}.{f}.{gauge}"
                         dominant._equal(f"{backend} {key}", (complex(hp[i]), complex(hc[i])),
                                         _complexes(e.values[key]), rtol=5e-8)
+
+
+def check_native_derivatives(e, backend):
+    with native_backend(backend) as (array, stack, _, jacobian, evaluate):
+        x = array(POINT)
         groups = defaultdict(list)
         for j, options in enumerate(DERIVATIVES):
             groups[options].append(j)
@@ -300,6 +412,17 @@ def check_native(e, backend):
                 dominant._equal(f"{backend} {key}", actual, _complexes(e.values[key]), rtol=2e-7)
 
 
+def check_native_joins(e, backend):
+    with native_backend(backend) as (array, stack, jvp, _, evaluate):
+        _check_native_joins(e, backend, array, stack, jvp, evaluate)
+
+
+def check_native(e, backend):
+    check_native_values(e, backend)
+    check_native_derivatives(e, backend)
+    check_native_joins(e, backend)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native", choices=("torch", "jax", "all"))
@@ -310,7 +433,8 @@ def main():
           "four gauge conventions and eleven physical partial derivatives", flush=True)
     for backend in (("torch", "jax") if args.native == "all" else (args.native,) if args.native else ()):
         check_native(e, backend)
-        print(f"{backend} published physical carrier and derivatives passed", flush=True)
+        print(f"{backend} published physical carrier, derivatives and {len(JOIN_CASES)} "
+              "binary configurations around HM joins and the mapped phase cutoff passed", flush=True)
 
 
 if __name__ == "__main__":

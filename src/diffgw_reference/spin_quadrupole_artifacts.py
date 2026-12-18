@@ -1,13 +1,9 @@
 """Regenerate versioned spin-quadrupole equations and high-precision fixtures."""
 
-import argparse
-import json
-from pathlib import Path
-
 import sympy as sp
 
 from . import taylorf2_spin_quadrupole as ref
-from .artifacts import _coefficient_snapshot, _waveform_snapshot
+from .artifacts import _artifact_cli, _coefficient_snapshot, _waveform_snapshot
 
 
 CASES = (
@@ -34,7 +30,7 @@ def fixtures():
         values = dict(f=frequency, M_sec=mass, delta=delta, chi1=chi1, chi2=chi2,
                       C_Q1=cq1, C_Q2=cq2, lambda1=lambda1, lambda2=lambda2,
                       D_sec="10000000000000000", iota="0.7", tc="0.01", phic="0.2", f_ref="40")
-        coefficients = _coefficient_snapshot(ref, ref.quadrupole_corrections(), values)
+        coefficients = _coefficient_snapshot(ref.QUAD_TERMS, values)
         for use_ref in (False, True):
             numbers = coefficients | _waveform_snapshot("quad", values, use_ref, {
                 "dphase_dCQ1": ("phase", "C_Q1"), "dphase_dCQ2": ("phase", "C_Q2"),
@@ -57,23 +53,7 @@ def coefficient_table():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    files = {
-        "docs/math/taylorf2-spin-quadrupole-coefficients.md": coefficient_table(),
-        "tests/data/taylorf2_spin_quadrupole_reference_v1.json": json.dumps(fixtures(), indent=2)+"\n",
-    }
-    for relative, content in files.items():
-        path = args.root / relative
-        if args.check:
-            if not path.is_file() or path.read_text() != content:
-                raise SystemExit(f"Reference artifact needs regeneration: {path}")
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
-        print(f"{'Checked' if args.check else 'Wrote'} {relative}")
+    _artifact_cli(__doc__, "taylorf2_spin_quadrupole", coefficient_table, fixtures)
 
 
 if __name__ == "__main__":

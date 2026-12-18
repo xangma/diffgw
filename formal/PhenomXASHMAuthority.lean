@@ -25,33 +25,224 @@ abbrev V (n : Nat) := Vector F n
 def pi : F := 4 * Float.atan 1
 def gammaE : F := 0.5772156649015328606065120900824
 
-def series (v : F) (coeffs : V n) := coeffs.toList.foldr (fun c higher => c + v*higher) 0
+abbrev C := F × F
+abbrev Pol := C × C
+inductive Extrinsic | distance | time | orbital | inclination
+
+/- The scalar operations of Pratten's branches. The executable authority
+and the optional real and jet proofs instantiate the same expressions.
+Named exponents retain the precise Float operations of the test oracle. -/
+namespace XAS
+
+inductive Exponent where | third | minusThird | twoThirds | fiveSixths | sevenSixths
+
+class Ops (B : Type) extends Add B, Sub B, Mul B, Div B, Neg B, OfScientific B where
+  numeral : ∀ n : Nat, OfNat B n
+  integerPower : HPow B Nat B
+  power : B → Exponent → B
+  circle : B
+  euler : B
+  exp : B → B
+  log : B → B
+  atan : B → B
+  sin : B → B
+  cos : B → B
+  sqrt : B → B
+  le : B → B → Bool
+
+instance binary64 : Ops Float where
+  numeral n := inferInstanceAs (OfNat Float n)
+  integerPower := inferInstance
+  power x
+    | .third => x.pow (1/3)
+    | .minusThird => x.pow (-1/3)
+    | .twoThirds => x.pow (2/3)
+    | .fiveSixths => x.pow (5/6)
+    | .sevenSixths => x.pow (7/6)
+  circle := pi
+  euler := gammaE
+  exp := Float.exp
+  log := Float.log
+  atan := Float.atan
+  sin := Float.sin
+  cos := Float.cos
+  sqrt := Float.sqrt
+  le a b := decide (a ≤ b)
+
+variable {B : Type} [Ops B]
+local instance (n : Nat) : OfNat B n := Ops.numeral n
+local instance : HPow B Nat B := Ops.integerPower
+
+def series (v : B) (coeffs : Vector B n) := coeffs.toList.foldr (fun c higher => c + v*higher) 0
 
 /- Pratten (119)–(126). Group paired body contributions using δ ↦ −δ when
    exchanging the two bodies. This includes all printed spin-body terms. -/
-def ampPNCoefficients (e d x y : F) : V 7 := Id.run do
-  let so3 (δ : F) := (27/16)*(1+δ) - (11/12)*e
-  let ss4 (δ : F) := (-81/64)*(1+δ-2*e)
-  let cubic5 (δ : F) := 3/16*(1-3*e+(1-e)*δ)
-  let so5 (δ : F) := 287213/32256 - 15569/1344*e - 2227/2016*e^2 +
+def ampPNCoefficients (e d x y : B) : Vector B 7 := Id.run do
+  let so3 (δ : B) := (27/16)*(1+δ) - (11/12)*e
+  let ss4 (δ : B) := (-81/64)*(1+δ-2*e)
+  let cubic5 (δ : B) := 3/16*(1-3*e+(1-e)*δ)
+  let so5 (δ : B) := 287213/32256 - 15569/1344*e - 2227/2016*e^2 +
     δ*(287213/32256 - 2083/8064*e)
-  let ss6 (δ : F) := -49039/14336 + 158633/64512*e + 163199/16128*e^2 -
+  let ss6 (δ : B) := -49039/14336 + 158633/64512*e + 163199/16128*e^2 -
     δ*(141359/32256*e + 49039/14336)
   return #v[1, 0, -323/224 + 451/168*e, x*so3 d + y*so3 (-d),
     105271/24192*e^2 - 1975055/338688*e - 27312085/8128512 -
       47/16*e*x*y + x^2*ss4 d + y^2*ss4 (-d),
-    x^3*cubic5 d + y^3*cubic5 (-d) + x*so5 d + y*so5 (-d) + 85*pi*(4*e-1)/64,
-    -177520268561/8583708672 + (545384828789/5007163392 - 205*pi^2/48)*e -
+    x^3*cubic5 d + y^3*cubic5 (-d) + x*so5 d + y*so5 (-d) + 85*Ops.circle*(4*e-1)/64,
+    -177520268561/8583708672 + (545384828789/5007163392 - 205*Ops.circle^2/48)*e -
       3248849057/178827264*e^2 + 34473079/6386688*e^3 +
-      pi*((x+y)*(5*e/3-17/12) - 17*d*(x-y)/12) +
+      Ops.circle*((x+y)*(5*e/3-17/12) - 17*d*(x-y)/12) +
       x*y*(-133249/8064*e^2-319321/32256*e) + x^2*ss6 d + y^2*ss6 (-d)]
 
-def ampPN (f e d x y : F) := series ((pi*f).pow (1/3)) (ampPNCoefficients e d x y)
+def ampPN (f e d x y : B) := series (Ops.power (Ops.circle*f) .third) (ampPNCoefficients e d x y)
 
 /-- Pratten (68). Residual of the full normalized inspiral amplitude above PN. -/
-def ampResidual (f : F) (ρ : V 3) := let v := (pi*f).pow (1/3); v^7 * series v ρ
+def ampResidual (f : B) (ρ : Vector B 3) := let v := Ops.power (Ops.circle*f) .third; v^7 * series v ρ
 
-def ampPseudoPN (f e d x y : F) (ρ : V 3) := ampPN f e d x y + ampResidual f ρ
+def ampPseudoPN (f e d x y : B) (ρ : Vector B 3) := ampPN f e d x y + ampResidual f ρ
+
+/-- Pratten (84). -/
+def ringAmp (f rd damp σ lam a : B) :=
+  let w := σ*damp
+  let z := (f-rd)/w
+  a*Ops.exp (-lam*z)/(w*(1+z^2))
+
+/- Pratten (129)–(138), symmetric and antisymmetric spins s,a. The core
+   3.5PN series and optional 4PN spin-orbit tail have independent entries. -/
+def phasePNCoefficients (f e d s a : B) : Vector B 8 := Id.run do
+  let L := Ops.log (Ops.circle*f)
+  let c5 := (1+L)*(d*a*(-140*e/9-732985/2268) +
+    s*(340/9*e^2+24260/81*e-732985/2268) + Ops.circle*(38645/756-65*e/9))
+  let c6 := 11583231236531/4694215680 - 6848/21*Ops.euler - 13696/21*Ops.log 2 -
+    640/3*Ops.circle^2 + e*(2255/12*Ops.circle^2-15737765635/3048192) + 76055/1728*e^2 -
+    127825/1296*e^3 - 6848/63*L + s*a*d*(75515/144-8225/18*e) +
+    Ops.circle*(2270/3*d*a+(2270/3-520*e)*s) +
+    a^2*(-480*e^2-263245/252*e+75515/288) + s^2*(1255/9*e^2-232415/504*e+75515/288)
+  let c7 := Ops.circle*(-74045/756*e^2+378515/1512*e+77096675/254016) +
+    d*a*(-1985/48*e^2+26804935/6048*e-25150083775/3048192) +
+    s*(-1140*Ops.circle*d*a + 5345/36*e^3 + (80*e^2-7270*e+14585/8)*a^2 -
+      1042165/3024*e^2+10566655595/762048*e-25150083775/3048192) +
+    d*a^3*(14585/24-2380*e) + s^2*(a*d*(14585/8-215/2*e)+Ops.circle*(40*e-570)) +
+    s^3*(100/3*e^2-475/6*e+14585/24) + Ops.circle*(2240*e-570)*a^2
+  return #v[1, 0, 55*e/9+3715/756, (113*d*a+(113-76*e)*s)/3-16*Ops.circle,
+    -405/4*d*a*s+(200*e-405/8)*a^2+(5/2*e-405/8)*s^2 +
+      15293365/508032+27145/504*e+3085/72*e^2, c5, c6, c7]
+
+def phasePN (f e d s a : B) :=
+  let v := Ops.power (Ops.circle*f) .third
+  3*series v (phasePNCoefficients f e d s a)/(128*e*v^5) - Ops.circle/4
+
+def spinTail (f e d s a : B) :=
+  let v := Ops.power (Ops.circle*f) .third
+  let c8 := Ops.circle*(1-Ops.log (Ops.circle*f))*(d*a*(233915/168-99185/252*e) +
+    s*(19655/189*e^2-3970375/2268*e+233915/168))
+  3*c8*v^3/(128*e)
+
+/-- Default four fitted terms in Pratten (85), plus the integration constant. -/
+def phasePseudoPN (f e : B) (σ : Vector B 5) :=
+  let v := Ops.power f .third
+  (σ[0]+f*(σ[1]+(0.75 : B)*σ[2]*v+(0.6 : B)*σ[3]*v^2+σ[4]*f/2))/e
+
+/-- Pratten (96), and its primitive with zero integration constant. -/
+def ringPhase (f e rd damp a : B) (c : Vector B 5) : Vector B 2 :=
+  let z := (f-rd)/damp
+  #v[(c[0]+c[1]*Ops.power f .minusThird+c[2]/f^2+c[3]/f^4+c[4]*a/(damp^2*(1+z^2)))/e,
+     (c[0]*f+(1.5 : B)*c[1]*Ops.power f .twoThirds-c[2]/f-c[3]/((3.0 : B)*f^3)+c[4]*a/damp*Ops.atan z)/e]
+
+/-- Pratten (90) gives a negative Lorentzian. The native intermediate
+    derivative and its corresponding integral choose the positive sign. -/
+def intermediate (sgn f e rd damp ca : B) (b : Vector B 5) : Vector B 2 :=
+  let z := (f-rd)/(2*damp)
+  #v[(series (1/f) b + sgn*ca/(damp^2*(1+z^2)))/e,
+     (b[0]*f+b[1]*Ops.log f-b[2]/f-b[3]/((2.0 : B)*f^2)-b[4]/((3.0 : B)*f^3)+sgn*2*ca/damp*Ops.atan z)/e]
+
+/- Pratten (14)–(16),(66)–(67). Real/imaginary coordinates preserve both
+   cross-polarization and Fourier signs. C=299792458 m/s, AU=149597870700 m
+   and pc=648000 AU/π are the SI/IAU conventions used by the public API. -/
+def add (a b : B × B) : B × B := (a.1+b.1,a.2+b.2)
+def scale (s : B) (a : B × B) : B × B := (s*a.1,s*a.2)
+def mul (a b : B × B) : B × B := (a.1*b.1-a.2*b.2,a.1*b.2+a.2*b.1)
+def cis (x : B) : B × B := (Ops.cos x,Ops.sin x)
+def timesI (a : B × B) : B × B := (-a.2,a.1)
+
+def branch (u lo hi : B) : Nat := if Ops.le u lo then 0 else if Ops.le u hi then 1 else 2
+def masked (f : B) : Bool := Ops.le f 0
+
+def spaScale (f m dist e : B) :=
+  let dsec := dist*1000000*648000*149597870700/(Ops.circle*299792458)
+  Ops.sqrt (5*e/24)*Ops.power m .fiveSixths/(Ops.power Ops.circle .twoThirds*Ops.power f .sevenSixths*dsec)
+
+def phaseAdapter (raw : B) (reference : Option (B × B)) (f shift tc phic : B) :=
+  let (refPhase, refHz) := reference.getD (0,0)
+  raw-refPhase+shift*(f-refHz)+2*Ops.circle*f*tc-2*phic+3*Ops.circle/4
+
+def project (z : B × B) (i : B) : (B × B) × (B × B) :=
+  let c := Ops.cos i
+  (scale ((1+c*c)/2) z, scale (-c) (timesI z))
+
+def polarizations (amp psi i : B) := project (scale amp (cis (-psi))) i
+
+/-- Product and chain rule of A exp(-iψ) and of the inclination multipliers. -/
+def polTangent (A ψ i dA dψ di : B) : (B × B) × (B × B) :=
+  let z := cis (-ψ)
+  let h := scale A z
+  let p := project (mul z (dA,-A*dψ)) i
+  (add p.1 (scale (-Ops.cos i*Ops.sin i*di) h), add p.2 (scale (Ops.sin i*di) (timesI h)))
+
+def extrinsic (which : Extrinsic) (f dist A ψ i : B) :=
+  match which with
+  | .distance => polTangent A ψ i (-A/dist) 0 0
+  | .time => polTangent A ψ i 0 (2*Ops.circle*f) 0
+  | .orbital => polTangent A ψ i 0 (-2) 0
+  | .inclination => polTangent A ψ i 0 0 1
+
+def frequencyTangent (f m e dist shape shapeSlope phaseSlope shift tc ψ i : B) :=
+  let norm := spaScale f m dist e
+  polTangent (norm*shape) ψ i (norm*(m*shapeSlope-7*shape/(6*f))) (m*phaseSlope+shift+2*Ops.circle*tc) 0
+
+def massTangent (f fref m e dist shape shapeSlope phaseSlope refSlope shift ψ i : B) : ((B × B) × (B × B)) × B :=
+  let norm := spaScale f m dist e
+  let dψ := m*(f*phaseSlope-fref*refSlope)+shift*(f-fref)
+  (polTangent (norm*shape) ψ i (norm*(5*shape/6+m*f*shapeSlope)) dψ 0,dψ)
+
+/-- Fixed physical f,M,D,i,t_c,φ_c and f_ref. dshape,draw,dref include all
+    coefficient, collocation, QNM and angular-spin dependence of each selected
+    smooth branch. These are explicitly supplied fit jets, not fit predictions. -/
+def intrinsicTangent (f fref m e dist shape ψ i de dshape draw dref dshift : B) : ((B × B) × (B × B)) × B :=
+  let norm := spaScale f m dist e
+  let dψ := draw-dref+dshift*(f-fref)
+  (polTangent (norm*shape) ψ i (norm*(dshape+shape*de/(2*e))) dψ 0,dψ)
+
+end XAS
+
+def series {n : Nat} := XAS.series (B := F) (n := n)
+def ampPNCoefficients := XAS.ampPNCoefficients (B := F)
+def ampPN := XAS.ampPN (B := F)
+def ampResidual := XAS.ampResidual (B := F)
+def ampPseudoPN := XAS.ampPseudoPN (B := F)
+def ringAmp := XAS.ringAmp (B := F)
+def phasePNCoefficients := XAS.phasePNCoefficients (B := F)
+def phasePN := XAS.phasePN (B := F)
+def spinTail := XAS.spinTail (B := F)
+def phasePseudoPN := XAS.phasePseudoPN (B := F)
+def ringPhase := XAS.ringPhase (B := F)
+def intermediate := XAS.intermediate (B := F)
+def add := XAS.add (B := F)
+def scale := XAS.scale (B := F)
+def mul := XAS.mul (B := F)
+def cis := XAS.cis (B := F)
+def timesI := XAS.timesI (B := F)
+def branch := XAS.branch (B := F)
+def masked := XAS.masked (B := F)
+def spaScale := XAS.spaScale (B := F)
+def phaseAdapter := XAS.phaseAdapter (B := F)
+def project := XAS.project (B := F)
+def polarizations := XAS.polarizations (B := F)
+def polTangent := XAS.polTangent (B := F)
+def extrinsic := XAS.extrinsic (B := F)
+def frequencyTangent := XAS.frequencyTangent (B := F)
+def massTangent := XAS.massTangent (B := F)
+def intrinsicTangent := XAS.intrinsicTangent (B := F)
 
 /-- Pratten (52),(70). The paper uses MECO. The carrier supplies its Eq. (52)
     transition instead. The three fitting constraints apply to the PN residual. -/
@@ -60,12 +251,6 @@ def ampCollocation (meco isco : F) (carrier : Bool) (ρ : V 3) : V 3 × V 3 :=
   let nodes : V 3 := #v[t/2,3*t/4,t]
   (nodes, nodes.map (ampResidual · ρ))
 
-/-- Pratten (84). -/
-def ringAmp (f rd damp σ lam a : F) :=
-  let w := σ*damp
-  let z := (f-rd)/w
-  a*Float.exp (-lam*z)/(w*(1+z^2))
-
 /-- Frequency-dependent physical amplitude with the constant normalization
     divided out, used to fix the carrier quartic at either join (67)–(72). -/
 def boundaryAmplitude (f shape : F) := f.pow (-7/6)*shape
@@ -73,42 +258,6 @@ def boundaryAmplitude (f shape : F) := f.pow (-7/6)*shape
 /-- (59) as printed. The stationary maximum of (84) solves λz²+2z+λ=0. -/
 def peakPrinted (rd damp σ lam : F) := (rd + σ*damp*((1-lam).sqrt-1)/lam).abs
 def peakStationary (rd damp σ lam : F) := rd - σ*damp*lam/(1+(1-lam^2).sqrt)
-
-/- Pratten (129)–(138), symmetric and antisymmetric spins s,a. The core
-   3.5PN series and optional 4PN spin-orbit tail have independent entries. -/
-def phasePNCoefficients (f e d s a : F) : V 8 := Id.run do
-  let L := (pi*f).log
-  let c5 := (1+L)*(d*a*(-140*e/9-732985/2268) +
-    s*(340/9*e^2+24260/81*e-732985/2268) + pi*(38645/756-65*e/9))
-  let c6 := 11583231236531/4694215680 - 6848/21*gammaE - 13696/21*Float.log 2 -
-    640/3*pi^2 + e*(2255/12*pi^2-15737765635/3048192) + 76055/1728*e^2 -
-    127825/1296*e^3 - 6848/63*L + s*a*d*(75515/144-8225/18*e) +
-    pi*(2270/3*d*a+(2270/3-520*e)*s) +
-    a^2*(-480*e^2-263245/252*e+75515/288) + s^2*(1255/9*e^2-232415/504*e+75515/288)
-  let c7 := pi*(-74045/756*e^2+378515/1512*e+77096675/254016) +
-    d*a*(-1985/48*e^2+26804935/6048*e-25150083775/3048192) +
-    s*(-1140*pi*d*a + 5345/36*e^3 + (80*e^2-7270*e+14585/8)*a^2 -
-      1042165/3024*e^2+10566655595/762048*e-25150083775/3048192) +
-    d*a^3*(14585/24-2380*e) + s^2*(a*d*(14585/8-215/2*e)+pi*(40*e-570)) +
-    s^3*(100/3*e^2-475/6*e+14585/24) + pi*(2240*e-570)*a^2
-  return #v[1, 0, 55*e/9+3715/756, (113*d*a+(113-76*e)*s)/3-16*pi,
-    -405/4*d*a*s+(200*e-405/8)*a^2+(5/2*e-405/8)*s^2 +
-      15293365/508032+27145/504*e+3085/72*e^2, c5, c6, c7]
-
-def phasePN (f e d s a : F) :=
-  let v := (pi*f).pow (1/3)
-  3*series v (phasePNCoefficients f e d s a)/(128*e*v^5) - pi/4
-
-def spinTail (f e d s a : F) :=
-  let v := (pi*f).pow (1/3)
-  let c8 := pi*(1-(pi*f).log)*(d*a*(233915/168-99185/252*e) +
-    s*(19655/189*e^2-3970375/2268*e+233915/168))
-  3*c8*v^3/(128*e)
-
-/-- Default four fitted terms in Pratten (85), plus the integration constant. -/
-def phasePseudoPN (f e : F) (σ : V 5) :=
-  let v := f.pow (1/3)
-  (σ[0]+f*(σ[1]+(0.75 : F)*σ[2]*v+(0.6 : F)*σ[3]*v^2+σ[4]*f/2))/e
 
 /-- The printed (88) omits the lower offset of the two inner nodes. The
     carrier restores it and scales its fitted derivative basis by −5/(128π^(5/3)). -/
@@ -129,12 +278,6 @@ def inspJoin (f e pn dp mid dm : F) (s : V 3) : V 2 :=
   let linear := e*(dm-dp)-s[0]*v-s[1]*v^2-s[2]*f
   #v[e*(mid-pn-phasePseudoPN f e #v[0,linear,s[0],s[1],s[2]]),linear]
 
-/-- Pratten (96), and its primitive with zero integration constant. -/
-def ringPhase (f e rd damp a : F) (c : V 5) : V 2 :=
-  let z := (f-rd)/damp
-  #v[(c[0]+c[1]*f.pow (-1/3)+c[2]/f^2+c[3]/f^4+c[4]*a/(damp^2*(1+z^2)))/e,
-     (c[0]*f+1.5*c[1]*f.pow (2/3)-c[2]/f-c[3]/(3.0*f^3)+c[4]*a/damp*z.atan)/e]
-
 def ringPhaseGrid (low rd damp : F) : V 5 :=
   let high := rd+5*damp/4
   let w := high-low
@@ -146,13 +289,6 @@ def ringPhaseCollocation (nodes : V 5) (rd damp a : F) (c : V 5) :=
 /-- The carrier stores differences between the five ringdown data and v4. -/
 def ringFitValues (v4 d12 d24 d34 d54 : F) : V 5 :=
   #v[v4+d24+d12,v4+d24,v4+d34,v4,v4+d54]
-
-/-- Pratten (90) gives a negative Lorentzian. The native intermediate
-    derivative and its corresponding integral choose the positive sign. -/
-def intermediate (sgn f e rd damp ca : F) (b : V 5) : V 2 :=
-  let z := (f-rd)/(2*damp)
-  #v[(series (1/f) b + sgn*ca/(damp^2*(1+z^2)))/e,
-     (b[0]*f+b[1]*f.log-b[2]/f-b[3]/(2.0*f^2)-b[4]/(3.0*f^3)+sgn*2*ca/damp*z.atan)/e]
 
 def printedIntermediate := intermediate (-1)
 def carrierIntermediate := intermediate 1
@@ -170,73 +306,16 @@ def intermediateFitValues (rd4 delta2 direct2 delta3 d43 : F) : V 3 :=
   let v3 := rd4+delta3
   #v[(3*(rd4+delta2)+direct2)/4,v3,v3+d43]
 
-/- Pratten (14)–(16),(66)–(67). Real/imaginary coordinates preserve both
-   cross-polarization and Fourier signs. C=299792458 m/s, AU=149597870700 m
-   and pc=648000 AU/π are the SI/IAU conventions used by the public API. -/
-abbrev C := F × F
-abbrev Pol := C × C
-def add (a b : C) : C := (a.1+b.1,a.2+b.2)
-def scale (s : F) (a : C) : C := (s*a.1,s*a.2)
-def mul (a b : C) : C := (a.1*b.1-a.2*b.2,a.1*b.2+a.2*b.1)
-def cis (x : F) : C := (x.cos,x.sin)
-def timesI (a : C) : C := (-a.2,a.1)
 def flat (p : Pol) := [p.1.1,p.1.2,p.2.1,p.2.2]
 
-def branch (u lo hi : F) : Nat := if u ≤ lo then 0 else if u ≤ hi then 1 else 2
-def masked (f : F) : Bool := f ≤ 0
 def maskWaveform (f : F) (h : Pol) (psi : F) : List F :=
   if masked f then [0,0,0,0,0] else flat h ++ [psi]
-def spaScale (f m dist e : F) :=
-  let dsec := dist*1000000*648000*149597870700/(pi*299792458)
-  (5*e/24).sqrt*m.pow (5/6)/(pi.pow (2/3)*f.pow (7/6)*dsec)
-
-def phaseAdapter (raw : F) (reference : Option (F × F)) (f shift tc phic : F) :=
-  let (refPhase, refHz) := reference.getD (0,0)
-  raw-refPhase+shift*(f-refHz)+2*pi*f*tc-2*phic+3*pi/4
-
-def project (z : C) (i : F) : Pol :=
-  let c := i.cos
-  (scale ((1+c*c)/2) z, scale (-c) (timesI z))
-
-def polarizations (amp psi i : F) := project (scale amp (cis (-psi))) i
-
-/-- Product and chain rule of A exp(-iψ) and of the inclination multipliers. -/
-def polTangent (A ψ i dA dψ di : F) : Pol :=
-  let z := cis (-ψ)
-  let h := scale A z
-  let p := project (mul z (dA,-A*dψ)) i
-  (add p.1 (scale (-i.cos*i.sin*di) h), add p.2 (scale (i.sin*di) (timesI h)))
-
-inductive Extrinsic | distance | time | orbital | inclination
-def extrinsic (which : Extrinsic) (f dist A ψ i : F) :=
-  match which with
-  | .distance => polTangent A ψ i (-A/dist) 0 0
-  | .time => polTangent A ψ i 0 (2*pi*f) 0
-  | .orbital => polTangent A ψ i 0 (-2) 0
-  | .inclination => polTangent A ψ i 0 0 1
-
-def frequencyTangent (f m e dist shape shapeSlope phaseSlope shift tc ψ i : F) :=
-  let norm := spaScale f m dist e
-  polTangent (norm*shape) ψ i (norm*(m*shapeSlope-7*shape/(6*f))) (m*phaseSlope+shift+2*pi*tc) 0
 
 /-- Under M↦kM, f↦f/k, f_ref↦f_ref/k, t_c↦k t_c at fixed q/spins and
     distance, Mf and the complete phase are invariant. The Fourier strain
     scales by k², with the fitted dimensionful time shift scaling by k. -/
 def massScaling (k m shift : F) (h : Pol) (psi : F) : List F :=
   [k*m,k*shift] ++ flat (scale (k*k) h.1,scale (k*k) h.2) ++ [psi]
-
-def massTangent (f fref m e dist shape shapeSlope phaseSlope refSlope shift ψ i : F) : Pol × F :=
-  let norm := spaScale f m dist e
-  let dψ := m*(f*phaseSlope-fref*refSlope)+shift*(f-fref)
-  (polTangent (norm*shape) ψ i (norm*(5*shape/6+m*f*shapeSlope)) dψ 0,dψ)
-
-/-- Fixed physical f,M,D,i,t_c,φ_c and f_ref. dshape,draw,dref include all
-    coefficient, collocation, QNM and angular-spin dependence of each selected
-    smooth branch. These are explicitly supplied fit jets, not fit predictions. -/
-def intrinsicTangent (f fref m e dist shape ψ i de dshape draw dref dshift : F) : Pol × F :=
-  let norm := spaScale f m dist e
-  let dψ := draw-dref+dshift*(f-fref)
-  (polTangent (norm*shape) ψ i (norm*(dshape+shape*de/(2*e))) dψ 0,dψ)
 
 /-- Central directional differences of the independent branch expressions at
     three supplied fit samples. The analytic product rule transports their jets. -/

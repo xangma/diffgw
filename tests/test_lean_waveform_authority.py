@@ -43,7 +43,7 @@ def test_portable_waveform_targets_do_not_load_backend_or_symbolic_waveforms():
 import importlib.abc, sys
 class RejectCandidate(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path, target=None):
-        if fullname.split(".")[0] in {"torchwave", "jaxwave"} or (
+        if fullname == "diffgw_core.continuous_wave" or fullname.split(".")[0] in {"torchwave", "jaxwave"} or (
                 fullname.startswith("diffgw_reference.") and fullname != "diffgw_reference.lean_expressions"):
             raise AssertionError(f"waveform implementation used for expected values: {fullname}")
 sys.meta_path.insert(0, RejectCandidate())
@@ -52,6 +52,7 @@ from scripts import lean_phenomd_waveform_vectors as d, lean_phenomhm_waveform_v
 from scripts.phenomxas_waveform_oracle import compose
 assert lean_ppe.amplitude(55, 25, 25, 0.4, 0.5) > 1
 assert lean_cw.h0_from_gw_frequency(30, 1e-5, 1e20, 1e38) > 0
+assert lean_cw.spin_phase(1126259463, 1126259462, 1, .2, 50, -1e-9, 0, 0, phase_model="jks") > 0
 assert lean_memory.sampled_h20([0, 1], [0j, 1j], 1)[-1] > 0
 assert lean_emri.polarizations([0, 1])[-1][0] != 0
 assert all(taylor.waveform(family)["h_plus"] != 0 for family in ("circular", "spin", "tidal", "quad"))
@@ -84,6 +85,7 @@ from diffgw_reference.taylor_gradients import waveform
 from diffgw_reference.kerr_angular import spherical_harmonic
 from diffgw_reference.kerr_lean import direct_class_polarizations
 from scripts import lean_phenomd_waveform_vectors as d, lean_phenomhm_waveform_vectors as hm
+from scripts import lean_phenomhm_carrier as carrier
 from scripts.phenomxas_waveform_oracle import compose
 from tests import lean_cw, lean_emri, lean_memory, lean_ppe
 
@@ -96,13 +98,24 @@ with mp.workdps(50):
     assert mp.almosteq(jac["phase"]["tc"], 80*mp.pi)
     assert lean_ppe.multiplier(55, 30, 20, .4, .5, .001, -2, 1e24, 1e17, .2, wrt="alpha")
     assert lean_cw.h0_from_gw_frequency(50, .1, 100, 4, wrt="frequency") > 0
+    for model in ("jks", "barycentric"):
+        assert lean_cw.spin_phase(1126259463, 1126259462, 1, .2, 50, -1e-9, 0, 0,
+                                  phase_model=model, wrt="f2") > 0
     assert lean_memory.sampled_h20([0, 1], [0j, 1j], 100, sample_tangents=[0j, 1j])[-1] > 0
     assert lean_emri.polarizations([0, 60], e0=.2, wrt="e0")[-1][0]
     assert spherical_harmonic(2, 2, .7, .3, derivative="theta")
     assert all(direct_class_polarizations("frequency", 35, 0, .0003, 100, .01, 150, 20,
                                           1, 1j, derivative="distance"))
     assert any(d.strain(d.CASES[1], "smooth", .028, "coalescence", "held.mass_scale"))
+    for case in d.JOIN_REFERENCES:
+        u = d.datum(case, "high.grid")[4]
+        assert any(d.strain(case, "high", u, "reference_frequency", "reference_hz")[:2])
     assert any(hm.records()["ref.0.6"])
+    physical = carrier.expectations()
+    for i in range(len(carrier.JOIN_CASES)):
+        for direction in carrier.JOIN_DIRECTIONS:
+            for _, _, _, expected in carrier._join_rows(physical, i, direction):
+                assert any(expected[2:4]) and any(expected[6:8])  # Sum and individual mode derivatives.
     spec = compose(30, 30, 0, 0, 500)
     assert any(spec.frequency_derivatives(80, inclination=.7, tc=.003, phic=.23, f_ref_hz=35))
 """
@@ -113,18 +126,23 @@ with mp.workdps(50):
     ("artifacts", "taylorf2"), ("aligned_spin_artifacts", "taylorf2_aligned_spin"),
     ("tidal_artifacts", "taylorf2_tidal"), ("spin_quadrupole_artifacts", "taylorf2_spin_quadrupole"),
 ])
-def test_high_precision_fixtures_use_lean_derivatives(monkeypatch, module, stem):
+def test_high_precision_fixtures_use_lean_values_and_derivatives(monkeypatch, module, stem):
     from importlib import import_module
 
     import sympy as sp
 
     def reject(*args, **kwargs):
-        raise AssertionError("Taylor derivative expectations must come from Lean")
+        raise AssertionError("Taylor numerical expectations must come from Lean")
 
     monkeypatch.setattr(sp, "diff", reject)
     monkeypatch.setattr(sp.Expr, "diff", reject)
+    artifacts = import_module(f"diffgw_reference.{module}")
+    monkeypatch.setattr(artifacts.ref, "evaluate", reject)
+    for name in ("tidal_parameters", "tidal_corrections", "quadrupole_corrections"):
+        if hasattr(artifacts.ref, name):
+            monkeypatch.setattr(artifacts.ref, name, reject)
     expected = (ROOT / f"tests/data/{stem}_reference_v1.json").read_text()
-    generated = import_module(f"diffgw_reference.{module}").fixtures()
+    generated = artifacts.fixtures()
     assert json.dumps(generated, indent=2) + "\n" == expected
 
 

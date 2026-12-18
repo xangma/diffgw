@@ -4,14 +4,10 @@ Run from the repository root: python -m diffgw_reference.aligned_spin_artifacts
 [--check]. Snapshots preserve reviewed math; they are not a second oracle.
 """
 
-import argparse
-import json
-from pathlib import Path
-
 import sympy as sp
 
 from . import taylorf2_aligned_spin as ref
-from .artifacts import _waveform_snapshot
+from .artifacts import _artifact_cli, _waveform_snapshot
 
 
 CASES = (
@@ -63,23 +59,7 @@ def coefficient_table():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path.cwd(), help="DiffGW repository root")
-    parser.add_argument("--check", action="store_true", help="Fail if maintained artifacts differ")
-    args = parser.parse_args()
-    files = {
-        "docs/math/taylorf2-aligned-spin-coefficients.md": coefficient_table(),
-        "tests/data/taylorf2_aligned_spin_reference_v1.json": json.dumps(fixtures(), indent=2) + "\n",
-    }
-    for relative, content in files.items():
-        path = args.root / relative
-        if args.check:
-            if not path.is_file() or path.read_text() != content:
-                raise SystemExit(f"Reference artifact needs regeneration: {path}")
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
-        print(f"{'Checked' if args.check else 'Wrote'} {relative}")
+    _artifact_cli(__doc__, "taylorf2_aligned_spin", coefficient_table, fixtures)
 
 
 if __name__ == "__main__":

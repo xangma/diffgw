@@ -453,9 +453,10 @@ polarization's inclination factor, the scalar reference computes
 where `Psi_M=u*phi'(u)-u_ref*phi'(u_ref)
 +tshift_sec*(f-f_ref)`. The reference terms are absent when `f_ref` is
 absent. At `f=f_ref`, `Psi_M=0` exactly. A prime here means differentiation
-with respect to dimensionless `u`. These formulas apply only to smooth
-positive-frequency branch interiors; neither `f` nor `f_ref` may lie on a
-moving join. The [maintained test](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomxas_waveform_math_reference.py)
+with respect to dimensionless `u`. The closed-form numerical check uses
+positive frequencies away from moving joins. The [Lean proof](lean-proofs.md)
+also covers equality at a join for the calibrated waveform.
+The [maintained test](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomxas_waveform_math_reference.py)
 checks the similarity for both frontends at equal and unequal masses, and
 compares the closed full-carrier mass tangent against Torch/JAX automatic
 derivatives through carrier construction at unequal mass, across amplitude
@@ -468,23 +469,50 @@ independent calibration or physical accuracy.
 | `phenomxas.waveform.mass_scaling.v1` | XAS Eqs. (1), (14)–(16), (52)–(67); dimensional similarity and carrier time gauge | Both `XASCarrierState` constructors and `eval_waveform` | `test_total_mass_similarity` |
 | `phenomxas.waveform.mass_derivatives.v1` | Chain rule on the composed model and mass similarity | Full complex `d(h+,hx)/d ln M` through both native constructors | `test_native_log_total_mass_gradient`, `test_mass_phase_tangent_cancels_at_reference` |
 
-The same scalar composition also checks selected intrinsic tangents through
-the entire carrier. At `q=5`, `chi1=0.5`, `chi2=-0.3`, fixed total mass and
-physical frequency, the [intrinsic derivative test](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomxas_waveform_math_reference.py)
-uses centered shifts in each of `q`, `chi1`, and `chi2` to rebuild the
-scalar waveform from the carrier's named fit/collocation outputs. It compares
-complex plus/cross and unwrapped-phase tangents with Torch and JAX automatic
-derivatives in the inspiral, intermediate, and ringdown regions, with a fixed
-reference frequency in the intermediate phase. The separate author-asset check
-below independently verifies the underlying fit-surface derivatives. This
-composition check supplies carrier state outputs at each shifted point; it is
-therefore a check of waveform assembly and automatic differentiation, not an
-independent derivation of every state-construction derivative or a full-domain
-intrinsic accuracy bound.
+### Calibration derivatives
+
+The [Lean calibration](https://github.com/xangma/diffgw/blob/main/formal/XASCalibration.lean)
+starts from 23 empirical parameter fits and the real and imaginary $(2,2)$
+QNM fits. The QNM argument follows the fitted remnant spin. Both frequencies
+are converted to total-mass units using the radiated energy. The ISCO uses
+the capped spin. The midpoint amplitude uses the carrier spin choice
+described [below](#author-fit-surface-cross-check).
+
+The source direction moves both the basis and the targets of each system
+$A x = b$. Lean evaluates the same elimination steps on values and first
+derivatives. The [solver proof](https://github.com/xangma/diffgw/blob/main/formal/verification/XASSolveProof.lean)
+checks the original equations and differentiation of the solution when
+the pivots are nonzero. A second frequency seed supplies the slopes at
+moving joins. This includes the change of those slopes under a change
+of mass ratio or spin. Lean reconstructs all 35 entries consumed by
+the waveform, including the inverse-amplitude quartic, both phase offsets
+and the time alignment.
+
+The [intrinsic derivative test](https://github.com/xangma/diffgw/blob/main/tests/test_imrphenomxas_waveform_math_reference.py)
+compares Torch and JAX with archived Lean values and derivatives of both
+complex polarizations and the unwrapped phase.
+
+| $q$ | $(m_1,m_2)$ in $M_\odot$ | $(\chi_1,\chi_2)$ | Reference phase |
+| --- | --- | --- | --- |
+| 2 | (40, 20) | (0.75, 0.55) | 30 Hz, inspiral |
+| 3 | (90, 30) | (−0.4, −0.6) | No reference |
+| 5 | (50, 10) | (0.5, −0.3) | 132 Hz, intermediate |
+| 8 | (64, 8) | (−0.8, 0.2) | 230 Hz, ringdown |
+
+For each source, Lean selects three interior frequencies and a pair at
+$0.999 f_j$ and $1.001 f_j$ around each of the four joins $f_j$.
+The test holds those frequencies in Hz and total mass fixed while varying
+$q$, $\chi_1$ and $\chi_2$ separately. Each backend checks 44 waveform
+samples and 132 directional derivatives. The numerical pairs test both
+sides of each switch. Lean proves equality of the values and derivatives
+at the joins themselves under the [theorem assumptions](lean-proofs.md).
+The [assembly test](https://github.com/xangma/diffgw/blob/main/tests/test_lean_xas_assembly.py)
+uses neighboring author samples as a separate numerical cross-check.
+These checks do not determine the physical accuracy of the empirical fits.
 
 | Component ID | Evidence | Native relationship | Maintained check |
 | --- | --- | --- | --- |
-| `phenomxas.waveform.intrinsic_composition_derivatives.v1` | Chain rule on the composed amplitude and phase; APS fit-surface derivatives checked separately below | Full complex and unwrapped-phase tangents through both native constructors | `test_intrinsic_composition_derivatives` |
+| `phenomxas.waveform.intrinsic_composition_derivatives.v1` | Lean derivatives through the author surfaces, collocation solves and composed waveform | Full complex and unwrapped-phase tangents through both native constructors | `test_intrinsic_composition_derivatives` |
 
 ## Implementation mapping
 
@@ -515,6 +543,20 @@ The file and its formula rows are excluded from this repository and package;
 its redistribution terms remain unresolved. Run with
 `python scripts/verify_xas_author_fits.py --asset /path/to/IMRPhenomXAS_Parameter_Space_Fits_Public_Release_Candidate.m`
 in an environment with both FP64 frontends and the reference dependencies.
+
+To check the Lean results directly with the same file, run
+
+```sh
+python -S -m scripts.lean_xas_surfaces --asset /path/to/IMRPhenomXAS_Parameter_Space_Fits_Public_Release_Candidate.m
+```
+
+This reads a restricted arithmetic subset of the pinned file and passes
+expression trees to Lean. It checks the fit values and derivatives and
+runs the full waveform derivative directly from those expressions.
+Only numerical results are stored in `phenomxas_fit_jets.json` and
+`phenomxas_calibration.json`. Use `--write` to regenerate both files
+after an intentional change. The [offline checks](lean-proofs.md) need
+neither the external file nor a network connection once the tools are installed.
 
 The verifier maps all 25 non-precessing parameter-fit methods exposed by
 `XASParameterFits` to named source functions and explicit version selectors.

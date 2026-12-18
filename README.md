@@ -49,7 +49,11 @@ pip install -e ".[jax]"
 pip install -e ".[all,dev,docs]"
 ```
 
-The package ships the definitions exported from Lean, so PyTorch and JAX waveforms run without a local Lean installation. To check the proofs, run `python -m scripts.check_waveform_lean` from the repository root after completing the [optional Lean setup](docs/installation.md#optional-lean-verification).
+PyTorch and JAX waveforms run without Lean. The package includes exported
+expressions for the reference checks. To rebuild the fixtures and check both
+the waveform and derivative proofs, follow the [optional Lean setup](docs/installation.md#optional-lean-verification)
+and run `python -m scripts.run_math_reference_ci --with-lean` from the repository root.
+See [what the checks establish](docs/math/lean-proofs.md#what-the-checks-establish).
 
 ---
 

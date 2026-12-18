@@ -349,10 +349,11 @@ The tests do not qualify spinning/tidal FP32 evaluation, GPU
 execution unless explicitly run there, or physical waveform error against
 numerical relativity.
 
-Frozen high-precision values and their precision-convergence check are generated
-from this kernel. They detect unintended changes but are not independent
-scientific evidence. Exact identities, source review, and frontend comparisons
-provide different checks; none makes this reference infallible.
+The [Lean coefficient rows](https://github.com/xangma/diffgw/blob/main/formal/TaylorCoefficientRows.lean)
+supply both effective tidal parameters and the T10, T12 and T13 coefficients
+in the frozen numerical cases. The fixture generator evaluates them at 100
+and 160 decimal digits. This checks precision convergence. The independent
+scalar identities and the source review check the formulas.
 
 ## Reproduce the checks
 

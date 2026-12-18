@@ -94,6 +94,51 @@ Contributions should maintain numerical consistency between PyTorch (`torchwave`
    pip install -e ".[jax,dev]"    # JAX only
    ```
 
+### Adding or Changing a Versioned Waveform
+
+1. Start with the [specification template](docs/math/waveform-spec-template.md).
+   Pin the paper revision, equation numbers and calibration inputs. Explain
+   changes of variables, conventions and branch choices. Bump the specification
+   version when the mathematics changes. Reuse unchanged component IDs.
+2. Derive the equations in `formal/` directly from those sources. Match the
+   top-level Lean namespace to the file name so the exporter can locate it.
+   Pair each component ID with its declaration in the family's `components` list.
+   Include the list in [WaveformAuthority.components](formal/WaveformAuthority.lean)
+   and register the model and its `spec_page` in the
+   [catalog](src/diffgw_core/waveform_definitions/catalog.py). Bind the native
+   classes to the model via `definition_id`. Add new Lean modules to the
+   corresponding `lakefile.toml`.
+3. Add a source-derived relation to a proof group in
+   [check_waveform_lean.py](scripts/check_waveform_lean.py). Record the component
+   IDs, assumptions and scope. For a derivative theorem in `formal/verification/`,
+   import its module and list the theorem in the
+   [axiom audit](formal/verification/AuditDerivativeProof.lean).
+4. Export the expressions and derivatives needed by tests through
+   `WaveformAuthority.exportJson`. For numerical fixtures, register the Lean
+   generator in [check_lean_test_vectors.py](scripts/check_lean_test_vectors.py).
+   Derive expectations independently of SymPy, Torch and JAX. Identify any
+   shared tables or fitted inputs. Check both native implementations at
+   ordinary points and on each side of joins and cutoffs. Include the tests
+   in [the reference inventory](tests/math_reference_files.txt).
+
+With the [reference dependencies](docs/math/index.md#reproduce-the-cpu-qualification)
+and [pinned Lean toolchain](docs/installation.md#optional-lean-verification)
+installed, refresh only the affected outputs from the repository root.
+
+```sh
+python -S scripts/check_waveform_authority.py --write
+python -m scripts.check_waveform_lean --write-index
+PYTHONPATH=src python -S -m scripts.check_lean_test_vectors --write
+python scripts/generate_waveform_library_table.py
+python scripts/generate_waveform_coverage.py
+```
+
+Review the generated diff against the sources, then run
+`python -m scripts.run_math_reference_ci --with-lean` for the numerical checks,
+regeneration and proof audits. The [verification guide](docs/math/lean-proofs.md#reproduce-the-checks)
+also gives focused commands. Users can replay the checked-in examples without
+installing Lean.
+
 ### Running Tests
 
 We use `pytest` for automated unit, integration, and parity testing.

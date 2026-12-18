@@ -43,6 +43,9 @@ private def triaxial : Scalar :=
 private def detectorStrain (h phase : Scalar) : Scalar :=
   Radiation.helicityNumerator h (x "cosIota") (x "fplus") (x "fcross") (.cos phase) (.sin phase) / 4
 
+private def spinPhase (phase : Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar) :=
+  phase (x "dt") (x "delay") (x "frequency") (x "f1") (x "f2") (x "origin") π
+
 private def samplePolynomial : Scalar := x "linear"*x "time"+x "quadratic"*(x "time")^2
 private def linearMemory : Scalar := h20 (((x "slopeRe")^2+(x "slopeIm")^2)*(x "time"-x "start"))
 
@@ -51,6 +54,8 @@ private def kernels : List (String × Scalar) := orbitalKernels ++ [
   ("memory_edge_interior",edge 4 1),("memory_h20",h20 (x "flux")),
   ("memory_linear",linearMemory), ("sample_polynomial",samplePolynomial),
   ("memory_plus",memoryPlus (x "flux")),("memory_plus_from_h20",memoryPlus (x "h20" / h20 1)),
+  ("cw_barycentric_phase",spinPhase Radiation.barycentricPhase),
+  ("cw_jks_phase",spinPhase Radiation.jksPhase),
   ("cw_h0",triaxial), ("cw_strain",detectorStrain (x "h0") (x "phase")),
   ("cw_h1_fixed_h0",detectorStrain (x "h0") DetectorAuthority.delayPhase),
   ("cw_h1_triaxial",detectorStrain triaxial DetectorAuthority.delayPhase)]

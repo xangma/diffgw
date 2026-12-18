@@ -12,10 +12,12 @@ GENERATORS = (
     "lean_phenomd_waveform_vectors",
     "lean_phenomd_component_vectors",
     "lean_phenomhm_carrier",
+    "lean_phenomhm_boundaries",
     "lean_phenomhm_waveform_vectors",
     "lean_phenomhm_component_vectors",
     "lean_phenomxas_expressions",
     "lean_phenomxas_probes",
+    "lean_xas_calibration",
 )
 
 

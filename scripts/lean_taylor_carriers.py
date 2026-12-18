@@ -21,15 +21,12 @@ from functools import cache
 from importlib import import_module
 import json
 import math
-from pathlib import Path
-import shutil
 import subprocess
-from tempfile import TemporaryDirectory
 
 from diffgw_core.constants import C_SI, MPC_SI, MSUN_SEC
+from scripts.check_waveform_authority import FORMAL, standalone_build
 
 
-FORMAL = Path(__file__).resolve().parents[1] / "formal"
 MODES = ((2, 2), (2, 1), (3, 1), (3, 2), (3, 3), (4, 2), (4, 3), (4, 4))
 FAMILIES = {
     "circular": "taylorf2",
@@ -269,16 +266,11 @@ def _checked_tape(name, expressions):
 
 
 def _run_lean(selected, formal, equations=False):
-    with TemporaryDirectory(prefix="diffgw-taylor-") as tmp:
-        staging = Path(tmp)
-        for path in (*formal.glob("*.lean"), formal / "lakefile.toml", formal / "lean-toolchain"):
-            shutil.copyfile(path, staging / path.name)
-        lake = ["elan", "run", (formal / "lean-toolchain").read_text().strip(), "lake"]
-        targets = ["+PhysicalTaylorAuthority"]
-        if equations:
-            targets.extend(["+ExpressionDerivative", "+SourceCompositions"])
-        subprocess.run([*lake, "build", *targets], cwd=staging, check=True,
-                       stdout=subprocess.DEVNULL)
+    targets = ["+PhysicalTaylorAuthority"]
+    if equations:
+        targets.extend(["+ExpressionDerivative", "+SourceCompositions", "+TaylorCoefficientRows",
+                        "+TaylorModeRows", "+TaylorQuadRows"])
+    with standalone_build(*targets, formal=formal) as (lake, staging):
         result = subprocess.run([*lake, "env", "lean", "-DwarningAsError=true", "--stdin"],
                                 input=lean_program(selected), cwd=staging, text=True, capture_output=True)
         if result.returncode or result.stderr:

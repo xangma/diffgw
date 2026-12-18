@@ -12,6 +12,8 @@ def pytest_addoption(parser):
     group = parser.getgroup("mathematical reference")
     group.addoption("--require-math-reference", action="store_true",
                     help="Require all math reference tests, both backends, and no skips/xfails.")
+    group.addoption("--require-selected-reference", action="store_true",
+                    help="Require every test in explicitly listed reference files (CI shards and PR checks).")
     group.addoption("--with-lean", action="store_true",
                     help="Run the optional proof checks with the locally installed pinned Lean toolchain.")
     group.addoption("--reference-device", choices=("cpu", "cuda", "mps"), default="cpu",
@@ -35,7 +37,7 @@ def lean_toolchain(pytestconfig):
 
 
 def pytest_configure(config):
-    if config.getoption("--require-math-reference"):
+    if config.getoption("--require-math-reference") or config.getoption("--require-selected-reference"):
         config.pluginmanager.register(MathReferenceGate(config), "math-reference-gate")
 
 
@@ -70,6 +72,14 @@ class MathReferenceGate:
     def __init__(self, config):
         self.config = config
         self.files = set(math_reference_files(config.rootpath, with_lean=config.getoption("--with-lean")))
+        self.label = "math reference"
+        if config.getoption("--require-selected-reference"):
+            if config.getoption("--require-math-reference"):
+                raise pytest.UsageError("Cannot narrow a full math reference run")
+            if not config.args or not set(config.args) <= self.files:
+                raise pytest.UsageError("List complete files from the math reference inventory")
+            self.files = set(config.args)
+            self.label = "selected reference"
         self.selected = set()
         self.passed = set()
         self.disallowed = set()
@@ -121,7 +131,7 @@ class MathReferenceGate:
 
     def pytest_terminal_summary(self, terminalreporter):
         terminalreporter.write_sep(
-            "=", f"math reference: {len(self.passed)}/{len(self.selected)} passed; "
+            "=", f"{self.label}: {len(self.passed)}/{len(self.selected)} passed; "
             f"{len(self.disallowed)} skipped/xfail; {len(self.deselected)} deselected"
         )
 

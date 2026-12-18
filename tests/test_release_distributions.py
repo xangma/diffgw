@@ -38,6 +38,39 @@ def _inspect_member(name, content):
         assert not definitions.intersection(PROTOTYPE_SYMBOLS), name
 
 
+def test_derivative_proof_cache_includes_imports_from_each_source(tmp_path, monkeypatch):
+    from scripts import check_derivative_proof as checker
+
+    mathlib = tmp_path / ".lake/packages/mathlib"
+    shared = mathlib / "Mathlib/Tactic/Ring.lean"
+    extra = mathlib / "Mathlib/Analysis/SpecialFunctions/Trigonometric/Deriv.lean"
+    sources = {
+        "AuditDerivativeProof.lean": [tmp_path / "WaveformDerivativeProof.lean"],
+        "WaveformDerivativeProof.lean": [shared],
+        "AdditionalProof.lean": [extra, shared],
+    }
+    for name in sources:
+        (tmp_path / name).touch()
+
+    lake_calls = []
+
+    def source_deps(args, *, cwd, env, text):
+        assert cwd == tmp_path
+        if args == ["lake", "env"]:
+            lake_calls.append(args)
+            return "LEAN_SRC_PATH=/some/path=with_equals\n"
+        assert args[:-1] == ["lean", "--src-deps"]
+        assert env["LEAN_SRC_PATH"] == "/some/path=with_equals"
+        return "\n".join(map(str, sources[args[-1]]))
+
+    monkeypatch.setattr(checker, "PROJECT", tmp_path)
+    monkeypatch.setattr(checker.subprocess, "check_output", source_deps)
+    assert checker.mathlib_imports(["lake"], {}) == [
+        "Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv", "Mathlib.Tactic.Ring",
+    ]
+    assert len(lake_calls) == 1
+
+
 def test_release_archives_exclude_unvalidated_models(tmp_path):
     # build is a required dev dependency: this gate must fail rather than skip
     # when the release validation environment is incomplete.
@@ -97,7 +130,7 @@ assert values["h_plus"] and almosteq(jac["h_plus"]["D_sec"], -values["h_plus"]/1
             ROOT / "src" / gradient_path,
             ROOT / "formal/lakefile.toml", ROOT / "scripts/check_waveform_authority.py",
             *sorted((ROOT / "formal").glob("*.lean")), ROOT / "formal/lean-toolchain",
-            ROOT / "formal/verification/WaveformDerivativeProof.lean", ROOT / "formal/verification/AuditDerivativeProof.lean",
+            *sorted((ROOT / "formal/verification").glob("*.lean")),
             ROOT / "formal/verification/lakefile.toml", ROOT / "formal/verification/lake-manifest.json",
             ROOT / "formal/verification/lean-toolchain", ROOT / "scripts/check_derivative_proof.py",
             ROOT / "scripts/check_waveform_lean.py", ROOT / "scripts/check_taylorf2_lean.py",
