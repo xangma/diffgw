@@ -21,6 +21,15 @@ energy and radiated flux. That relation can detect a shared phase error even if
 the three Python implementations agree.
 [Buonanno et al., Eqs. (3.1–3.3), (3.14–3.18)](https://arxiv.org/pdf/0907.0700v1)
 
+The [family checker](https://github.com/xangma/diffgw/blob/main/scripts/check_waveform_lean.py)
+uses SymPy to construct some of the expressions Lean checks. For example,
+it extracts the [TaylorF2 phase coefficients](https://github.com/xangma/diffgw/blob/main/scripts/lean_taylorf2_family.py)
+from the scalar reference and checks them against the balance relation
+defined in Lean. The [standalone export](../lean.md#check-the-exported-definitions)
+and [test-vector generators](https://github.com/xangma/diffgw/blob/main/tests/test_lean_vector_regeneration.py)
+run without SymPy or either tensor backend. They can share input data such
+as physical constants and QNM tables with the implementations under test.
+
 Lean also exports the Taylor coefficient and derivative expressions.
 [Python evaluates them](https://github.com/xangma/diffgw/blob/main/src/diffgw_reference/taylor_gradients.py)
 with mpmath to regenerate 65-significant-digit fixtures. SymPy renders exact
@@ -426,7 +435,8 @@ dh_plus_dm1 = jac["h_plus"]["mass1"]
 ```
 
 To check the XAS calibration and its effect on the waveform using the
-archived inputs, run the first command. To reproduce the numerical inputs
+archived inputs, run the first command with the pinned Lean toolchain
+and the CPU qualification dependencies. To reproduce the numerical inputs
 and waveform derivatives directly from the [pinned APS file](imrphenomxas.md#author-fit-surface-cross-check),
 run the second command. It checks the SHA-256 digest before translating
 the selected expressions for Lean and needs only the Python standard
@@ -454,10 +464,14 @@ python -m scripts.lean_taylor_carriers --native all
 
 Each table links component IDs to the declarations in the checked-in source.
 The *Exact relations* column counts the catalog theorems that explicitly name
-that ID for this model. A dash means there is no such entry. The independent
-[derivative audit](https://github.com/xangma/diffgw/blob/main/formal/verification/AuditDerivativeProof.lean)
-also checks results about whole expressions and parameter paths. Its list is
-separate from the component counts.
+that ID for this model. A dash means there is no such entry.
+
+In `0.1.0rc1`, the 88 catalog theorems name 90 distinct component IDs.
+The [family index](https://github.com/xangma/diffgw/blob/main/src/diffgw_core/waveform_definitions/lean_evidence.json)
+supplies 86 theorems. The [TaylorF2 catalog entry](#lean-taylorf2-theorems)
+also includes one of the three 1PN checks and the frequency derivative of
+the restricted amplitude. The [derivative audit](https://github.com/xangma/diffgw/blob/main/formal/verification/AuditDerivativeProof.lean)
+covers additional results about whole expressions and parameter paths.
 
 <!-- BEGIN GENERATED LEAN THEOREMS -->
 

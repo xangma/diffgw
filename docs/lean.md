@@ -53,14 +53,19 @@ python -S scripts/check_waveform_authority.py
 
 The checker builds the Lean library in a temporary directory and compares
 the exported definitions with the packaged copy. For `0.1.0rc1`, expect
-171 components across 14 waveform specifications. The `-S` flag keeps
-third-party Python packages out of this check.
+171 distinct component IDs across 14 waveform specifications. A component
+can appear in several specifications. This check verifies the ID mapping
+and the contents of the export. The `-S` flag keeps third-party Python
+packages out of this check.
 
 ## Verify the theorems
 
-The first command below checks the waveform-specific statements against
-the packaged index. The second prints the Lean input for one family so
-you can inspect the assumptions. Run both with the reference extra installed.
+With the `reference` extra installed, the first command checks the family
+theorems, audits their axioms and compares the results with the packaged
+index. It also checks three TaylorF2 relations at first post-Newtonian
+order (1PN). The second command prints the Lean input for one family so
+you can inspect the assumptions. These checks use SymPy to translate
+scalar reference expressions into Lean.
 
 ```sh
 python -m scripts.check_waveform_lean
@@ -78,6 +83,9 @@ python -S -m scripts.check_derivative_proof
 Read the [theorem catalog](math/lean-proofs.md#catalog-by-waveform) for the
 component IDs, domains and assumptions. The [derivative proof guide](math/lean-proofs.md#derivatives-of-exported-expressions)
 explains the treatment of smooth branches, fitted inputs and joins.
+The proofs concern the stated mathematical relations. Floating-point
+agreement requires numerical checks, and [physical accuracy](validation.md#waveform-agreement-and-physical-validation)
+requires independent observations or simulations.
 
 ## Compare both frontends
 

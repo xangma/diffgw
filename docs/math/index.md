@@ -69,16 +69,16 @@ model pages' identity, Lean links and option tables.
 | [IMRPhenomXHM (3,2) spheroidal ringdown phase, `xhm.phase.32.spheroidal-ringdown-shape.v1`](imrphenomxhm-32-spheroidal-ringdown-phase.md) | Eqs. (46)–(47) phase and derivative on supplied QNM frequencies and coefficients, with scalar/Torch/JAX values and full Jacobians | Four-target Eq. (48) calibration, Eq. (49)–(50) fitted alignment inputs, exceptional `(3,2)` cuts, and complete mode qualification |
 | [IMRPhenomXHM (3,2) spheroidal alignment, `xhm.phase.32.spheroidal-alignment.v1`](imrphenomxhm-32-spheroidal-alignment.md) | Eqs. (49)–(50) alignment algebra at author-notebook reference frequencies on supplied fit targets, with scalar/Torch/JAX values and full Jacobians | Four-target Eq. (48) calibration, fitted alignment surfaces, exceptional `(3,2)` cuts, and complete mode qualification |
 | [IMRPhenomXHM (3,2) four-target ringdown phase solve, `xhm.phase.32.spheroidal-four-target-solve.v1`](imrphenomxhm-32-four-target-ringdown-phase.md) | Eq. (48) linear solve at four published nodes with supplied derivative targets; scalar and standalone Torch/JAX coefficient and Jacobian checks, with rank and conditioning diagnostics | Target fit surfaces, production three-target calibration, exceptional `(3,2)` cuts, and complete mode qualification |
-| [KerrRingdown direct-class physical-energy 220, `kerr-ringdown-220-energy-direct-class/v1`](kerr-ringdown-direct-class.md) | Source-backed independent QNM and spectral angular factors composed with energy amplitude into causal TD/FD polarizations; two selected whole-waveform Torch/JAX checks and extrinsic derivatives | Direct-class public-binary mismatch, dispatcher and other options/modes, intrinsic JAX spin gradient, excitation physics, and domain-wide validation |
+| [KerrRingdown direct-class physical-energy 220, `kerr-ringdown-220-energy-direct-class/v1`](kerr-ringdown-direct-class.md) | Source-backed independent QNM and spectral angular factors composed with energy amplitude into causal TD/FD polarizations; two selected whole-waveform Torch/JAX checks and extrinsic derivatives | Direct-class public-binary mismatch, other modes and options, spin derivatives of this physical-energy case, excitation physics and domain-wide validation |
 | [ContinuousWave H1 direct class, `cw-h1-direct-class/v3`](continuous-wave-direct-class.md) | Monochromatic and spin-down 2f strain at H1, two amplitude routes and source derivatives for the delayed cubic and first-order JKS phase | Other sites, full-precision survey, UT1, ephemeris, external binary and physical validation |
 | [Kerr 220 energy carrier, `kerr-220-energy-carrier-conditional/v1`](kerr-ringdown.md) | Scalar energy, causal mode and mirror, and Fourier transform on supplied inputs | The [compatibility cutoff](kerr-ringdown-public-clean-gate.md) differs from the converged solution. Excitation physics and other modes remain outside scope. |
 | [Kerr 220 source-spectral angular composition, `kerr-220-source-spectral-angular-composition/v1`](kerr-ringdown-source-angular-gate.md) | Independent QNM, angular and TD/FD checks of the direct default on three spins. Separate signed-spin derivative and dispatcher checks. | Binary parity for the spectral convention, other modes and domain-wide validation |
-| [Kerr angular projection, `kerr-angular-projection-scalar/v1`](kerr-angular-projection.md) | Independent scalar spherical and spheroidal angular factors, selected eigenvalues, and angle derivatives checked against Torch/JAX; Torch real-oblateness derivative | JAX oblateness gradient, all supported modes, angular-series stopping rule, and domain-wide validation |
+| [Kerr angular projection, `kerr-angular-projection-scalar/v1`](kerr-angular-projection.md) | Independent scalar checks of spherical and spheroidal factors, selected eigenvalues, angle derivatives and derivatives with respect to the real part of the oblateness in Torch and JAX | Other modes, angular-series stopping rule and domain-wide validation |
 | [Kerr selected 220 QNM inputs](kerr-qnm-scalar-qualification.md) | Independent radial continued-fraction frequency and angular eigenvalue checks, including selected spin derivatives, against Torch/JAX | Near-extremal spins, other modes and overtones, domain-wide validation |
 | [Dominant-pair nonlinear memory, `memory.dominant_22/v1`](memory-dominant-22.md) | Favata's symmetric ±22 full plus pattern, its $h_{20}$ projection, and selected Torch/JAX values and derivatives with explicit SI distance | General mode-pair coupling, waveform generation, legacy polarization-only carrier, prior-history offset and physical validation |
 | [MemoryWaveform22Direct, `memory-dominant-22-direct-class/v1`](memory-dominant-22-direct-class.md) | Scoped direct-class `evaluate_22` route with independent sampled-grid scalar comparison | Legacy class call, arbitrary-mode coupling, external same-model comparison, and physical validation |
-| [EMRI prototype leading Peters flux, `emri.flux.peters_leading.v1`](emri-kludge.md) | Source-derived `p,e` secular rates and CPU float64 Torch/JAX checks; research-only component | Generic Kerr orbit, harmonic and LISA TDI response; full EMRI waveform qualification |
-| [ppE inspiral amplitude, phase and dispersion](ppe-phase-dispersion.md) | Separate amplitude `v1` and phase/dispersion `v1` scalar checks against Torch/JAX; a scoped real-TaylorF2 inspiral ratio and derivative gate on len | Merger/ringdown branches, absolute carrier fidelity, and wider cosmologies |
+| [NewtonianEccentricEMRI, `emri-newtonian-eccentric-quadrupole/v1`](emri-kludge.md) | Peters evolution, a finite harmonic sum and both polarizations for a fixed observer. The older `EMRIKludge` shares only the checked leading flux. | Generic Kerr orbits, long-duration accuracy and LISA response |
+| [ppE inspiral amplitude, phase and dispersion, `ppe-supported-equations/v2`](ppe-phase-dispersion.md) | Inspiral amplitude and phase, massive-graviton dispersion, polarization ratios and selected derivatives in Torch and JAX | Merger/ringdown branches, absolute carrier fidelity, and wider cosmologies |
 | Other waveform families | No executable specification yet | Further family-by-family slices |
 
 The Kerr carrier has separate, bounded input evidence for
@@ -94,16 +94,16 @@ from published analytic results. Corrections that change numerical meaning need
 a new specification version and an explanation of the difference.
 
 The Lean declaration gives the versioned component's mathematical definition.
-The frontend tests take their expected values and derivatives from Lean-exported
-equations or checked-in Lean evaluations. The CPU run also compares
-independent scalar implementations and external data where available.
-Lean differentiates the TaylorF2 equations and exports the arithmetic for their
-parameter and frequency derivatives. The Python tests evaluate those derivatives
-at the requested precision. SymPy also checks identities in the scalar implementations. Research-only models
-outside the versioned catalog retain their documented reference tests.
-TaylorF2's coefficient table is generated from the scalar
-reference. Its traceability map links paper equations, reference functions,
-frontend functions and maintained tests. [Component traceability](taylorf2.md#component-traceability)
+The CPU tests compare the native frontends with [Lean exports](lean-proofs.md#what-the-checks-establish),
+independent scalar calculations and external data where available. The
+source of an expected value matters. For TaylorF2, mpmath evaluates the
+exported arithmetic for waveform values and derivatives. SymPy renders
+the scalar reference's coefficient table and supplies expressions for
+separate identity checks. Research components outside the catalog have
+their own reference tests.
+
+The [TaylorF2 traceability map](taylorf2.md#component-traceability) links
+paper equations, reference functions, frontend functions and maintained tests.
 Structural tests detect missing IDs, dangling links, coefficient-order drift,
 and stale rendered documentation without importing either frontend.
 The [aligned-spin map](taylorf2-aligned-spin.md#component-traceability) retains

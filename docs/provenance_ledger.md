@@ -1,10 +1,12 @@
-# TorchWave Literature Provenance and Coefficient Ledger
+# diffGW sources and calibration data
 
-This document records mathematical sources, asset provenance, and calibration
-provenance in TorchWave. Model-specific comparisons with LALSimulation are
-recorded on [Differences from LAL](comparison.md#model-specific-differences).
-Numerical agreement, physical calibration and software/data provenance are separate
-claims; evidence for one does not establish the others.
+<a id="torchwave-literature-provenance-and-coefficient-ledger"></a>
+
+Use this ledger to trace a model's equations, fitted coefficients and data
+to their sources. The [versioned specifications](waveforms/index.md) describe
+the mathematical scope. For numerical results see the
+[LAL comparisons](comparison.md#model-specific-differences-from-lal) and
+[physical validation](validation.md#waveform-agreement-and-physical-validation).
 
 ## 1. Source and Validation Policy
 
@@ -40,7 +42,19 @@ not validation of the retained official ROM or surviving equation components.
 [frozen-source]: https://github.com/xangma/diffgw/blob/0be15a5b80dd5383da054165f6834461798d70dc/docs/reviews/2026-09-13-parity-review/verification/reference-contracts-checkpoint3/source-record.json
 
 ### 2.1 TaylorF2 (Inspiral Aligned-Spin with Tides)
-- **Executable mathematical reference**: The [nonspinning 3.5PN specification](math/taylorf2.md), [aligned-spin black-hole extension](math/taylorf2-aligned-spin.md), [adiabatic quadrupolar tidal extension](math/taylorf2-tidal.md), and [spin-induced quadrupole extension](math/taylorf2-spin-quadrupole.md) connect equation-level sources, explicit conventions, independent SymPy/mpmath expressions, and Torch/JAX coefficient, waveform, and derivative checks. Each extension reuses unchanged baseline components and restricted amplitude. The last two add 5PN/6PN/6.5PN electric tidal and non-Kerr 2PN/3PN/3.5PN spin-quadrupole phase terms. Independent spin-induced octupoles, spin-tidal couplings, magnetic/dynamical tides, absorption, amplitude corrections, and termination remain outside these specifications.
+- **Executable mathematics.** The [nonspinning 3.5PN specification](math/taylorf2.md)
+  and its [aligned-spin](math/taylorf2-aligned-spin.md),
+  [adiabatic tidal](math/taylorf2-tidal.md) and
+  [spin-induced quadrupole](math/taylorf2-spin-quadrupole.md) extensions
+  share a restricted amplitude. The frontend tests evaluate
+  [Lean exports](lean.md) for expected values and derivatives. SymPy binds
+  inputs to the exported value expressions. The derivative programs contain
+  the arithmetic derived in Lean.
+- **Scope.** The tidal extension adds 5PN, 6PN and 6.5PN electric tidal
+  phase terms. The quadrupole extension adds non-Kerr spin-quadrupole terms
+  at 2PN, 3PN and 3.5PN. Independent spin-induced octupoles, spin-tidal
+  couplings, magnetic and dynamical tides, absorption, amplitude corrections
+  and termination remain outside these specifications.
 - **Primary References**:
   - Buonanno, Iyer, Ochsner, Pan, Sathyaprakash (2009), *Comparison of post-Newtonian templates for compact binary inspiral signals in gravitational-wave detectors*, Phys. Rev. D 80, 084043 ([DOI:10.1103/PhysRevD.80.084043](https://doi.org/10.1103/PhysRevD.80.084043))
   - Mishra, Kela, Arun, Faye (2016), *Ready-to-use post-Newtonian gravitational waveforms for binary black holes with non-precessing spins: An update*, Phys. Rev. D 93, 084054 ([DOI:10.1103/PhysRevD.93.084054](https://doi.org/10.1103/PhysRevD.93.084054))
@@ -70,7 +84,18 @@ not validation of the retained official ROM or surviving equation components.
   - Huerta et al. (2014), *Accurate and efficient waveforms for compact binaries on eccentric orbits*, Phys. Rev. D 90, 084016 ([DOI:10.1103/PhysRevD.90.084016](https://doi.org/10.1103/PhysRevD.90.084016))
 - **Mathematical Form**:
   $$\Delta\Psi_{\rm paper}(f) = -\frac{2355}{1462}\frac{3}{128\eta v^5}e_0^2\left(\frac{v_0}{v}\right)^{19/3}P_{3\rm PN}(v,v_0,\eta).$$
-  Equation (6.26) of Moore et al. (2016) gives the eccentric SPA term, including mixed powers of $v$ and $v_0$; Eqs. (4.17)–(4.18) concern the preceding eccentricity evolution. The native waveform subtracts $\Delta\Psi_{\rm paper}(f_{\rm ref})$ to set its explicit reference-frequency gauge. This subtraction is a project convention, not part of Eq. (6.26). The [phase component specification](math/taylorf2-eccentric-phase.md) and independent SymPy/mpmath reference check each PN truncation against Torch and JAX CPU float64 and test distinct $f_{0,\rm ecc}$ and $f_{\rm ref}$ through both polarization quotients. The named `tests/test_taylorf2_eccentric_math_reference.py` module enters the strict math inventory automatically; the [execution receipt](validation/taylorf2_eccentric_phase_20260927.md) records the focused gate. The [versioned nonspinning amplitude-off composition](math/taylorf2-eccentric.md) reuses the qualified TaylorF2 carrier. The optional native amplitude factor is a project option whose primary derivation remains pending and is outside this slice.
+  Equation (6.26) of Moore et al. (2016) gives the eccentric SPA term with
+  mixed powers of $v$ and $v_0$. Equations (4.17)–(4.18) describe the
+  preceding eccentricity evolution. The native waveform additionally subtracts
+  $\Delta\Psi_{\rm paper}(f_{\rm ref})$ to set the project's reference phase.
+- **Numerical checks.** `tests/test_taylorf2_eccentric_math_reference.py`
+  compares each [phase truncation](math/taylorf2-eccentric-phase.md) with
+  Lean expressions on both CPU frontends in float64. Polarization ratios
+  test distinct $f_{0,\rm ecc}$ and $f_{\rm ref}$. The
+  [September comparison](validation/taylorf2_eccentric_phase_20260927.md)
+  records the earlier checks. The [nonspinning composition](math/taylorf2-eccentric.md)
+  reuses the TaylorF2 carrier with the optional amplitude correction disabled.
+  The derivation of that correction remains open.
 - **Reference Frequency Priority**:
   $f_{0,\rm ecc}$ resolves from an explicit value, then $f_{\rm lower}$, then a positive $f_{\rm ref}$, then the lowest positive frequency-grid sample (20 Hz if none exists). The final grid fallback makes the result dependent on the supplied positive grid.
 - **Verification Result**:
@@ -137,7 +162,11 @@ not validation of the retained official ROM or surviving equation components.
 - **Eight leading amplitudes:** [Mezzasoma and Yunes (2022), Eqs. (20)–(21i), (23)–(30)](https://arxiv.org/html/2203.15934) supply all eight modes. [Mishra et al. (2016), Eqs. (9)–(12h)](https://arxiv.org/html/1601.05588) provide a second leading-order derivation. Their opposite Fourier and tetrad conventions require the explicit adapter recorded in the [mathematical specification](math/taylorf2-hm.md).
 - **Author-supplement composition checks:** the arXiv v1 source for Mishra et al. includes `supl-mkaf16.m`, a Mathematica-readable author asset with all eight relevant `H[l,m]` definitions and `TF28Phasing`. `tests/data/generate_taylorf2_hm_mishra2016_samples.py` verifies the source bundle SHA256 `f0b6c6810da95f45141dbb9f0c5cccec0ba0742f60b836dba7698c90a25d5154` and member SHA256 `501ea53c29b77e061585540b9ccfd69a4cd0283e805ea1e9c24c38800e627a70`, extracts each lowest nonspinning PN term, and retains the normalized nonspinning phase without native imports. `tests/test_taylorf2_hm_author_supplement_math_reference.py` keeps the original all-eight amplitude-ratio gate, checks signed absolute raw modes using $h^{\rm native}_{\ell,-m}=e^{i\pi(m-3)/2}h^{\rm Mishra}_{\ell,m}$, and composes them with García-Quirós et al. Eqs. (8)–(9) to check both frontends' per-mode and summed complex polarizations directly at two orientations.
 - **Supplement redistribution:** the frozen normalized `TF28Phasing` is a transformed expression from the author supplement, not an independently authored numerical result. No explicit downstream redistribution or MIT grant was located in the paper, arXiv metadata, or source bundle. It is therefore identified as third-party-derived verification material with unresolved terms; the repository MIT grant does not extend to it.
-- **Paper and scalar checks:** `tests/test_taylorf2_hm_paper_math_reference.py` reconstructs the raw carrier independently from both polarizations and checks the published phase identities for every mode in both frontends. `tests/test_taylorf2_hm_math_reference.py` separately checks the complete declared composition against the versioned SymPy/mpmath kernel.
+- **Paper and scalar checks.** `tests/test_taylorf2_hm_paper_math_reference.py`
+  reconstructs the raw carrier from both polarizations and checks the
+  published phase identities for every mode in both frontends.
+  `tests/test_taylorf2_hm_math_reference.py` compares each mode and their
+  sum with Lean expressions and checks selected angular and mass derivatives.
 - **External boundary:** pinned LALSuite 7.26.15 independently checks all supported $\pm m$ spin-weighted harmonics. Its public TaylorF2 function returns one carrier, mode-array metadata does not resolve modes, and the public FD-mode dispatcher rejects TaylorF2. The frozen external waveform case therefore remains $(2,2)$-only.
 - **Unresolved:** the author supplement is symbolic input parsed by this project, not an independently maintained executable or numerical series for the native negative-$m$ complex waveform. Its source-composed gate is leading, nonspinning, unwindowed, positive-frequency, and uses `f_ref=None`; projection is supplied independently by García-Quirós et al. It does not cover aligned-spin composition, reference-frequency subtraction, or per-mode cutoff. The [2026-09-25 composed-oracle audit](validation/taylorf2_hm_composed_oracle_20260925.json) and [2026-09-26 oracle-search receipt](validation/taylorf2-hm-oracle-search-20260926.md) found no public same-model release that combines those features: the external `WF4Py`/`gwfast` implementations are dominant-mode only, while locally extending the supplement would reproduce the project-defined composition rather than create independent numerical evidence. The receipts record the exact release contract and strict no-alignment threshold needed for closure. Exact all-mode external numerical parity and physical validation therefore remain unavailable; the source-composed check, scalar agreement, Torch/JAX parity, external angular agreement, and dominant-mode external parity are not substitutes for those gates.
 
@@ -228,7 +257,12 @@ not validation of the retained official ROM or surviving equation components.
 - **Mathematical Form**:
   - **Radial Equation**: Spin $-2$ Kerr radial Teukolsky continued fractions solved via Cook & Zalutskiy Eqs. (23)–(44) with high-order asymptotic remainder conditioning.
   - **Angular Eigenvalues**: Computed via spectral matrix diagonalization of Cook & Zalutskiy Eqs. (49)–(56), supporting exact spherical branches and continuous branch continuation.
-  - The [independent angular projection check](math/kerr-angular-projection.md) uses SymPy Wigner-$d$ functions and mpmath quadrature/eigensolutions to verify selected Torch/JAX spherical and complex-oblateness spheroidal projection values and angle derivatives. The JAX spheroidal $c$ derivative and a full mode-domain qualification remain open.
+  - The [angular projection checks](math/kerr-angular-projection.md) use
+    Lean's finite Wigner sums and mpmath quadrature and eigensolutions.
+    A separate SymPy calculation checks the spherical basis. Both backends
+    test angle derivatives and selected derivatives with respect to the real
+    part of the oblateness $c$. The JAX continuation tests cover the $(2,2)$
+    mode at $c=1.5$ and $c=1.9-0.25i$. Other modes and points need separate checks.
   - **Full Kerr Table Generator** (`torchwave.qnm.generate` / `torchwave-generate-qnm`): Generates all 16 positive-$m$ and negative-$m$ low overtones up to $n=2$ across $a \in [0, 0.99999]$ using adaptive degree-5 interpolating splines (`src/torchwave/approximants/kerr_qnm_generated.py`).
   - The Torch and JAX signed-spin 220 evaluators select the positive-$m$ branch at zero spin. Their branch masks preserve its independent-root derivative there without changing the spline coefficients or values.
   - **London $N=61$ Polynomial Fitter** (`torchwave.qnm.london` / `torchwave-generate-london-qnm`): Solves the explicitly declared, hypothesized $N=61$ grid $a = 0.995\sin\theta$ and fits clean-room complex polynomials for higher-harmonic ringdown models (`src/diffgw_core/hm_qnm_n61_data.py`, with independent Torch/JAX evaluators). The polynomial form follows London & Fauchon-Jones ([arXiv:1810.03550v2](https://arxiv.org/abs/1810.03550v2), Eqs. (19)–(21)). The [six-mode off-grid gate](math/imrphenomhm-qnm-n61-offgrid.md) checks this named runtime artifact against fresh Kerr roots without asserting that the grid or coefficients reproduce historical author data.

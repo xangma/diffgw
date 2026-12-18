@@ -1,21 +1,23 @@
-# Tutorial 3: NUTS API walkthrough
+# Walk through the native PyTorch NUTS API
 
-This tutorial illustrates an inference workflow with a synthetic signal: approximate **relative binning**, gradient-based optimization, and **NUTS** sampling. The short run demonstrates the API; it is not a validated detector-noise simulation or a converged parameter-estimation result. The excerpts below use the parameter bounds, scaled coordinates, and `log_posterior` defined in the companion script. Despite that function's name, its finite out-of-range penalty does not define a proper uniform box prior; specify a proper prior before interpreting samples as a posterior.
+This example uses TaylorF2 to demonstrate relative binning, Adam optimization
+and the No-U-Turn Sampler (NUTS). To estimate masses with a normalized prior
+and a dense detector likelihood, start with the
+[public parameter estimation tutorial](04_public_parameter_estimation.md)
+for PyTorch or JAX.
 
-> [!TIP]
-> A complete, runnable Python script companion for this tutorial is located at [`examples/03_parameter_estimation_nuts.py`](../../examples/03_parameter_estimation_nuts.py).
+[Install the PyTorch extra](../installation.md) and run the blocks below
+in order. From a Git checkout, you can also run the
+[companion script](../../examples/03_parameter_estimation_nuts.py) with
+`python examples/03_parameter_estimation_nuts.py`.
 
----
+## Generate the synthetic signal
 
-## 1. Relative Binning Likelihood
-
-Direct evaluation of the Whittle likelihood requires generating $h(f)$ across dense frequency grids ($N \sim 10^3 \to 10^5$ points) on every MCMC proposal step.
-
-[**Relative Binning** (Zackay et al. 2018)](https://arxiv.org/abs/1806.08792) factors the test waveform $h(f; \theta)$ into a smooth ratio relative to a fiducial reference $h_0(f)$:
-
-$$r(f; \theta) = \frac{h(f; \theta)}{h_0(f)} \approx r_0(f_b) + r_1(f_b)(f - f_b)$$
-
-When the candidate is sufficiently close to a suitable fiducial waveform, $r(f)$ can vary slowly enough for this approximation. The bin count controls a workload-dependent accuracy/cost tradeoff. This example chooses 20 bins; validate dense-versus-binned log-likelihood and gradient errors over the intended parameter region before inference. No speed factor or error bound follows from the bin count alone.
+The injection has chirp mass $\mathcal M=28.16$ solar masses and symmetric
+mass ratio $\eta=0.248$. We convert these to component masses, generate
+the plus polarization at 400 Mpc and add a small real Gaussian perturbation.
+`H1` labels a single data stream. This example omits detector projection
+and a full complex detector-noise simulation.
 
 ```python
 import torch
@@ -23,38 +25,78 @@ from torchwave.approximants import TaylorF2
 from torchwave.detectors import aLIGOZeroDetHighPower
 from torchwave.inference import RelativeBinningLikelihood
 
+torch.manual_seed(42)
 f_dense = torch.linspace(30.0, 200.0, 1024, dtype=torch.float64)
 df = float(f_dense[1] - f_dense[0])
 psd_vals = aLIGOZeroDetHighPower(f_dense)
-
-# Injected signal (m1=35.4 Msun, m2=29.6 Msun)
+mc_true, eta_true = 28.16, 0.248
 model = TaylorF2()
-hp_true, _ = model(f=f_dense, mass1=35.41, mass2=29.60, distance=400.0)
 
-# Add an illustrative real Gaussian perturbation (not full complex detector noise)
+def signal(f, mc, eta):
+    total = mc / eta**0.6
+    delta = torch.sqrt(1.0 - 4.0 * eta)
+    hp, _ = model(
+        f=f, mass1=0.5 * total * (1 + delta),
+        mass2=0.5 * total * (1 - delta), distance=400.0,
+    )
+    return hp
+
+hp_true = signal(f_dense, mc_true, f_dense.new_tensor(eta_true))
 noise_std = torch.sqrt(psd_vals / (4.0 * df))
 data_fd = hp_true + torch.randn_like(f_dense) * noise_std * 0.1
-
-# Initialize Relative Binning with 20 bins
-rel_lik = RelativeBinningLikelihood(
-    data={"H1": data_fd},
-    psds={"H1": psd_vals},
-    h0={"H1": hp_true},
-    frequencies=f_dense,
-    n_bins=20,
-    df=df,
-)
-bin_centers = rel_lik.bin_centers  # Candidate evaluation frequencies
 ```
 
----
+## Approximate the likelihood
 
-## 2. Gradient-Based Optimization with Adam
+[Relative binning](https://arxiv.org/abs/1806.08792) uses a local linear
+approximation to the ratio of a candidate waveform to a fiducial waveform
+$h_0$ near each bin center $f_b$.
 
-The TaylorF2 and relative-binning path used here supports autograd. The following 30 Adam steps optimize the illustrative penalized likelihood. Convergence requires a separate check of the objective and gradients; MAP interpretation also requires a specified prior:
+$$
+r(f;\theta) = \frac{h(f;\theta)}{h_0(f)}
+\approx r_0(f_b) + r_1(f_b)(f - f_b).
+$$
+
+Here we use the injected signal as the fiducial waveform and evaluate
+candidates at 20 bin centers. The approximation depends on how smoothly
+the ratio varies within each bin.
 
 ```python
-# Optimize scaled parameter offsets u = [(mc - mc0)/0.05, (eta - eta0)/0.005]
+rel_lik = RelativeBinningLikelihood(
+    data={"H1": data_fd}, psds={"H1": psd_vals}, h0={"H1": hp_true},
+    frequencies=f_dense, n_bins=20, df=df,
+)
+```
+
+## Define a log posterior in scaled coordinates
+
+We vary the chirp mass in steps of 0.05 solar masses per unit of `u[0]`
+and the symmetric mass ratio by 0.005 per unit of `u[1]`. Use independent
+uniform priors within the bounds below. The linear rescaling has a
+constant Jacobian, so the log posterior equals the log likelihood up
+to an additive constant inside the box. Outside, return negative infinity.
+
+```python
+def log_posterior(u):
+    mc = mc_true + u[0] * 0.05
+    eta = eta_true + u[1] * 0.005
+    if eta > 0.2499 or eta < 0.20 or mc < 27.0 or mc > 29.5:
+        return u.new_tensor(-torch.inf)
+    hp = signal(rel_lik.bin_centers, mc, eta)
+    return rel_lik({"H1": hp}).squeeze()
+```
+
+The hard cutoff can interrupt sampler trajectories at the boundary.
+Watch for divergences and draws accumulating near the edges. The
+[public sampler guide](../guides/parameter-estimation.md) shows how to
+use `UniformBoxPrior` with a smooth transform for bounded sampling.
+
+## Optimize with Adam
+
+Autograd differentiates the approximate likelihood inside the box.
+These 30 steps give an optimization candidate. Check convergence separately.
+
+```python
 u_param = torch.tensor([0.05, -0.05], dtype=torch.float64, requires_grad=True)
 optimizer = torch.optim.Adam([u_param], lr=0.01)
 
@@ -64,48 +106,49 @@ for step in range(30):
     loss.backward()
     optimizer.step()
 
-print(f"Optimization candidate after 30 steps: u = {u_param.detach().numpy()}")
+print("Candidate in scaled coordinates", u_param.detach().numpy())
 ```
 
----
+## Run four short chains
 
-## 3. Sampling with NUTS MCMC
-
-DiffGW includes a native PyTorch implementation of the **No-U-Turn Sampler** ([Hoffman & Gelman 2014](https://jmlr.org/papers/v15/hoffman14a.html)) with recursive binary tree trajectory expansion and dual-averaging step-size adaptation. The `sample_parallel` method currently executes chains sequentially. This example uses fixed starting positions in scaled coordinates, independently of the Adam result:
+The [NUTS algorithm](https://jmlr.org/papers/v15/hoffman14a.html)
+adapts its step size during warmup. Here `sample_parallel` runs the chains
+sequentially from fixed initial positions, independent of the Adam result.
 
 ```python
 from torchwave.inference import NUTS, gelman_rubin
 
 sampler = NUTS(log_posterior, target_accept=0.65, max_depth=5)
-
-# Initialize 4 chains at fixed scaled positions
 init_positions = torch.tensor([
     [0.05, -0.05],
     [-0.05, 0.05],
     [0.02, 0.02],
     [-0.02, -0.02],
 ], dtype=torch.float64)
-
-# Run 4 chains sequentially (50 samples and 30 warmup steps per chain)
 chains_u = sampler.sample_parallel(init_positions, n_samples=50, n_warmup=30)
+print(tuple(chains_u.shape))  # (4, 50, 2)
 ```
 
----
+## Inspect the chains
 
-## 4. Convergence Diagnostics (Gelman-Rubin $\hat{R}$)
-
-The Gelman-Rubin potential scale reduction factor $\hat{R}$ measures between-chain and within-chain variances:
-
-$$\hat{R} = \sqrt{\frac{\hat{V}}{W}} \approx 1.0$$
+Convert the retained draws back to physical coordinates. The basic,
+unsplit Gelman–Rubin statistic $\hat R$ compares between-chain and
+within-chain variation for each parameter.
 
 ```python
 chains_mc = mc_true + chains_u[:, :, 0] * 0.05
 chains_eta = eta_true + chains_u[:, :, 1] * 0.005
 chains = torch.stack([chains_mc, chains_eta], dim=-1)
-
 r_hat = gelman_rubin(chains)
-print(f"Gelman-Rubin R_hat: M_c = {r_hat[0].item():.3f}, eta = {r_hat[1].item():.3f}")
-# Values near 1 are one diagnostic; they do not establish convergence
+print("R_hat for chirp mass and eta", r_hat.tolist())
 ```
 
-For an inference result, increase sampling as needed and inspect mixing, effective sample sizes, divergences, and stability across runs. Check relative-binning errors on posterior samples against the dense likelihood; sampler diagnostics do not test waveform or likelihood approximation accuracy.
+In a CPU run with the seed above and PyTorch 2.14.0, the four short
+chains gave $\hat R$ of 1.63 for chirp mass and 1.19 for symmetric mass
+ratio. The chains disagree. Do not use their spread to report uncertainties.
+
+Even values near one need further checks. Inspect effective sample sizes,
+divergences and stability across runs. Separately
+[compare likelihood and gradient errors against
+dense evaluation](../guides/inference.md#relative-binning-likelihood) over
+the relevant parameter region.

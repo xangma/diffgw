@@ -35,8 +35,8 @@ samples. The historical beam geometry is tested separately.
 
 ## Inputs, conventions, and options
 
-`t` and `t0` are GPS seconds, with samples in the 17-second GPS–UTC interval
-from 2015-07 to 2016-12. `t0=1126259462` seconds sets both intrinsic frequency
+`t` and `t0` are in GPS seconds. The reference assumes a GPS–UTC offset
+of 17 seconds, valid from July 2015 through December 2016. `t0=1126259462` seconds sets both intrinsic frequency
 and zero circular-orbit phase. `f0` is GW frequency in Hz, twice the stellar
 rotation frequency. `ra`, `dec`, `psi`, and `phi0` are radians; `cos_iota` is
 dimensionless. Either `h0` is given directly or the class computes it from

@@ -4,17 +4,16 @@
 This script demonstrates:
 1. Setting up a synthetic signal with an illustrative real Gaussian perturbation.
 2. Constructing an approximate relative-binning likelihood.
-3. Taking 30 Adam steps on an illustrative penalized-likelihood objective.
+3. Taking 30 Adam steps on the log posterior.
 4. Demonstrating No-U-Turn Sampler (NUTS) MCMC from fixed scaled starting points.
 5. Evaluating Gelman-Rubin diagnostics across chains executed sequentially.
 
-This short API example does not establish convergence, likelihood-approximation
-accuracy, or a speedup. The finite out-of-range penalty in log_posterior does
-not define a proper uniform box prior.
+The prior is uniform in chirp mass and symmetric mass ratio inside the box.
+The short chains demonstrate the API. Check convergence and the accuracy of
+the likelihood approximation separately.
 """
 
 import torch
-import torchwave
 from torchwave.approximants import TaylorF2
 from torchwave.detectors import aLIGOZeroDetHighPower
 from torchwave.inference import RelativeBinningLikelihood, NUTS, gelman_rubin
@@ -45,9 +44,9 @@ def main():
     # True injected parameters (GW150914-like binary black hole inspiral)
     mc_true = 28.16   # Solar masses
     eta_true = 0.248  # Symmetric mass ratio
-    m1_true, m2_true = mc_eta_to_m1_m2(torch.tensor(mc_true), torch.tensor(eta_true))
+    m1_true, m2_true = mc_eta_to_m1_m2(f_dense.new_tensor(mc_true), f_dense.new_tensor(eta_true))
 
-    print(f"\n[1] Injected Gravitational-Wave Signal:")
+    print("\n[1] Injected Gravitational-Wave Signal:")
     print(f"  Chirp mass: {mc_true:.2f} Msun, Symmetric mass ratio eta: {eta_true:.4f}")
     print(f"  Component masses: m1 = {m1_true.item():.2f} Msun, m2 = {m2_true.item():.2f} Msun")
     print(f"  Frequency range: [{f_dense[0]:.1f}, {f_dense[-1]:.1f}] Hz (N={len(f_dense)})")
@@ -78,9 +77,9 @@ def main():
     def log_posterior(u: torch.Tensor) -> torch.Tensor:
         mc = mc_true + u[0] * 0.05
         eta = eta_true + u[1] * 0.005
-        # Finite demonstration penalty, not a zero-probability prior outside this box
+        # The affine coordinate change has a constant Jacobian inside the box.
         if eta > 0.2499 or eta < 0.20 or mc < 27.0 or mc > 29.5:
-            return torch.tensor(-1e8, dtype=torch.float64)
+            return u.new_tensor(-torch.inf)
         m1, m2 = mc_eta_to_m1_m2(mc, eta)
         hp_summary, _ = model(f=bin_centers, mass1=m1, mass2=m2, distance=400.0)
         return rel_lik({"H1": hp_summary}).squeeze()

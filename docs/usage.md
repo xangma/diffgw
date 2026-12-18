@@ -64,7 +64,9 @@ Install with the [installation guide](installation.md), select a model from the
 ## Detectors and inference
 
 - [Detector networks and projections](guides/inference.md#detector-networks-and-projections)
-- [Likelihoods, Fisher analysis and sampling](guides/inference.md#bayesian-inference-suite)
+- [Likelihoods and Fisher analysis](guides/inference.md#bayesian-inference-suite)
+- [Parameter estimation and NUTS sampling](guides/parameter-estimation.md)
+- [Estimate two IMRPhenomD masses](tutorials/04_public_parameter_estimation.md)
 
 <a id="12-command-line-tools"></a>
 <a id="torchwave-bench"></a>
