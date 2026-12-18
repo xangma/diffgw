@@ -122,8 +122,25 @@ nor astrophysical or domain-wide physical accuracy.
 
 ## Reproduce the checks
 
-Run `python -m pytest -q tests/test_continuous_wave_direct_class_math_reference.py`
-and `python -m pytest -q tests/test_continuous_wave_phase_response_reference.py`
-with the optional reference, Torch, and JAX dependencies installed. Run
-`python scripts/generate_waveform_library_table.py --check` to verify generated
-catalog tables.
+With the reference, Torch, JAX and development dependencies installed, run
+the strict CPU checks from the repository root. The suite compares both
+backends with the checked-in Lean equations for the circular-orbit phase
+at three times and its frequency derivative at one time. These checks use
+a zero detector displacement to isolate the phase before testing the full
+H1 strain. They run without a local Lean installation.
+
+```sh
+JAX_PLATFORMS=cpu python -m pytest -q --require-selected-reference \
+  --reference-device=cpu tests/test_continuous_wave_direct_class_math_reference.py
+```
+
+Run the paper comparisons separately. Three strict expected failures
+record the discrepancy for nonzero spin-down in Torch and the historical
+H1 geometry discrepancy in each backend.
+
+```sh
+JAX_PLATFORMS=cpu python -m pytest -q -rx tests/test_continuous_wave_phase_response_reference.py
+```
+
+Run `python scripts/generate_waveform_library_table.py --check` to verify
+the generated catalog tables.

@@ -55,32 +55,6 @@ def test_jks_arm_tensor_reproduces_closed_beam_formula(ra, dec, psi, gmst):
             assert mp.almosteq(actual, expected, abs_eps=mp.mpf("1e-57"))
 
 
-@pytest.mark.parametrize("dt", [0.0, 1234.0, 86400.0])
-def test_monochromatic_orbit_phase_matches_paper_given_zero_orbit_phase_epoch(dt):
-    """The carrier's declared circular orbit has a paper-literal f1=f2=0 limit."""
-    t0, ra, dec, f0, phi0 = 1126259462.0, 1.1, -0.3, 30.0, 0.37
-    with mp.workdps(60):
-        expected = float(lean_cw.phase(t0 + dt, t0, ra, dec, f0, phi0))
-    tt = torch.tensor([t0 + dt], dtype=torch.float64)
-    jt = jnp.asarray([t0 + dt], dtype=jnp.float64)
-    actual_t = t_cw.continuous_wave_phase(tt, ra, dec, f0, phi0=phi0, t0=t0)
-    actual_j = j_cw.continuous_wave_phase(jt, ra, dec, f0, phi0=phi0, t0=t0)
-    np.testing.assert_allclose([actual_t.item(), float(actual_j[0])], expected, rtol=0, atol=2e-9)
-
-
-def test_monochromatic_frequency_gradient_against_paper_scalar():
-    """Eq. (14) gives d phase / d GW frequency = 2 pi (dt + tau)."""
-    t0, dt, ra, dec, f0 = 1126259462.0, 1234.0, 1.1, -0.3, 30.0
-    with mp.workdps(60):
-        expected = float(lean_cw.phase(t0 + dt, t0, ra, dec, f0, 0, wrt="frequency"))
-    ft = torch.tensor(f0, dtype=torch.float64, requires_grad=True)
-    tv = t_cw.continuous_wave_phase(torch.tensor(t0 + dt, dtype=torch.float64), ra, dec, ft, t0=t0)
-    tg = torch.autograd.grad(tv, ft)[0]
-    jg = jax.grad(lambda frequency: j_cw.continuous_wave_phase(
-        jnp.asarray(t0 + dt), ra, dec, frequency, t0=t0))(jnp.asarray(f0))
-    np.testing.assert_allclose([tg.item(), float(jg)], expected, rtol=1e-14, atol=0)
-
-
 def test_spindown_residual_is_known_powers_of_roemer_delay():
     """Record the source mismatch algebraically; do not tune the phase to pass."""
     t0, dt, ra, dec = 1126259462.0, 43200.0, 1.1, -0.3

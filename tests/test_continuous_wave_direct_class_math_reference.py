@@ -1,4 +1,4 @@
-"""Selected whole-class monochromatic CW implementation gate."""
+"""Monochromatic CW phase and whole-class implementation checks."""
 
 import jax
 import jax.numpy as jnp
@@ -11,8 +11,10 @@ from diffgw_reference import continuous_wave_direct_class as ref
 from tests import lean_cw
 from tests.lean_values import value
 from jaxwave.approximants.continuous_wave import ContinuousWave as JaxCW
+from jaxwave.approximants.continuous_wave import continuous_wave_phase as jax_phase
 from jaxwave.detectors.network import Detector as JaxDetector
 from torchwave.approximants.continuous_wave import ContinuousWave as TorchCW
+from torchwave.approximants.continuous_wave import continuous_wave_phase as torch_phase
 from torchwave.detectors.network import Detector as TorchDetector
 from torchwave.detectors.network import greenwich_mean_sidereal_time as torch_gmst
 from jaxwave.detectors.network import greenwich_mean_sidereal_time as jax_gmst
@@ -39,6 +41,32 @@ def _scalar(t, ra, dec, f0, ci, psi, phi0, *, ellipticity=None):
         return float(lean_cw.h1_sample(
             t, t0=T0, ra=ra, dec=dec, f0=f0, cos_iota=ci,
             psi=psi, phi0=phi0, **kw))
+
+
+@pytest.mark.parametrize("dt", [0.0, 1234.0, 86400.0])
+def test_monochromatic_orbit_phase_matches_paper_given_zero_orbit_phase_epoch(dt):
+    """The carrier's declared circular orbit has a paper-literal f1=f2=0 limit."""
+    t0, ra, dec, f0, phi0 = T0, 1.1, -0.3, 30.0, 0.37
+    with mp.workdps(60):
+        expected = float(lean_cw.phase(t0 + dt, t0, ra, dec, f0, phi0))
+    tt = torch.tensor([t0 + dt], dtype=torch.float64)
+    jt = jnp.asarray([t0 + dt], dtype=jnp.float64)
+    actual_t = torch_phase(tt, ra, dec, f0, phi0=phi0, t0=t0)
+    actual_j = jax_phase(jt, ra, dec, f0, phi0=phi0, t0=t0)
+    np.testing.assert_allclose([actual_t.item(), float(actual_j[0])], expected, rtol=0, atol=2e-9)
+
+
+def test_monochromatic_frequency_gradient_against_paper_scalar():
+    """Eq. (14) gives d phase / d GW frequency = 2 pi (dt + tau)."""
+    t0, dt, ra, dec, f0 = T0, 1234.0, 1.1, -0.3, 30.0
+    with mp.workdps(60):
+        expected = float(lean_cw.phase(t0 + dt, t0, ra, dec, f0, 0, wrt="frequency"))
+    ft = torch.tensor(f0, dtype=torch.float64, requires_grad=True)
+    tv = torch_phase(torch.tensor(t0 + dt, dtype=torch.float64), ra, dec, ft, t0=t0)
+    tg = torch.autograd.grad(tv, ft)[0]
+    jg = jax.grad(lambda frequency: jax_phase(
+        jnp.asarray(t0 + dt), ra, dec, frequency, t0=t0))(jnp.asarray(f0))
+    np.testing.assert_allclose([tg.item(), float(jg)], expected, rtol=1e-14, atol=0)
 
 
 @pytest.mark.parametrize("backend", ("torch", "jax"))
