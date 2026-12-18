@@ -1,131 +1,91 @@
 # Waveform generation
 
-Choose a model from the [model support catalog](../models.md). The sections below cover waveform generation and model conventions.
-
 <a id="1-quickstart"></a>
+<a id="pytorch-quickstart-torchwave"></a>
+<a id="jax-quickstart-jaxwave"></a>
+
 ## Quickstart
 
-### PyTorch Quickstart (`torchwave`)
-```python
-import torch
-import torchwave
+Start with the same aligned-spin binary in
+[PyTorch](../tutorials/01_quickstart_and_parity.md#pytorch) or
+[JAX](../tutorials/01_quickstart_and_parity.md#jax). The tutorial also
+shows how to batch sources and differentiate the waveform.
 
-# Generate a binary black hole waveform (IMRPhenomD)
-hp, hc = torchwave.get_fd_waveform(
-    approximant="IMRPhenomD",
-    mass1=30.0,            # Solar masses (m1 >= m2)
-    mass2=25.0,            # Solar masses
-    chi1=0.2,              # Dimensionless aligned spin of body 1 (-1 <= chi1 <= 1)
-    chi2=-0.1,             # Dimensionless aligned spin of body 2 (-1 <= chi2 <= 1)
-    distance=410.0,        # Luminosity distance in Mpc
-    inclination=0.5,       # Inclination angle in radians
-    f_lower=20.0,          # Starting frequency in Hz
-    f_final=512.0,         # Ending frequency in Hz
-    delta_f=0.25,          # Frequency step in Hz
-)
-
-print("PyTorch Polarization shape:", hp.shape)  # torch.Size([1969])
-print("Data type:", hp.dtype)                   # torch.complex128
-```
-
-### JAX Quickstart (`jaxwave`)
-```python
-import jax
-import jax.numpy as jnp
-import jaxwave
-
-# Generate waveform with JAX (runs automatically in FP64 precision)
-hp, hc = jaxwave.get_fd_waveform(
-    approximant="IMRPhenomXAS",
-    mass1=30.0,
-    mass2=25.0,
-    chi1=0.2,
-    chi2=-0.1,
-    f_lower=20.0,
-    f_final=512.0,
-    delta_f=0.25,
-)
-
-print("JAX Polarization shape:", hp.shape)  # (1969,)
-print("Data type:", hp.dtype)               # complex128
-```
-
----
-
+Use this guide to change the grid, spin model, modes or sampling method.
+Each code block runs independently. Calls to `diffgw` below specify a
+backend. You can switch `"torch"` and `"jax"` where the model supports both.
+Masses are in solar masses, distances in Mpc, angles in radians, frequencies
+in Hz and times in seconds. See [parameter conventions](../conventions.md).
 
 <a id="2-model-availability-cross-framework-parity"></a>
+
 ## Model availability and cross-framework parity
 
-Use the [model support catalog](../models.md) to compare physical features,
-backend and derivative restrictions, external data requirements, and validation
-status. [Accuracy and validation](../validation.md) distinguishes frontend
-consistency, external-reference agreement and independent physical evidence.
-
----
-
+Check the [model catalog](../models.md) for backend and derivative support,
+external data and model restrictions. [Validation](../validation.md) explains
+which comparisons test frontend consistency, external implementations or
+physical accuracy. Before comparing with LAL, check the
+[model-specific differences](../comparison.md#model-specific-differences-from-lal).
 
 <a id="4-frequency-domain-waveforms-get_fd_waveform"></a>
+
 ## Frequency-domain waveforms (`get_fd_waveform`)
 
-### Basic Evaluation & Frequency Grids
+<a id="basic-evaluation-frequency-grids"></a>
 
-For native-D `IMRPhenomHM`, pass `hm_reference_phase="orbital"` with an explicit
-positive `f_ref` to use an orbital phase origin consistently across modes.
-The default `"legacy"` preserves earlier results. Both Torch and JAX support
-the option; see the [HM mathematical specification](../math/imrphenomhm-waveform.md)
-for conventions, calibration choices and validation limits.
+### Frequency grids
 
-The separate option `hm_phase_convention="spa_sxs_v1"` applies the derived
-leading-SPA SXS-basis phase factor to each native-D mode before projection.
-Both frontends support it; `hm_phase_convention="legacy"` remains the default.
-It leaves the two $m=2$ modes and all intrinsic mode magnitudes unchanged.
-Using this factor throughout the IMR signal is an explicit model convention,
-not a physical polarization rotation or a claim of NR accuracy.
-
-Specify frequency bounds uniformly via `(f_lower, f_final, delta_f)` or provide arbitrary non-uniform evaluation points with `sample_frequencies`:
-
-```python
-# Non-uniform frequency grid
-frequencies = torch.logspace(1.3, 3.0, 1000, dtype=torch.float64)
-
-hp, hc = torchwave.get_fd_waveform(
-    approximant="IMRPhenomXAS",
-    mass1=36.0,
-    mass2=29.0,
-    chi1=0.32,
-    chi2=-0.15,
-    sample_frequencies=frequencies,
-)
-```
-
-### Batched Waveform Generation
-`torchwave` accepts 1D tensors of shape `(B,)` for astrophysical parameters to compute $B$ waveforms simultaneously:
-
-```python
-m1 = torch.tensor([20.0, 30.0, 45.0, 60.0])
-m2 = torch.tensor([15.0, 25.0, 30.0, 40.0])
-chi1 = torch.tensor([0.0, 0.2, -0.4, 0.8])
-chi2 = torch.tensor([0.0, -0.1, 0.1, -0.5])
-
-hp_batch, hc_batch = torchwave.get_fd_waveform(
-    approximant="IMRPhenomD",
-    mass1=m1, mass2=m2, chi1=chi1, chi2=chi2,
-    f_lower=20.0, f_final=512.0, delta_f=1.0,
-)
-print("Batched tensor shape:", hp_batch.shape)  # torch.Size([4, 493])
-```
-
-### IMRPhenomXP
-
-`IMRPhenomXP` uses the same frequency-domain generation interface on both
-frontends. Supply Cartesian spin components for a precessing binary:
+For uniform spacing, supply `f_lower`, `f_final` and `delta_f` together.
+To evaluate a supported model at specific frequencies, pass
+`sample_frequencies`. This example samples IMRPhenomXAS at six positive
+frequencies.
 
 ```python
 import diffgw
 
 hp, hc = diffgw.get_fd_waveform(
-    approximant="IMRPhenomXP",
-    backend="torch",  # Use "jax" for the JAX frontend.
+    "IMRPhenomXAS", backend="jax",
+    mass1=36.0, mass2=29.0, spin1z=0.32, spin2z=-0.15,
+    sample_frequencies=[20.0, 28.0, 42.0, 80.0, 160.0, 320.0],
+)
+print(tuple(hp.shape))  # (6,)
+```
+
+<a id="batched-waveform-generation"></a>
+
+### Pair parameters across a batch
+
+With a shared one-dimensional frequency grid, the first axis of each
+output below indexes binaries and the last indexes frequencies. Parameter
+arrays of equal length pair corresponding entries.
+
+```python
+import torch
+import torchwave
+
+hp, hc = torchwave.get_fd_waveform(
+    "IMRPhenomD",
+    mass1=torch.tensor([20.0, 30.0, 45.0, 60.0], dtype=torch.float64),
+    mass2=torch.tensor([15.0, 25.0, 30.0, 40.0], dtype=torch.float64),
+    spin1z=torch.tensor([0.0, 0.2, -0.4, 0.8], dtype=torch.float64),
+    spin2z=torch.tensor([0.0, -0.1, 0.1, -0.5], dtype=torch.float64),
+    f_lower=20.0, f_final=512.0, delta_f=1.0,
+)
+print(tuple(hp.shape))  # (4, 493)
+```
+
+For JAX, see [vectorization and variable batch sizes](execution.md#jax-compilation-batching-and-transforms).
+
+### IMRPhenomXP
+
+For precession, specify Cartesian spin components for both bodies together
+with the reference frequency. Both backends accept the following inputs.
+
+```python
+import diffgw
+
+hp, hc = diffgw.get_fd_waveform(
+    "IMRPhenomXP", backend="torch",
     mass1=40.0, mass2=25.0,
     spin1x=0.3, spin1y=0.1, spin1z=0.2,
     spin2x=0.0, spin2y=-0.2, spin2z=-0.1,
@@ -134,108 +94,117 @@ hp, hc = diffgw.get_fd_waveform(
 )
 ```
 
-This demonstrates generation. For comparisons with LAL, also check the
-[reference conventions and model options](../differences_from_lal.md#model-specific-differences).
+<a id="generic-3d-precessing-spins-msa-spintaylor-pnr"></a>
 
-### Generic 3D Precessing Spins (MSA, SpinTaylor, PNR)
-To simulate binary systems with orbital precession, supply 3D spin vectors (`spin1x`, `spin1y`, `spin1z`, `spin2x`, `spin2y`, `spin2z`). `torchwave` provides three precession prescriptions under `IMRPhenomXPHM`:
+### Choose a precession prescription for IMRPhenomXPHM
 
-1. **Analytical Multi-Scale Analysis (`msa`, default)**:
-   ```python
-   hp_msa, hc_msa = torchwave.get_fd_waveform(
-       approximant="IMRPhenomXPHM",
-       mass1=40.0, mass2=25.0,
-       spin1x=0.3, spin1y=0.1, spin1z=0.2,
-       spin2x=0.0, spin2y=-0.2, spin2z=-0.1,
-       f_lower=20.0, f_final=512.0, delta_f=0.5,
-   )
-   ```
+The default multiscale analysis (MSA) uses `prec_version=223`,
+`convention=1` and `final_spin_mod=3`. To change the angle prescription,
+select a method below. An explicit `prec_version` takes precedence over
+the method label.
 
-   This resolves to `prec_version=223`, `convention=1`, and
-   `final_spin_mod=3` when those options are omitted. An explicit
-   `prec_version` takes precedence over the convenience method label.
-
-2. **Numerical SpinTaylor Precession Integration (`spintaylor`)**:
-   ```python
-   hp_st, hc_st = torchwave.get_fd_waveform(
-       approximant="IMRPhenomXPHM-SpinTaylor",  # or precession_method="spintaylor"
-       mass1=40.0, mass2=25.0,
-       spin1x=0.3, spin1y=0.1, spin1z=0.2,
-       spin2x=0.0, spin2y=-0.2, spin2z=-0.1,
-       f_lower=20.0, f_final=512.0, delta_f=0.5,
-   )
-   ```
-
-3. **Numerical Relativity Informed Precession (`pnr`)**:
-   ```python
-   hp_pnr, hc_pnr = torchwave.get_fd_waveform(
-       approximant="IMRPhenomXPNR",  # or precession_method="pnr"
-       mass1=40.0, mass2=25.0,
-       spin1x=0.3, spin1y=0.1, spin1z=0.2,
-       spin2x=0.0, spin2y=-0.2, spin2z=-0.1,
-       f_lower=20.0, f_final=512.0, delta_f=0.5,
-   )
-   ```
-
-### Higher-Order Multipoles ($\ell, m$)
-Use the `modes` argument to select specific harmonic modes:
+| `precession_method` | Default version | Prescription |
+| --- | --- | --- |
+| `"msa"` | 223 | Analytical multiscale analysis |
+| `"nnlo"` | 102 | Post-Newtonian angles |
+| `"spintaylor"` | 320 | Numerical SpinTaylor integration |
+| `"pnr"` | 330 | Numerical-relativity-informed precession |
 
 ```python
-hp_hm, hc_hm = torchwave.get_fd_waveform(
-    approximant="IMRPhenomXPHM",
-    mass1=50.0, mass2=15.0,
-    spin1z=0.4, spin2z=0.1,
-    inclination=1.0,
-    modes=[(2, 2), (2, 1), (3, 3), (4, 4)],
+import diffgw
+
+hp, hc = diffgw.get_fd_waveform(
+    "IMRPhenomXPHM", backend="torch", precession_method="spintaylor",
+    mass1=40.0, mass2=25.0,
+    spin1x=0.3, spin1y=0.1, spin1z=0.2,
+    spin2x=0.0, spin2y=-0.2, spin2z=-0.1,
+    f_ref=20.0, f_lower=20.0, f_final=512.0, delta_f=0.5,
+)
+```
+
+The names `IMRPhenomXPHM-SpinTaylor` and `IMRPhenomXPNR` also select
+the SpinTaylor and PNR defaults, respectively.
+
+<a id="higher-order-multipoles-ell-m"></a>
+
+### Higher-order multipoles
+
+Select modes with a list of $(\ell,m)$ pairs.
+
+```python
+import diffgw
+
+hp, hc = diffgw.get_fd_waveform(
+    "IMRPhenomXPHM", backend="torch",
+    mass1=50.0, mass2=15.0, spin1z=0.4, spin2z=0.1,
+    inclination=1.0, modes=[(2, 2), (2, 1), (3, 3), (4, 4)],
     f_lower=20.0, f_final=512.0, delta_f=0.5,
 )
 ```
 
-### Tidal Deformability for Neutron Stars
-Pass dimensionless tidal deformabilities `lambda1` ($\Lambda_1$) and `lambda2` ($\Lambda_2$):
+For `IMRPhenomHM` with the native IMRPhenomD carrier, both backends
+provide two independent phase options. Each defaults to `"legacy"`.
+
+- `hm_reference_phase="orbital"` with a positive `f_ref` sets a common
+  orbital phase origin across modes.
+- `hm_phase_convention="spa_sxs_v1"` applies the leading stationary-phase
+  factor in the SXS basis to each mode before projection. It leaves both
+  $m=2$ modes and all intrinsic mode magnitudes unchanged. Extending this
+  convention through merger and ringdown carries no claim of agreement
+  with numerical relativity or of a physical polarization rotation.
+
+See the [HM specification](../math/imrphenomhm-waveform.md) for calibration
+choices, phase conventions and validation limits.
+
+### Tidal deformability for neutron stars
+
+Supply the dimensionless deformabilities `lambda1` and `lambda2` in the
+same order as the component masses.
 
 ```python
-hp_bns, hc_bns = torchwave.get_fd_waveform(
-    approximant="IMRPhenomD_NRTidalv2",
-    mass1=1.4, mass2=1.3,
-    chi1=0.02, chi2=-0.01,
+import diffgw
+
+hp, hc = diffgw.get_fd_waveform(
+    "IMRPhenomD_NRTidalv2", backend="jax",
+    mass1=1.4, mass2=1.3, spin1z=0.02, spin2z=-0.01,
     lambda1=450.0, lambda2=520.0,
     f_lower=30.0, f_final=1024.0, delta_f=0.5,
 )
 ```
 
-### Orbital Eccentricity
-For eccentric inspirals, use `TaylorF2_Eccentric` with `eccentricity`:
+### Orbital eccentricity
+
+For `TaylorF2_Eccentric`, pair `eccentricity` with its reference frequency
+`f0_ecc`. Here the eccentricity is 0.15 at 20 Hz.
 
 ```python
-hp_ecc, hc_ecc = torchwave.get_fd_waveform(
-    approximant="TaylorF2_Eccentric",
-    mass1=15.0, mass2=10.0,
-    eccentricity=0.15,
+import diffgw
+
+hp, hc = diffgw.get_fd_waveform(
+    "TaylorF2_Eccentric", backend="torch",
+    mass1=15.0, mass2=10.0, eccentricity=0.15, f0_ecc=20.0,
     f_lower=20.0, f_final=400.0, delta_f=0.25,
 )
 ```
 
----
-
-
 <a id="6-time-domain-waveforms-get_td_waveform"></a>
+
 ## Time-domain waveforms (`get_td_waveform`)
 
-`get_td_waveform` is available in both frontends. Frequency-domain models use
-a conditioned inverse Fourier transform:
+For frequency-domain models, both frontends condition the spectrum and
+apply an inverse Fourier transform. Set `return_times=True` to receive the
+sample times after the two polarizations.
 
 ```python
+import diffgw
+
 delta_t = 1.0 / 2048.0
-hp_td, hc_td, times = torchwave.get_td_waveform(
-    approximant="IMRPhenomD",
-    mass1=30.0, mass2=25.0,
-    chi1=0.2, chi2=-0.1,
-    delta_t=delta_t,
-    f_lower=20.0,
-    return_times=True,
+hp, hc, times = diffgw.get_td_waveform(
+    "IMRPhenomD", backend="torch",
+    mass1=30.0, mass2=25.0, spin1z=0.2, spin2z=-0.1,
+    delta_t=delta_t, f_lower=20.0, duration=4.0, return_times=True,
 )
-print("FFT duration in seconds", len(times) * delta_t)
+print(len(times), len(times) * delta_t)  # 8192 samples, 4 seconds
 ```
 
 For a requested duration, the inverse FFT uses
@@ -245,87 +214,93 @@ waveform by the nearest whole sample.
 
 ### Native IMRPhenomT
 
-See the [IMRPhenomT guide](../imrphenomt.md) for arbitrary grids, differentiation,
-JAX compilation, and validation details.
+The T family evaluates the waveform directly in time.
 
 ```python
-from torchwave import get_td_waveform  # or: from jaxwave import get_td_waveform
+import diffgw
 
-hp, hc, times = get_td_waveform(
-    "IMRPhenomT", mass1=30.0, mass2=25.0,
-    chi1=0.2, chi2=-0.1, distance=100.0, inclination=0.5,
+hp, hc, times = diffgw.get_td_waveform(
+    "IMRPhenomT", backend="jax", mass1=30.0, mass2=25.0,
+    spin1z=0.2, spin2z=-0.1, distance=100.0, inclination=0.5,
     f_lower=20.0, f_ref=20.0, delta_t=1 / 2048,
     duration=2.0, return_times=True,
 )
 ```
 
-This evaluates the native aligned-spin dominant `(2,±2)` model, including
-inspiral, merger and ringdown. `IMRPhenomTHM` adds higher harmonics;
-`IMRPhenomTP` and `IMRPhenomTPHM` add NNLO, MSA, or numerical precession. See the guide for
-mode selection and Cartesian spin examples. Masses are in solar masses, distance in
-Mpc, times in seconds and frequencies in Hz. `phic` is the orbital reference
-phase at `f_ref`; omitted or zero `f_ref` uses `f_lower`.
+`IMRPhenomT` includes inspiral, merger and ringdown of the aligned-spin
+dominant $(2,\pm2)$ modes. `IMRPhenomTHM` adds higher harmonics.
+`IMRPhenomTP` and `IMRPhenomTPHM` offer
+`precession_method="nnlo"` (default), `"msa"` or `"numerical"`. The
+[T-family guide](../imrphenomt.md#higher-modes-and-precession) details
+versions and domain restrictions. `phic` sets the orbital phase at `f_ref`,
+which defaults to `f_lower` when omitted or zero.
 
 With `center_coalescence=True`, the returned time grid ends near `t_pad`
-and the model's amplitude peak is at `tc`. Samples before the intrinsic
-frequency reaches `f_lower` are zero. A supplied `duration` can truncate the
-inspiral; otherwise it is estimated from the model's frequency evolution.
+and the amplitude peak is at `tc`. Samples before the intrinsic frequency
+reaches `f_lower` are zero. An explicit `duration` can truncate the inspiral.
+Otherwise the model estimates the duration from the frequency evolution.
 With `center_coalescence=False`, the grid starts at zero and `tc` sets the
-peak location on that grid. There is no periodic wrapping or Fourier taper.
+peak location. There is no periodic wrapping or Fourier taper.
 
-For an arbitrary fixed time grid, call
-`IMRPhenomT().time_domain(times, mass1, mass2, chi1=..., chi2=..., f_ref=...)`
-from either frontend. This lower-level interface does not apply an `f_lower`
-mask. Parameter batches broadcast with the time dimension last. Fixed grids
-support first-order automatic differentiation; the JAX model supports `jit`
-and `vmap`. The frequency inversion uses an implicit first derivative;
-higher-order derivatives through that inversion are not supported.
-Automatic duration selection is an eager operation because it changes array
-shape. Use a fixed duration inside JAX transformations.
+For a fixed arbitrary time grid, use the lower-level `IMRPhenomT().time_domain`
+method described in the [T-family guide](../imrphenomt.md). It omits the
+`f_lower` mask and broadcasts batches with time last. The frequency inversion
+supports first derivatives only. For JAX `jit` and `vmap`, use a fixed grid
+or duration. Automatic duration selection changes array shape and requires
+eager evaluation.
 
-`get_fd_waveform` raises an error for every T-family model. Nonzero tidal
-deformabilities, `f_final`, and unrecognized options are rejected. Only TP
-and TPHM accept transverse spins. They offer `precession_method="nnlo"`
-(the default), `"msa"`, or `"numerical"`; see the [T-family guide](../imrphenomt.md#higher-modes-and-precession)
-for versions and domain restrictions.
-
----
-
+All T-family models reject `get_fd_waveform`, nonzero tidal deformabilities,
+`f_final` and unrecognized options. Only TP and TPHM accept transverse spins.
 
 <a id="7-black-hole-ringdown-kerr-quasinormal-modes"></a>
+
 ## Black hole ringdown and Kerr quasinormal modes
 
-### Ringdown Waveforms (`get_ringdown_waveform`)
-Generate multi-mode damped sinusoid ringdowns:
+<a id="ringdown-waveforms-get_ringdown_waveform"></a>
+
+### Specify mode amplitudes and phases
+
+Use `get_ringdown_waveform` with dictionaries keyed by $(\ell,m,n)$ to
+choose amplitudes and phases independently for each damped mode.
 
 ```python
-hp_rd, hc_rd = torchwave.get_ringdown_waveform(
-    final_mass=65.0,
-    final_spin=0.68,
+import torchwave
+
+hp, hc = torchwave.get_ringdown_waveform(
+    final_mass=65.0, final_spin=0.68,
     amplitudes={(2, 2, 0): 1.0, (3, 3, 0): 0.2},
     phases={(2, 2, 0): 0.0, (3, 3, 0): 0.5},
-    delta_t=1.0 / 4096.0,
-    duration=0.1,
+    delta_t=1.0 / 4096.0, duration=0.1,
 )
 ```
 
-### Programmatic Kerr QNM Eigensolver (`torchwave.qnm.solve`)
+For a physical-energy $(2,2,0)$ signal, the direct `kerr220_td` and
+`kerr220_fd` functions default to the [spectral angular solution](../math/kerr-ringdown-source-angular-gate.md).
+The `"KerrRingdown"` frequency-domain dispatcher with no explicit mode
+amplitudes, phases or `energy_mode` retains `angular_convention="public_compat"`.
+Pass `angular_convention="source_spectral"` there to select the same angular
+solution as the direct functions.
+
+<a id="programmatic-kerr-qnm-eigensolver-torchwaveqnmsolve"></a>
+
+### Solve for a complex mode frequency
+
+The dimensionless damping rate is the negative imaginary part of the complex
+frequency.
+
 ```python
 from torchwave.qnm import solve
 
 root = solve(a=0.7, ell=2, m=2, n=0)
-print(f"Complex frequency M*omega: {root.omega:.6f}")
-print(f"Real frequency:             {root.omega.real:.6f}")
-print(f"Damping rate:               {root.omega.imag:.6f}")
+print("Complex frequency M*omega", root.omega)
+print("Dimensionless oscillation frequency", root.omega.real)
+print("Dimensionless damping rate", -root.omega.imag)
 ```
 
----
-
-
 <a id="8-specialized-astrophysical-models"></a>
+
 ## Specialized astrophysical models
 
-- **`EMRIKludge`**: Relativistic extreme-mass-ratio inspirals using Kerr geodesic orbital frequencies.
-- **`ParameterizedPostEinstein` (`PPE`)**: Testing general relativity with parameterized PN phase modifications.
-
----
+See the [catalog](../models.md) for the `EMRIKludge` model with Kerr
+geodesic orbital frequencies and `ParameterizedPostEinstein` for
+parameterized post-Newtonian phase modifications.
