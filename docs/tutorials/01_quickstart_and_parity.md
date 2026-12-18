@@ -1,121 +1,119 @@
-# Tutorial 1: Quickstart & Cross-Framework Parity Check
+# Generate and differentiate a binary black hole waveform
 
-This tutorial guides you through generating gravitational waveforms with **DiffGW** in both **PyTorch (`torchwave`)** and **JAX (`jaxwave`)**, performing batched tensor evaluations, and measuring numerical agreement between the two frontends for one FP64 IMRPhenomD example.
+[Install PyTorch or JAX](../installation.md) and run the matching example
+below. Each example runs independently. You need both backends only for the
+[comparison](#compare-the-backends).
 
-> [!TIP]
-> A complete, runnable Python script companion for this tutorial is located at [`examples/01_quickstart_and_parity.py`](../../examples/01_quickstart_and_parity.py).
+We use IMRPhenomD for a face-on binary at 100 Mpc. The component masses are
+30 and 25 solar masses. Their dimensionless spins along the orbital angular
+momentum are 0.2 and −0.1.
 
----
+The two outputs, `hp` and `hc`, are the complex plus and cross polarizations
+in the frequency domain. The grid has 1,969 samples from 20 to 512 Hz in
+steps of 0.25 Hz. Both frontends set the final sample at the upper cutoff
+to zero. Index 320 corresponds to 100 Hz because `20 + 320 * 0.25 = 100`.
 
-## 1. Single Waveform Generation in PyTorch
+## PyTorch
 
-This example evaluates waveforms in double precision (`torch.float64`) using physical astrophysical units ($M_\odot$ for masses, $\text{Mpc}$ for distance, $\text{Hz}$ for frequencies):
+Differentiate the magnitude of the plus polarization at 100 Hz. Only the
+primary mass varies, so the gradient is the change in that magnitude per
+solar mass at the selected binary.
 
 ```python
 import torch
 import torchwave
 
-hp_torch, hc_torch = torchwave.get_fd_waveform(
-    approximant="IMRPhenomD",
-    mass1=30.0,
-    mass2=25.0,
-    chi1=0.2,
-    chi2=-0.1,
-    f_lower=20.0,
-    f_final=512.0,
-    delta_f=0.25,
-    dtype=torch.float64,
-)
+def waveform(mass1):
+    return torchwave.get_fd_waveform(
+        "IMRPhenomD", mass1=mass1, mass2=25.0,
+        spin1z=0.2, spin2z=-0.1, distance=100.0,
+        f_lower=20.0, f_final=512.0, delta_f=0.25,
+    )
 
-print(f"PyTorch hp shape: {hp_torch.shape}, dtype: {hp_torch.dtype}")
-# Output: PyTorch hp shape: torch.Size([1969]), dtype: torch.complex128
+mass = torch.tensor(30.0, dtype=torch.float64, requires_grad=True)
+hp, hc = waveform(mass)
+amplitude = hp[320].abs()
+slope, = torch.autograd.grad(amplitude, mass)
+print(tuple(hp.shape), hp.dtype)
+print(amplitude.item(), slope.item())
+
+masses = torch.tensor([30.0, 35.0, 40.0], dtype=torch.float64)
+hp_batch, hc_batch = waveform(masses)
+print(tuple(hp_batch.shape))  # (3, 1969)
 ```
 
----
+## JAX
 
-## 2. JIT-Compiled Generation in JAX
-
-In `jaxwave`, `WaveformGenerator` pre-caches the frequency grid geometry and compiles the waveform evaluation pipeline via `@jax.jit`:
+Use a generator to keep the frequency grid fixed. JAX compiles the first
+call with `use_jit=True`. The derivative uses the same primary mass and
+frequency as the PyTorch example.
 
 ```python
+import jax
+import jax.numpy as jnp
 import jaxwave
 
-gen = jaxwave.WaveformGenerator(
-    approximant="IMRPhenomD",
-    f_lower=20.0,
-    f_final=512.0,
-    delta_f=0.25,
-    use_jit=True,
+generator = jaxwave.WaveformGenerator(
+    "IMRPhenomD", f_lower=20.0, f_final=512.0, delta_f=0.25, use_jit=True,
 )
 
-hp_jax, hc_jax = gen.generate_fd_waveform(
-    mass1=30.0, mass2=25.0, chi1=0.2, chi2=-0.1
-)
+def waveform(mass1):
+    return generator.generate_fd_waveform(
+        mass1=mass1, mass2=25.0, spin1z=0.2, spin2z=-0.1, distance=100.0,
+    )
 
-print(f"JAX hp shape: {hp_jax.shape}, dtype: {hp_jax.dtype}")
-# Output: JAX hp shape: (1969,), dtype: complex128
+def amplitude(mass1):
+    hp, _ = waveform(mass1)
+    return jnp.abs(hp[320])
+
+hp, hc = waveform(30.0)
+print(hp.shape, hp.dtype)
+print(amplitude(30.0).item(), jax.grad(amplitude)(30.0).item())
+
+masses = jnp.array([30.0, 35.0, 40.0], dtype=jnp.float64)
+hp_batch, hc_batch = jax.vmap(waveform)(masses)
+print(hp_batch.shape)  # (3, 1969)
 ```
 
----
+For both backends, each row of the batch corresponds to a primary mass.
+Each column corresponds to one frequency. The scalar waveform has shape
+`(1969,)` and dtype `complex128`. See [execution and gradients](../guides/execution.md)
+for other batching and differentiation options.
 
-## 3. Mathematical Parity Verification
+## Compare the backends
 
-For the plus polarization in this example, measure the relative $L_2$ error and the flat-weight overlap mismatch, without phase or time optimization:
-
-$$\Delta_{L_2} = \frac{\|h_{\text{torch}} - h_{\text{jax}}\|_2}{\|h_{\text{jax}}\|_2}, \quad 1 - \mathcal{M} = 1 - \frac{\Re\langle h_{\text{torch}} \mid h_{\text{jax}} \rangle}{\|h_{\text{torch}}\| \|h_{\text{jax}}\|}$$
+With both backends installed, the unified API lets you hold all physical
+and sampling parameters fixed and change only `backend`.
 
 ```python
 import numpy as np
-
-hp_t_np = hp_torch.detach().cpu().numpy()
-hp_j_np = np.asarray(hp_jax)
-
-l2_error = np.linalg.norm(hp_t_np - hp_j_np) / np.linalg.norm(hp_j_np)
-inner = np.real(np.vdot(hp_t_np, hp_j_np))
-norm_prod = np.sqrt(np.real(np.vdot(hp_t_np, hp_t_np)) * np.real(np.vdot(hp_j_np, hp_j_np)))
-mismatch = max(0.0, 1.0 - inner / norm_prod)
-
-print(f"Relative L2 Error: {l2_error:.4e}")
-print(f"Waveform Mismatch: {mismatch:.4e}")
-```
-
-The companion script asserts $L_2 < 10^{-11}$ and mismatch $< 10^{-14}$ for this case. Passing establishes frontend consistency for these inputs; it does not independently validate the physical model or cover other parameters. The [validation guide](../validation.md) distinguishes these checks.
-
----
-
-## 4. Batched Generation across Multiple Systems
-
-Pass 1D tensors of shape `(B,)` for astrophysical parameters to compute $B$ waveforms simultaneously in one batched tensor evaluation:
-
-```python
-m1_b = torch.tensor([25.0, 30.0, 45.0, 60.0], dtype=torch.float64)
-m2_b = torch.tensor([20.0, 25.0, 30.0, 40.0], dtype=torch.float64)
-chi1_b = torch.tensor([0.0, 0.2, -0.4, 0.7], dtype=torch.float64)
-chi2_b = torch.tensor([0.0, -0.1, 0.1, -0.5], dtype=torch.float64)
-
-hp_batch, hc_batch = torchwave.get_fd_waveform(
-    approximant="IMRPhenomD",
-    mass1=m1_b,
-    mass2=m2_b,
-    chi1=chi1_b,
-    chi2=chi2_b,
-    f_lower=20.0,
-    f_final=512.0,
-    delta_f=0.25,
-)
-
-print("Batched tensor shape:", hp_batch.shape)  # torch.Size([4, 1969])
-```
-
----
-
-## 5. Unified Dispatch via `diffgw`
-
-The top-level `diffgw` namespace dispatches seamlessly between PyTorch and JAX using the `backend` argument:
-
-```python
 import diffgw
 
-hp_t, _ = diffgw.get_fd_waveform("IMRPhenomD", mass1=30.0, mass2=25.0, f_lower=20.0, f_final=512.0, delta_f=0.25, backend="torch")
-hp_j, _ = diffgw.get_fd_waveform("IMRPhenomD", mass1=30.0, mass2=25.0, f_lower=20.0, f_final=512.0, delta_f=0.25, backend="jax")
+params = dict(
+    mass1=30.0, mass2=25.0, spin1z=0.2, spin2z=-0.1, distance=100.0,
+    f_lower=20.0, f_final=512.0, delta_f=0.25,
+)
+hp_t, _ = diffgw.get_fd_waveform("IMRPhenomD", backend="torch", **params)
+hp_j, _ = diffgw.get_fd_waveform("IMRPhenomD", backend="jax", **params)
+a, b = hp_t.detach().cpu().numpy(), np.asarray(hp_j)
+relative_error = np.linalg.norm(a - b) / np.linalg.norm(b)
+print("Relative L2 error", relative_error)
 ```
+
+For a reproducible check from a Git checkout, run the
+[companion script](../../examples/01_quickstart_and_parity.py).
+
+```sh
+python examples/01_quickstart_and_parity.py
+```
+
+The script requires a relative L2 error below `1e-11` and a mismatch below
+`1e-14` for this plus polarization in double precision. It computes the
+mismatch as one minus the normalized real inner product, with equal weight
+per bin and no time or phase adjustment. It also checks a JAX chirp-mass
+derivative against a finite difference at fixed mass ratio.
+
+These thresholds measure agreement for one input. See [validation](../validation.md)
+for independent equation checks, comparisons with external implementations
+and evidence about physical accuracy. To use waveform derivatives with a
+detector noise spectrum, continue to [Fisher analysis](02_fisher_analysis.md).

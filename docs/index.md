@@ -1,79 +1,53 @@
-# DiffGW
+# diffGW
 
-<p align="center">
-  <a href="https://xangma.github.io/diffgw/"><img src="https://img.shields.io/badge/docs-diffgw-indigo.svg" alt="Documentation"></a>
-  <a href="https://github.com/xangma/diffgw"><img src="https://img.shields.io/badge/github-diffgw-blue.svg" alt="GitHub"></a>
-  <img src="https://img.shields.io/badge/python-3.10%20--%203.14-blue.svg" alt="Python">
-  <img src="https://img.shields.io/badge/framework-PyTorch%20%7C%20JAX-orange.svg" alt="Frameworks">
-  <img src="https://img.shields.io/badge/precision-FP64%20Support-success.svg" alt="Precision">
-  <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License">
-</p>
+diffGW generates gravitational-wave signals and their derivatives in native
+PyTorch and JAX. You can use either backend to evaluate a single source,
+batch a population or connect a supported waveform to a likelihood.
 
-DiffGW provides gravitational-wave models and analysis tools in native
-**PyTorch** and **JAX**. Generate waveform tensors, batch binary parameters,
-and differentiate supported model paths within your chosen framework.
-Use the unified `diffgw` interface or either frontend directly.
+[Version 0.1.0rc1 release notes and validation results](releases/0.1.0rc1.md)
 
 <a id="installation"></a>
-<a id="documentation-navigation"></a>
-
-## Start with your question
-
-| I want to… | Start here |
-| --- | --- |
-| Try DiffGW on a binary system | [Installation](installation.md), then [quickstart](tutorials/01_quickstart_and_parity.md) |
-| Compare waveform coverage with other packages | [Dated package comparison](comparison.md) |
-| Choose and configure a DiffGW waveform | [Waveform catalog](models.md) and [parameter conventions](conventions.md) |
-| Inspect sourced equations and component evidence | [Waveform library](waveforms/index.md) and [mathematical reference](math/index.md) |
-| Understand a difference from LAL | [Differences from LAL](differences_from_lal.md) |
-| Assess accuracy or derivative evidence | [Validation](validation.md) |
-| Evaluate speed for my workload | [Performance](performance.md) |
-| Use batching, gradients or inference tools | [User guide](usage.md) |
-| Run PE or understand its validation results | [PE guide](guides/parameter-estimation.md) and [results](validation/inference/parameter-estimation-results.md) |
-| Look up an exact function | [Unified API](api/diffgw.md), [PyTorch API](api/torchwave.md), [JAX API](api/jaxwave.md) |
-
 <a id="quickstart"></a>
 
-## Generate a waveform
+## Your first waveform
 
-After installing either backend, this example generates frequency-domain
-IMRPhenomD polarizations through the unified API:
+1. [Install one backend](installation.md) from source or a local wheel.
+2. [Generate an aligned-spin binary](tutorials/01_quickstart_and_parity.md) with
+   IMRPhenomD. Inspect the plus amplitude at 100 Hz, then differentiate it with respect to the primary mass.
+3. [Choose a model](models.md) for your system. Check its
+   [units, spin conventions and frequency grid](conventions.md) before
+   changing the example.
 
-```python
-import diffgw
+<a id="documentation-navigation"></a>
 
-hp, hc = diffgw.get_fd_waveform(
-    "IMRPhenomD",
-    backend="torch",  # use "jax" for JAX arrays
-    mass1=30.0,
-    mass2=25.0,
-    chi1=0.2,
-    chi2=-0.1,
-    distance=410.0,
-    f_lower=20.0,
-    f_final=512.0,
-    delta_f=0.25,
-)
-```
+## Plan an analysis
 
-Masses are in solar masses, distance in Mpc and frequencies in Hz. The
-[quickstart](tutorials/01_quickstart_and_parity.md) demonstrates both frontends
-and a scoped numerical consistency check. For modes, precession, tides and
-time-domain sampling, continue to [waveform generation](guides/waveform-generation.md).
+| Goal | Where to start |
+| --- | --- |
+| Generate time or frequency samples, select modes or add tides | [Waveform generation](guides/waveform-generation.md) |
+| Batch sources and differentiate through a waveform | [Execution and gradients](guides/execution.md) |
+| Project onto a detector or construct a likelihood | [Inference tools](guides/inference.md) and [Fisher tutorial](tutorials/02_fisher_analysis.md) |
+| Sample a posterior and interpret diagnostics | [Parameter estimation](guides/parameter-estimation.md) and [tested examples](validation/inference/parameter-estimation-results.md) |
+| Estimate runtime for a workload | [Performance](performance.md) and [benchmark protocol](benchmarking_protocol.md) |
+| Find a function or command | [Unified API](api/diffgw.md), [PyTorch](api/torchwave.md), [JAX](api/jaxwave.md) and [CLI](guides/cli.md) |
 
 <a id="waveform-models-framework-parity"></a>
 
-## Scope and evidence
+## Check the evidence
 
-The [catalog](models.md) covers inspiral, merger-ringdown, tidal, precessing,
-higher-mode and specialized models. Availability, agreement with LAL and
-independent physical validation are separate properties. Each model's
-restrictions and evidence are linked from its catalog entry.
+[Validation](validation.md) distinguishes agreement between backends,
+comparisons with external implementations and tests of the physical model.
+For a particular waveform, check the [qualification status](waveforms/qualification-status.md)
+for the tested parameters and limitations. The [package comparison](comparison.md)
+and [differences from LAL](differences_from_lal.md) explain how model choices
+affect comparisons.
 
-Detector projections, likelihoods and Fisher tools connect waveforms to
-[analysis workflows](guides/inference.md). Derivative support and measured
-performance depend on the selected model, parameters and execution path.
+The [waveform library](waveforms/index.md) links versioned specifications to
+their sources. The [mathematical reference](math/index.md) describes the
+equation checks. You can [rerun the Lean proofs](lean.md) separately from
+ordinary waveform generation.
 
-DiffGW's original software is MIT-licensed. Literature, author calibrations and
-optional external assets are documented in the [provenance ledger](provenance_ledger.md),
-[external-data guide](external-data.md) and [third-party notices](../THIRD_PARTY_NOTICES.md).
+diffGW's original software is MIT-licensed. Consult the
+[provenance ledger](provenance_ledger.md), [external datasets](external-data.md),
+[citations](../CITATIONS.md) and [third-party notices](../THIRD_PARTY_NOTICES.md)
+for the sources and terms that apply to your model.
