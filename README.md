@@ -27,7 +27,8 @@ Choose **one** install command from the repository root.
 | JAX | `python -m pip install -e ".[jax]"` |
 | Both | `python -m pip install -e ".[torch,jax]"` |
 
-For a specific release candidate, use the [local wheel or source archive](https://xangma.github.io/diffgw/installation/).
+To try 0.1.0rc1, download the [TestPyPI rehearsal files](https://test.pypi.org/project/diffgw/0.1.0rc1/#files)
+and follow the [local wheel or source archive instructions](https://xangma.github.io/diffgw/installation/).
 Waveform generation and automatic differentiation run without Lean or the
 optional `reference` extra.
 
@@ -58,7 +59,7 @@ advances by 0.25 Hz. The plus amplitude at 100 Hz is about
 The [first tutorial](https://xangma.github.io/diffgw/tutorials/01_quickstart_and_parity/) shows how to
 differentiate this amplitude and evaluate three binaries in one batch. With
 both backends installed, run `python examples/01_quickstart_and_parity.py`
-to check their agreement for this example.
+from a Git checkout to check their agreement for this example.
 
 ## Use diffGW in an analysis
 
@@ -66,7 +67,7 @@ to check their agreement for this example.
 | --- | --- |
 | Choose a model and its inputs | [Model support](https://xangma.github.io/diffgw/models/), [units and conventions](https://xangma.github.io/diffgw/conventions/), [waveform generation](https://xangma.github.io/diffgw/guides/waveform-generation/) |
 | Work with detectors and likelihoods | [Inference](https://xangma.github.io/diffgw/guides/inference/), [Fisher analysis](https://xangma.github.io/diffgw/tutorials/02_fisher_analysis/), [relative binning](https://xangma.github.io/diffgw/validation/inference/#relative-binning) |
-| Estimate source parameters | [Parameter estimation](https://xangma.github.io/diffgw/guides/parameter-estimation/), [NUTS tutorial](https://xangma.github.io/diffgw/tutorials/03_parameter_estimation_nuts/), [validation results](https://xangma.github.io/diffgw/validation/inference/parameter-estimation-results/) |
+| Estimate source parameters | [Parameter estimation](https://xangma.github.io/diffgw/guides/parameter-estimation/), [IMRPhenomD mass recovery](https://xangma.github.io/diffgw/tutorials/04_public_parameter_estimation/), [validation results](https://xangma.github.io/diffgw/validation/inference/parameter-estimation-results/) |
 | Check accuracy and scope | [Validation](https://xangma.github.io/diffgw/validation/), [differences from LAL](https://xangma.github.io/diffgw/comparison/#model-specific-differences-from-lal), [package comparison](https://xangma.github.io/diffgw/comparison/) |
 | Inspect equations and proofs | [Waveform specifications](https://xangma.github.io/diffgw/waveforms/), [mathematical reference](https://xangma.github.io/diffgw/math/), [optional Lean checks](https://xangma.github.io/diffgw/lean/) |
 | Measure performance | [Batching and gradients](https://xangma.github.io/diffgw/guides/execution/), [benchmarks](https://xangma.github.io/diffgw/package_benchmarks/), [benchmark protocol](https://xangma.github.io/diffgw/benchmarking_protocol/) |

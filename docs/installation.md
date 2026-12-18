@@ -1,11 +1,16 @@
 # Installation
 
 Choose a Python version that your backend supports, starting with Python 3.10.
-PyTorch and JAX work independently. The first waveform runs on CPU without
-external data, Lean or the `reference` extra.
+The first waveform runs on CPU with either PyTorch or JAX. It needs no
+external data, Lean or `reference` extra.
 
-Choose [source](#install-from-source) for development or a [local wheel](#install-a-local-wheel)
-to test the packaged [0.1.0rc1 candidate](releases/0.1.0rc1.md).
+For development, [clone the repository](#install-from-source). To try the
+[0.1.0rc1 candidate](releases/0.1.0rc1.md), download the
+[release rehearsal files from TestPyPI](https://test.pypi.org/project/diffgw/0.1.0rc1/#files).
+Use the [local wheel](#install-a-local-wheel) for a packaged install or the
+[source archive](#install-from-source) for an editable install. Download both
+to [check the installed wheel](#testing-a-local-release-candidate). Leave
+pip pointed at your usual package index for dependencies.
 
 ## Install from source
 
@@ -41,6 +46,7 @@ Python source files in this directory.
 | PyTorch | `python -m pip install -e ".[torch]"` |
 | JAX | `python -m pip install -e ".[jax]"` |
 | Both, for comparing results | `python -m pip install -e ".[torch,jax]"` |
+| JAX with NumPyro for [sampling](guides/parameter-estimation.md) | `python -m pip install -e ".[pe-jax]"` |
 | Scalar reference only | `python -m pip install -e ".[reference]"` |
 
 Continue to the [first waveform](tutorials/01_quickstart_and_parity.md) or
@@ -49,6 +55,10 @@ Continue to the [first waveform](tutorials/01_quickstart_and_parity.md) or
 The `all` extra installs both tensor backends and analysis tools. Add
 `reference`, `dev` or `docs` separately for scalar comparisons, development
 or documentation. The Lean toolchain is always a separate installation.
+
+For the [SEOBNRv4 reduced-order model](external-data.md), install `rom-official`
+and `torch` even when evaluating with JAX. The data loader in 0.1.0rc1
+imports the PyTorch frontend.
 
 ## Install a local wheel
 
@@ -132,6 +142,3 @@ To rebuild the expressions or check the proofs, follow the [Lean setup and
 commands](lean.md) in a checkout or unpacked source archive. The
 [mathematical reference](math/index.md#reproduce-the-cpu-qualification)
 describes the numerical tests and their scope.
-
-For optional model data, see [external datasets](external-data.md). For
-JAX sampling with NumPyro, see the [parameter estimation guide](guides/parameter-estimation.md).

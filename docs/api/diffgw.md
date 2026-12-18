@@ -25,6 +25,52 @@ For source-backed model and component relationships, see the
       show_root_heading: true
       heading_level: 3
 
+::: diffgw.WaveformGenerator
+    options:
+      show_root_heading: true
+      heading_level: 3
+
+::: diffgw.list_approximants
+    options:
+      show_root_heading: true
+      heading_level: 3
+
+## Parameter estimation
+
+The [parameter estimation guide](../guides/parameter-estimation.md) shows
+how to combine these objects on CPU or GPU. Use `torch` for native
+PyTorch sampling or `pe-jax` for JAX with NumPyro. The
+[IMRPhenomD example](../tutorials/04_public_parameter_estimation.md)
+combines a dense detector likelihood and two uniform mass priors.
+
+::: diffgw.inference.WhittleLikelihood
+    options:
+      show_root_heading: true
+      heading_level: 3
+
+::: diffgw.inference.UniformBoxPrior
+    options:
+      show_root_heading: true
+      heading_level: 3
+      members: [bounds]
+
+::: diffgw.inference.Posterior
+    options:
+      show_root_heading: true
+      heading_level: 3
+      members: [asarray, parameters, log_prob, to_unconstrained, from_unconstrained, log_prob_unconstrained]
+
+::: diffgw.inference.run_nuts
+    options:
+      show_root_heading: true
+      heading_level: 3
+
+::: diffgw.inference.PEResult
+    options:
+      show_root_heading: true
+      heading_level: 3
+      members: [posterior_samples, to_numpy]
+
 ## Waveform library metadata
 
 `diffgw.waveforms` describes the models, components and versioned scopes in the
@@ -43,8 +89,8 @@ definition = get_waveform("TaylorF2")
 summary = describe_waveform("TaylorF2")  # JSON-safe dictionary
 ```
 
-`definition.spec_page` identifies the canonical page under `docs/`; that
-page's identity and option tables are generated from this same record. An
+`definition.spec_page` identifies the canonical page under `docs/`.
+The identity and option tables on that page come from this record. An
 option's `choices` include mathematical reference variants, while
 `native_choices` (when present) names the subset implemented by both Torch
 and JAX. For example, XAS's paper fifth-order amplitude remains a

@@ -1,87 +1,104 @@
 # Command-line tools
 
-Command-line operations and the reproducible benchmark entry points.
-
 <a id="12-command-line-tools"></a>
 
-TorchWave registers five standalone console executables:
+[Install the PyTorch extra](../installation.md) to run these five tools.
+Both the `diffgw-` and `torchwave-` command names call the same entry
+points. For example, `diffgw-bench --help` and `torchwave-bench --help`
+list the same options.
 
-### `torchwave-bench`
-Benchmark model throughput, batch sizes, autograd backward passes, and cross-framework GPU speedups:
-```bash
-# Benchmark standard models across batch sizes
-torchwave-bench --models popular --batch-sizes 1,10,100,1000
+<a id="torchwave-bench"></a>
 
-# Benchmark across backends (Torch eager, Torch compiled, JAX JIT, or all)
-torchwave-bench --models IMRPhenomD --backend all --batch-sizes 1,10,100
+## `diffgw-bench`
 
-# Benchmark compiled PyTorch with dynamic shapes (can reduce recompilation across batch sizes)
-torchwave-bench --models TaylorF2,IMRPhenomD --compile --dynamic --batch-sizes 1,10,50,100
+Measure local waveform throughput. The first command runs a small CPU
+benchmark. The other examples cover additional backends and workloads.
 
-# Measure forward + backward autograd gradient time
-torchwave-bench --models IMRPhenomD --backend torch --batch-sizes 100 --backward
-
-# Compare against LALSimulation baseline and export Markdown table
-torchwave-bench --models TaylorF2,IMRPhenomD,IMRPhenomXAS --compare-lal --markdown-out benchmark.md
+```sh
+diffgw-bench --models IMRPhenomD --device cpu --batch-sizes 1,10
 ```
 
-### `torchwave-profile`
-Profile operator kernels, execution bottlenecks, and memory allocation:
-```bash
-# Run comprehensive profiling (cProfile, torch profiler, memory)
-torchwave-profile --model IMRPhenomD --mode all --top-k 15
+Install both `torch` and `jax` for `--backend all`. The optional
+`--compare-lal` baseline requires a separate LALSimulation installation.
 
-# Export Chrome trace JSON for visualization in chrome://tracing
-torchwave-profile --model TaylorF2 --trace-out trace_f2.json
+```sh
+# Compare eager PyTorch, compiled PyTorch and JAX JIT
+diffgw-bench --models IMRPhenomD --backend all --batch-sizes 1,10,100
+
+# Compile PyTorch with dynamic shapes
+diffgw-bench --models TaylorF2,IMRPhenomD --compile --dynamic --batch-sizes 1,10,50,100
+
+# Measure forward and backward passes
+diffgw-bench --models IMRPhenomD --backend torch --batch-sizes 100 --backward
+
+# Export a Markdown table with a LALSimulation baseline
+diffgw-bench --models TaylorF2,IMRPhenomD,IMRPhenomXAS --compare-lal --markdown-out benchmark.md
 ```
 
-### `torchwave-data`
-Manage optional external ROM datasets outside git repositories and wheels:
-```bash
-# List available external datasets
-torchwave-data list
+<a id="torchwave-profile"></a>
 
-# Inspect dataset metadata
-torchwave-data info seobnrv4-rom-v3
+## `diffgw-profile`
 
-# Fetch dataset to user cache or custom directory
-torchwave-data fetch seobnrv4-rom-v3
+Inspect CPU and operator profiles and memory allocation, or export a
+Chrome trace. Run profiling separately from timing measurements.
 
-# Verify pinned SHA-256 integrity
-torchwave-data verify seobnrv4-rom-v3
+```sh
+diffgw-profile --model IMRPhenomD --mode all --top-k 15
+diffgw-profile --model TaylorF2 --trace-out trace_f2.json
 ```
 
-### `torchwave-generate-qnm`
-Generate Kerr quasinormal mode tables directly from the Leaver continued-fraction eigenproblem:
-```bash
-torchwave-generate-qnm --output-dir ./qnm_data --modes 2,2,0
+<a id="torchwave-data"></a>
+
+## `diffgw-data`
+
+Inspect [external datasets](../external-data.md) without downloading
+them. The data guide covers `fetch`, `verify` and custom cache locations.
+
+```sh
+diffgw-data list
+diffgw-data info seobnrv4-rom-v3
 ```
 
-### `torchwave-generate-london-qnm`
-Recompute the London $N=61$ quasinormal mode polynomial fits:
-```bash
-torchwave-generate-london-qnm --output-dir ./london_qnm
+<a id="torchwave-generate-qnm"></a>
+
+## `diffgw-generate-qnm`
+
+For table generation, install `qnm-generation` alongside `torch` to
+include high-precision arithmetic. The following command solves the
+Leaver continued-fraction eigenproblem for the $(2,2,0)$ Kerr mode.
+
+```sh
+diffgw-generate-qnm --output-dir ./qnm_data --modes 2,2,0
 ```
 
----
+<a id="torchwave-generate-london-qnm"></a>
 
+## `diffgw-generate-london-qnm`
 
-## Controlled Benchmarking Protocol
+Reconstruct the London quasinormal mode polynomial fits on diffGW's
+[61-point training grid](../math/imrphenomhm-qnm-n61-offgrid.md).
+This grid is a reconstruction assumption. Specify separate locations
+for the report and raw solver outputs.
+
+```sh
+diffgw-generate-london-qnm --output-dir ./london_qnm --raw-dir ./london_qnm_raw
+```
+
+## Controlled benchmarking protocol
 
 To reproduce published results, use `scripts/compare_packages.py` with the
 [dated campaign's commands and environment](../package_benchmarks.md#reproduction-and-receipts).
-Regenerate its figures with the [maintained plot command](../package_benchmarks.md#regenerating-the-plots).
 For a new experiment, follow the [benchmark methodology](../benchmarking_protocol.md).
 
-### Running a Multi-Backend Benchmark Campaign
+### Running a multi-backend benchmark campaign
 
 The [runner guide](../benchmarking_protocol.md#choose-a-runner) distinguishes the
 maintained package comparison, local CLI experiments and legacy campaigns.
 The older `run_benchmark_campaign.py` can use JAXWave or self-consistency as its
-reference; its `gate_passed` flag alone does not establish LAL agreement.
+reference. Its `gate_passed` flag alone does not establish LAL agreement.
 
-### Generating Figures
+### Generating figures
 
 Use the [published campaign's plot instructions](../package_benchmarks.md#regenerating-the-plots)
 for maintained CPU/GPU figures. `plot_benchmark_results.py` reads the separate
-legacy receipt format; see the [legacy qualification rules](../benchmarking_protocol.md#legacy-campaigns).
+[legacy receipt format](../benchmarking_protocol.md#legacy-campaigns).

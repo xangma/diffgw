@@ -1,217 +1,192 @@
 # Inference and detector analysis
 
-Detector projections, noise models, likelihoods, and parameter-estimation examples.
-
-Use [the public PE workflow](parameter-estimation.md) for `diffgw.inference`
-priors, posteriors and NUTS sampling in Torch or JAX on an explicit CPU/GPU device.
-The native APIs below provide detector analysis and advanced likelihood tools.
+Project an IMRPhenomD binary onto three detectors, compute the network
+signal-to-noise ratio and compare two likelihoods. [Install one
+backend](../installation.md), run its setup below, then run the remaining
+blocks in order in the same Python session. For priors and sampling, see
+[parameter estimation](parameter-estimation.md).
 
 <a id="10-detector-networks-projections"></a>
+
 ## Detector networks and projections
 
-### Ground-Based Networks (`H1`, `L1`, `V1`, `K1`, `ET`, `CE`)
+<a id="ground-based-networks-h1-l1-v1-k1-et-ce"></a>
+
+### Ground-based networks
+
+Use 1,969 frequencies from 20 to 512 Hz in steps of 0.25 Hz.
+
+=== "PyTorch"
+
+    ```python
+    import torch
+    from torchwave import detectors, get_fd_waveform, inference
+
+    f_grid = torch.linspace(20.0, 512.0, 1969, dtype=torch.float64)
+    ```
+
+=== "JAX"
+
+    ```python
+    import jax.numpy as jnp
+    from jaxwave import detectors, get_fd_waveform, inference
+
+    f_grid = jnp.linspace(20.0, 512.0, 1969, dtype=jnp.float64)
+    ```
+
+`DetectorNetwork` recognizes Hanford (`H1`), Livingston (`L1`), Virgo (`V1`)
+and KAGRA (`K1`). This example uses the first three. The projection includes
+the antenna response and arrival time delay at each site. Use radians for
+right ascension (`ra`), declination (`dec`) and polarization angle (`psi`),
+and GPS seconds for `t_gps`.
+
 ```python
-from torchwave.detectors import DetectorNetwork
+network = detectors.DetectorNetwork(["H1", "L1", "V1"])
+df = 0.25
 
-network = DetectorNetwork(["H1", "L1", "V1"])
-f_grid = torch.arange(20.0, 512.0 + 0.125, 0.25, dtype=torch.float64)
-hp, hc = torchwave.get_fd_waveform(approximant="IMRPhenomD", mass1=30.0, mass2=25.0, sample_frequencies=f_grid)
+def templates(p, f=f_grid):
+    hp, hc = get_fd_waveform(
+        "IMRPhenomD", mass1=p["mass1"], mass2=p["mass2"],
+        distance=1000.0, inclination=0.4, sample_frequencies=f,
+    )
+    return network.project_fd_strain(
+        f=f, h_plus=hp, h_cross=hc,
+        ra=1.5, dec=0.3, psi=0.8, t_gps=1126259462.0,
+    )
 
-strains = network.project_fd_strain(
-    f=f_grid, h_plus=hp, h_cross=hc,
-    ra=1.5, dec=0.3, psi=0.8, t_gps=1126259462.0,
-)
+truth = {"mass1": 30.0, "mass2": 25.0}
+data = templates(truth)
+print(tuple(data["H1"].shape))  # (1969,)
 ```
 
-### Power Spectral Densities (PSDs)
-Available in both `torchwave.detectors.psd` and `jaxwave.detectors.psd`:
-- `aLIGOZeroDetHighPower`
-- `aLIGOEarlyHighPower`
-- `AdvancedVirgo`
-- `KAGRA`
-- `EinsteinTelescope`
-- `CosmicExplorer`
+### Power spectral densities (PSDs)
 
-### Space-Based Interferometers (`LISANetwork`)
-TDI channels ($A, E, T$) with galactic confusion noise (`torchwave.detectors.LISANetwork` and `jaxwave.detectors.LISANetwork`).
+Use the projected signal as zero-noise data. Supply a one-sided noise PSD
+on the same frequency grid for each detector.
 
-### Pulsar Timing Arrays (`PTANetwork`)
-Hellings-Downs correlation covariance matrix (`torchwave.detectors.PTANetwork` and `jaxwave.detectors.PTANetwork`).
+```python
+ligo = detectors.aLIGOZeroDetHighPower(f_grid)
+psds = {"H1": ligo, "L1": ligo, "V1": detectors.AdvancedVirgo(f_grid)}
+```
 
----
+<a id="space-based-interferometers-lisanetwork"></a>
+<a id="pulsar-timing-arrays-ptanetwork"></a>
 
+Both frontends also provide `aLIGOEarlyHighPower`, `KAGRA`,
+`EinsteinTelescope` and `CosmicExplorer` noise curves. The last two
+provide PSDs only. For other types of observations, `detectors.LISANetwork`
+models time-delay interferometry channels $A,E,T$ and
+`detectors.PTANetwork` provides a Hellings–Downs covariance for pulsar
+timing arrays.
 
 <a id="11-bayesian-inference-suite"></a>
+
 ## Bayesian inference suite
 
-Both `torchwave.inference` and `jaxwave.inference` provide high-performance parameter estimation tools.
+### Signal-to-noise ratio (SNR)
 
-### Signal-to-Noise Ratio (SNR)
-
-Compute optimal SNR $\rho_{\text{opt}} = \sqrt{\langle h \mid h \rangle}$ across single detectors or multi-detector networks:
-
-```python
-# PyTorch
-from torchwave.inference import optimal_snr, matched_filter_snr
-from torchwave.detectors.psd import aLIGOZeroDetHighPower
-
-psd = aLIGOZeroDetHighPower(f_grid)
-snr_val = optimal_snr(hp, psd, df=0.25)
-print(f"PyTorch Optimal SNR: {snr_val.item():.2f}")
-
-# JAX
-from jaxwave.inference.likelihood import inner_product
-from jaxwave.detectors.psd import aLIGOZeroDetHighPower as jax_psd
-
-snr_jax = jnp.sqrt(inner_product(hp_jax, hp_jax, jax_psd(f_grid), df=0.25))
-print(f"JAX Optimal SNR: {snr_jax:.2f}")
-```
-
-### Whittle Gaussian Likelihood
-
-Evaluate the discrete Whittle log-likelihood for stationary Gaussian noise with a fixed PSD, up to a parameter-independent normalization:
-
-$$\ln \mathcal{L}(\theta) = -\frac{1}{2} \sum_{k} \langle d_k - h_k(\theta) \mid d_k - h_k(\theta) \rangle$$
+For independent detectors the squared optimal network SNR is the sum
+of the squared individual SNRs. Passing a single strain and PSD gives the
+single-detector result.
 
 ```python
-# PyTorch Whittle Likelihood
-from torchwave.inference import WhittleLikelihood
-
-whittle_pt = WhittleLikelihood(data=strains, psds=psds, df=0.25)
-log_lik_pt = whittle_pt(strains)
-log_lik_marg = whittle_pt.phase_marginalized_log_likelihood(strains)
-
-# JAX Whittle Likelihood
-from jaxwave.inference.likelihood import WhittleLikelihood as JAXWhittleLikelihood
-
-whittle_jx = JAXWhittleLikelihood(data=strains_jax, psds=psds_jax, df=0.25)
-log_lik_jx = whittle_jx(template_jax)
+rho_h1 = inference.optimal_snr(data["H1"], psds["H1"], df=df)
+rho_net = inference.optimal_snr(data, psds, df=df)
+print("H1 and network SNR", rho_h1.item(), rho_net.item())
 ```
 
-### Accelerated Relative Binning Likelihood
+For this example, expect an SNR of about 18.50 at H1 and 35.67 across
+the network.
 
-Both frontends implement a **relative-binning approximation** using precomputed summary coefficients and candidate waveforms at bin centers. The ratio to a suitable fiducial waveform should vary slowly within each bin. Choose the bin count and validate likelihood and gradient errors against dense evaluation over the relevant parameter region. Runtime depends on the workload; see [validation evidence](../validation/inference.md#relative-binning) and the [method paper](https://arxiv.org/abs/1806.08792).
+### Whittle Gaussian likelihood
+
+For stationary Gaussian noise with a fixed PSD, the log likelihood up to
+a parameter-independent constant is
+
+$$\ln \mathcal{L}(\theta) = -\frac{1}{2} \sum_{k} \langle d_k - h_k(\theta) \mid d_k - h_k(\theta) \rangle.$$
+
+Here `df` selects a rectangular sum. The residual vanishes for the injected
+masses. Change the masses slightly and the log likelihood falls below zero.
 
 ```python
-# PyTorch Relative Binning
-from torchwave.inference import RelativeBinningLikelihood
-
-rel_bin = RelativeBinningLikelihood(
-    data=strains,
-    psds=psds,
-    h0=strains,             # Fiducial reference waveform
-    frequencies=f_grid,
-    n_bins=40,              # Chosen bin count; validate for the intended parameter region
-    df=0.25,
-)
-
-# During MCMC sampling, evaluate candidate templates ONLY at bin centers (e.g. 40 points)
-hp_bin, hc_bin = torchwave.get_fd_waveform(
-    approximant="IMRPhenomD",
-    mass1=30.05, mass2=24.95,
-    sample_frequencies=rel_bin.bin_centers,
-)
-template_bins = network.project_fd_strain(
-    f=rel_bin.bin_centers,
-    h_plus=hp_bin, h_cross=hc_bin,
-    ra=1.5, dec=0.3, psi=0.8, t_gps=1126259462.0,
-)
-fast_log_lik = rel_bin(template_bins)
-
-# JAX Relative Binning
-from jaxwave.inference.relative_binning import RelativeBinningLikelihood as JAXRelativeBinningLikelihood
-
-# Supply matching detector dictionaries and a fiducial waveform on the dense grid.
-rb_jax = JAXRelativeBinningLikelihood(
-    data=strains_jax, psds=psds_jax, h0=h0_jax,
-    frequencies=f_grid_jax, n_bins=40, df=0.25,
-)
-# Evaluate candidate detector templates at rb_jax.bin_centers.
-fast_ll_jax = rb_jax(template_bins_jax)
+dense = inference.WhittleLikelihood(data=data, psds=psds, df=df)
+trial = {"mass1": 30.05, "mass2": 24.95}
+candidate = templates(trial)
+log_lik = dense(candidate)
+print("Injection and trial", dense(data).item(), log_lik.item())
 ```
 
-### Fisher Information Matrix & Sky Localization
+For a template whose unknown phase acts as one common complex rotation,
+`dense.phase_marginalized_log_likelihood(candidate)` averages the likelihood
+over a uniform phase before taking its logarithm.
 
-Compute local Fisher uncertainty forecasts using automatic differentiation. Interpreting the inverse matrix as a posterior covariance requires a suitable local Gaussian approximation; see the [Fisher tutorial](../tutorials/02_fisher_analysis.md).
+<a id="accelerated-relative-binning-likelihood"></a>
 
-$$\Gamma_{ij} = \sum_k 4 \, \text{Re} \int_{f_{\text{low}}}^{f_{\text{high}}} \frac{1}{S_n^k(f)} \frac{\partial h_k(f)}{\partial \theta_i} \left(\frac{\partial h_k(f)}{\partial \theta_j}\right)^* df$$
+### Relative binning likelihood
+
+[Relative binning](https://arxiv.org/abs/1806.08792) approximates the ratio
+of the trial waveform to a fiducial waveform within each bin. Here the
+fiducial signal equals the zero-noise data. For noisy observations, supply
+a separate model waveform as `h0`. Use the same detector projection on
+the dense grid and at the bin centers.
 
 ```python
-# PyTorch Fisher Matrix
-from torchwave.inference import fisher_information_matrix, covariance_matrix
-
-params = {"mass1": 30.0, "mass2": 25.0}
-
-def waveform_model(p):
-    hp_m, _ = torchwave.get_fd_waveform(
-        approximant="IMRPhenomD",
-        mass1=p["mass1"], mass2=p["mass2"],
-        sample_frequencies=f_grid,
-    )
-    return hp_m
-
-gamma, param_names = fisher_information_matrix(
-    parameters_dict=params,
-    waveform_fn=waveform_model,
-    psd_dict=psds["H1"],
-    frequencies=f_grid,
-    df=0.25,
+binned = inference.RelativeBinningLikelihood(
+    data=data, psds=psds, h0=data, frequencies=f_grid, n_bins=40, df=df,
 )
-cov = covariance_matrix(gamma)
-print(f"PyTorch sigma(mass1): {torch.sqrt(cov[0, 0]).item():.4f} Msun")
-
-# JAX Fisher Matrix
-from jaxwave.inference.fisher import fisher_information_matrix as jax_fisher
-from jaxwave.inference.fisher import covariance_matrix as jax_covariance
-
-def jax_wf_fn(p):
-    hp_m, _ = jaxwave.get_fd_waveform(
-        approximant="IMRPhenomD",
-        mass1=p["mass1"], mass2=p["mass2"],
-        sample_frequencies=f_grid_jax,
-    )
-    return hp_m
-
-gamma_jax, param_names_jax = jax_fisher(
-    parameters_dict=params, waveform_fn=jax_wf_fn,
-    psd_dict=psds_jax["H1"], frequencies=f_grid_jax, df=0.25,
-)
-cov_jax = jax_covariance(gamma_jax)
-print(f"JAX sigma(mass1): {jnp.sqrt(cov_jax[0, 0]):.4f} Msun")
+approx = binned(templates(trial, f=binned.bin_centers))
+print("Absolute log-likelihood error", abs(approx - log_lik).item())
 ```
 
-### Gradient-Based MAP Optimization
+A small error at one point can grow as the trial moves away from the
+fiducial signal. Check likelihood and gradient errors over the intended
+parameter region. The [validation results](../validation/inference.md#relative-binning)
+explain how to compare accuracy and runtime.
 
-The `optimize_map` helper optimizes the log likelihood with Adam and optional box bounds. This is equivalent to MAP optimization for a uniform prior within those bounds; the helper does not accept a general prior. Check convergence separately from the requested iteration count:
+<a id="fisher-information-matrix-sky-localization"></a>
+
+### Fisher information matrix
+
+Reuse the projected templates to differentiate the signal with respect to
+both masses. The Fisher matrix sums noise-weighted products of these
+derivatives across detectors.
 
 ```python
-from torchwave.inference import optimize_map
-
-best_params, loss_history = optimize_map(
-    data=strains["H1"],
-    psd=psds["H1"],
-    initial_params={"mass1": 31.0, "mass2": 24.0},
-    waveform_fn=lambda p: torchwave.get_fd_waveform(
-        "IMRPhenomD", mass1=p["mass1"], mass2=p["mass2"], sample_frequencies=f_grid
-    )[0],
-    frequencies=f_grid,
-    steps=100,
-    lr=0.05,
-)
+gamma, names = inference.fisher_information_matrix(truth, templates, psds, df=df)
+cov = inference.covariance_matrix(gamma)
+print(names, tuple(gamma.shape))  # ['mass1', 'mass2'] (2, 2)
+print("Local mass1 uncertainty in solar masses", cov[0, 0].item() ** 0.5)
 ```
+
+This forecast fixes sky position and all other parameters. Check the
+conditioning and regularization of the matrix before interpreting local
+uncertainties. The [Fisher tutorial](../tutorials/02_fisher_analysis.md)
+adds spin derivatives and compares both backends.
+
+### Gradient-based MAP optimization
+
+`optimize_map` aims to maximize the likelihood using Adam. With box bounds,
+the objective corresponds to a uniform prior inside those bounds. The
+helper accepts no general prior.
+
+```python
+best_params, loss_history = inference.optimize_map(
+    data=data, psd=psds, initial_params=trial, waveform_fn=templates,
+    bounds={"mass1": (29.5, 30.5), "mass2": (24.5, 25.5)},
+    df=df, steps=10, lr=0.01,
+)
+print(best_params)
+```
+
+This short run demonstrates the call. Inspect the loss history and
+gradients and check the returned point against the dense likelihood
+before treating it as an optimum.
 
 ### No-U-Turn Sampler (NUTS) MCMC
 
-The sampler provides Hamiltonian Monte Carlo with dual-averaging step-size adaptation. Supply a differentiable `log_posterior(theta)` that includes the intended priors and likelihood, using the same detector projection for data and templates. The fragment below assumes that function is defined; `sample_parallel` currently runs the chains sequentially. Gelman-Rubin statistics are one diagnostic and do not establish convergence by themselves.
-
-```python
-from torchwave.inference import NUTS, gelman_rubin
-
-sampler = NUTS(log_prob_fn=log_posterior, target_accept=0.65)
-initial_positions = torch.tensor([[30.1, 24.9], [29.8, 25.2]])
-chains = sampler.sample_parallel(initial_positions, n_samples=300, n_warmup=150)
-r_hat = gelman_rubin(chains)
-print("Gelman-Rubin R_hat:", r_hat)
-```
-
----
+For a normalized prior and a dense detector likelihood, continue to the
+[public sampler guide](parameter-estimation.md) or run the
+[two-detector example](../tutorials/04_public_parameter_estimation.md).
+The [native PyTorch walkthrough](../tutorials/03_parameter_estimation_nuts.md)
+illustrates sequential chains and a basic Gelman–Rubin diagnostic with
+a separate approximate likelihood.

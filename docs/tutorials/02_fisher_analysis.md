@@ -1,110 +1,124 @@
-# Tutorial 2: Forward-Mode AD & Fisher Information Matrix Analysis
+# Forecast local uncertainties with a Fisher matrix
 
-This tutorial demonstrates how to compute derivatives of the implemented waveform with forward-mode automatic differentiation, construct the noise-weighted **Fisher Information Matrix (FIM)**, and construct local uncertainty forecasts from its inverse.
+Use forward-mode automatic differentiation to compute a noise-weighted
+Fisher matrix for the two masses and two aligned spins of an IMRPhenomD
+binary. [Install PyTorch or JAX](../installation.md) and run the setup
+followed by your backend's example. Comparing results requires both.
 
-> [!TIP]
-> A complete, runnable Python script companion for this tutorial is located at [`examples/02_fisher_analysis.py`](../../examples/02_fisher_analysis.py).
+## From waveform derivatives to a forecast
 
----
+For a signal $h(f;\theta)$ in stationary Gaussian noise with one-sided
+power spectral density $S_n(f)$, the Fisher information matrix is
 
-## 1. Physical Formulation of the Fisher Matrix
+$$
+\Gamma_{ij} = 4 \Re \int_{f_{\text{low}}}^{f_{\text{high}}}
+\frac{\partial_i h^*(f)\,\partial_j h(f)}{S_n(f)}\,df.
+$$
 
-For a gravitational-wave signal $h(f; \theta)$ parameterized by $\theta = \{\theta_1, \dots, \theta_P\}$ detected in Gaussian stationary noise with power spectral density $S_n(f)$, the Fisher Information Matrix $\Gamma$ is defined by:
-
-$$\Gamma_{ij} = \left\langle \frac{\partial h}{\partial \theta_i} \;\middle|\; \frac{\partial h}{\partial \theta_j} \right\rangle = 4 \Re \int_{f_{\text{low}}}^{f_{\text{high}}} \frac{\frac{\partial h^*(f)}{\partial \theta_i} \frac{\partial h(f)}{\partial \theta_j}}{S_n(f)} df$$
-
-Under the regularity assumptions of the Cramér-Rao inequality and for an invertible Fisher matrix, an unbiased estimator obeys the matrix bound
+Under the regularity assumptions of the Cramér–Rao inequality and for
+invertible $\Gamma$, an unbiased estimator obeys the matrix bound
 
 $$\operatorname{Cov}(\hat\theta) \succeq \Gamma^{-1}.$$
 
-Using $\Sigma_F=\Gamma^{-1}$ as a posterior covariance is a local Gaussian approximation, not an identity. Check conditioning, signal strength, parameter degeneracies, and priors before interpreting $\sqrt{(\Sigma_F)_{ii}}$ as uncertainty. See [Vallisneri (2008)](https://arxiv.org/abs/gr-qc/0703086).
+Interpreting $\Gamma^{-1}$ as a posterior covariance requires a local
+Gaussian approximation. Check conditioning, signal strength, parameter
+degeneracies and priors before interpreting $\sqrt{(\Gamma^{-1})_{ii}}$ as
+an uncertainty. See [Vallisneri (2008)](https://arxiv.org/abs/gr-qc/0703086).
 
----
+## Set the parameters and grid
 
-## 2. Setting Up Detector Noise & Parameters
+We use the plus polarization of a face-on binary at 100 Mpc with the
+Advanced LIGO design noise curve. The masses are in solar masses and
+`chi1` and `chi2` are dimensionless aligned spins. For projected detector
+strains, see the [network example](../guides/inference.md).
 
-We use the plus polarization, without a detector-network projection, for a binary black hole system with parameters $\theta = \{m_1, m_2, \chi_{1z}, \chi_{2z}\}$ against the Advanced LIGO Zero-Detuned High-Power PSD:
+```python
+params = {"mass1": 30.0, "mass2": 25.0, "chi1": 0.1, "chi2": -0.05}
+param_order = list(params)
+flow, fhigh, n_freqs = 20.0, 512.0, 500
+df = (fhigh - flow) / (n_freqs - 1)
+```
+
+Both examples differentiate one parameter at a time and use `df` for
+rectangular integration. The returned names give the row and column order
+of the $4 \times 4$ matrix.
+
+## PyTorch
+
+PyTorch uses dual tensors through `torch.autograd.forward_ad`.
 
 ```python
 import torch
 import torchwave
-from torchwave.inference.fisher import fisher_information_matrix as torch_fim, covariance_matrix as torch_cov
 from torchwave.detectors import aLIGOZeroDetHighPower
+from torchwave.inference import covariance_matrix, fisher_information_matrix
 
-flow, fhigh, n_freqs = 20.0, 512.0, 500
 freqs = torch.linspace(flow, fhigh, n_freqs, dtype=torch.float64)
-df = float(freqs[1] - freqs[0])
 psd = aLIGOZeroDetHighPower(freqs)
 
-params = {"mass1": 30.0, "mass2": 25.0, "chi1": 0.1, "chi2": -0.05}
-param_order = ["mass1", "mass2", "chi1", "chi2"]
+def waveform_model(p):
+    hp, _ = torchwave.get_fd_waveform("IMRPhenomD", sample_frequencies=freqs, **p)
+    return hp
+
+gamma, names = fisher_information_matrix(
+    params, waveform_model, psd, df=df, parameter_order=param_order,
+)
+sigmas = torch.sqrt(torch.diag(covariance_matrix(gamma)))
+print("Condition number", torch.linalg.cond(gamma).item())
+for name, sigma in zip(names, sigmas):
+    print(name, sigma.item())
 ```
 
----
+## JAX
 
-## 3. PyTorch Forward-Mode AD (`fwAD`)
-
-`torchwave.inference.fisher_information_matrix` evaluates directional derivatives using PyTorch dual levels (`torch.autograd.forward_ad`), differentiating one parameter direction at a time:
+JAX computes directional derivatives with `jax.jvp`.
 
 ```python
-def waveform_model(p):
-    return torchwave.get_fd_waveform(
-        "IMRPhenomD",
-        mass1=p["mass1"],
-        mass2=p["mass2"],
-        chi1=p["chi1"],
-        chi2=p["chi2"],
-        sample_frequencies=freqs,
-    )
+import jax.numpy as jnp
+import jaxwave
+from jaxwave.detectors import aLIGOZeroDetHighPower
+from jaxwave.inference import covariance_matrix, fisher_information_matrix
 
-gamma, param_names = torch_fim(
-    params, waveform_model, psd, df=df, parameter_order=param_order
+freqs_j = jnp.linspace(flow, fhigh, n_freqs, dtype=jnp.float64)
+psd_j = aLIGOZeroDetHighPower(freqs_j)
+
+def jax_waveform(p):
+    hp, _ = jaxwave.get_fd_waveform("IMRPhenomD", sample_frequencies=freqs_j, **p)
+    return hp
+
+gamma_jax, names_j = fisher_information_matrix(
+    params, jax_waveform, psd_j, df=df, parameter_order=param_order,
 )
-cov = torch_cov(gamma)
-sigmas = torch.sqrt(torch.diag(cov))
-
-print("Matrix condition number kappa(Gamma):", torch.linalg.cond(gamma).item())
-for i, name in enumerate(param_names):
-    print(f"sigma({name}): {sigmas[i].item():.4e}")
+sigmas_j = jnp.sqrt(jnp.diag(covariance_matrix(gamma_jax)))
+print("Condition number", jnp.linalg.cond(gamma_jax).item())
+for name, sigma in zip(names_j, sigmas_j):
+    print(name, sigma.item())
 ```
 
----
+## Interpret the result
 
-## 4. JAX Forward-Mode AD (`jvp`) & Cross-Framework Parity
+For this binary, expect a condition number of about $3.69 \times 10^8$
+and a local forecast of about 0.413 solar masses for the primary mass.
+The large condition number means small changes to the matrix can
+materially change the inverse. Both `covariance_matrix` helpers floor
+small eigenvalues before inversion. Forecasts in those directions
+depend on that choice.
 
-In JAX, directional derivatives are computed using `jax.jvp`:
+If you ran both examples in the same session, compare the matrices before
+inversion.
 
 ```python
 import numpy as np
-import jax
-import jax.numpy as jnp
-jax.config.update("jax_enable_x64", True)
-import jaxwave
-from jaxwave.inference.fisher import fisher_information_matrix as jax_fim
-from jaxwave.detectors import aLIGOZeroDetHighPower as jax_psd
 
-freqs_j = jnp.linspace(flow, fhigh, n_freqs, dtype=jnp.float64)
-psd_j = jax_psd(freqs_j)
-
-def jax_waveform(p):
-    return jaxwave.get_fd_waveform(
-        "IMRPhenomD",
-        mass1=p["mass1"],
-        mass2=p["mass2"],
-        chi1=p["chi1"],
-        chi2=p["chi2"],
-        sample_frequencies=freqs_j,
-    )
-
-gamma_jax, _ = jax_fim(
-    params, jax_waveform, psd_j, df=df, parameter_order=param_order, method="autodiff"
-)
-
-# Compare PyTorch and JAX Fisher matrices
-gamma_np = gamma.detach().cpu().numpy()
-gamma_jax_np = np.asarray(gamma_jax)
-rel_diff = np.linalg.norm(gamma_np - gamma_jax_np) / np.linalg.norm(gamma_jax_np)
-print(f"Relative matrix norm difference: {rel_diff:.4e}")
+a = gamma.detach().cpu().numpy()
+b = np.asarray(gamma_jax)
+print("Relative matrix norm difference", np.linalg.norm(a - b) / np.linalg.norm(b))
 ```
 
-This comparison measures agreement for one model, grid, parameter set, and derivative calculation. It does not establish the accuracy of a posterior forecast or all waveform derivatives. The helper `covariance_matrix` floors small eigenvalues before inversion; uncertainty forecasts in regularized directions depend on that choice. The companion script checks a separate elementwise relative-error tolerance of `1e-10` for this example.
+From a Git checkout with both backends, run the
+[companion script](../../examples/02_fisher_analysis.py) with
+`python examples/02_fisher_analysis.py`. It checks a separate maximum
+elementwise relative-error tolerance of `1e-10` for the Fisher matrix.
+This tests agreement at one binary and grid. The script uses a direct
+inverse for the JAX forecast, so regularization can affect the comparison
+of uncertainties.
