@@ -37,7 +37,7 @@ includes both signs. The [generation guide](guides/waveform-generation.md)
 shows FD mode selection. Use the model's supported mode set rather than assuming
 all models with “HM” in their names contain the same harmonics.
 
-For LAL comparisons, consult [known differences](differences_from_lal.md)
+For LAL comparisons, consult [known differences](comparison.md#model-specific-differences-from-lal)
 for reference-phase, carrier, precession and calibration choices. Record the
 full options alongside the approximant name.
 

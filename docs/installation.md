@@ -1,90 +1,137 @@
 # Installation
 
-Install DiffGW in editable mode with the frontend and optional tools you need:
+Choose a Python version that your backend supports, starting with Python 3.10.
+PyTorch and JAX work independently. The first waveform runs on CPU without
+external data, Lean or the `reference` extra.
 
-```bash
+Choose [source](#install-from-source) for development or a [local wheel](#install-a-local-wheel)
+to test the packaged [0.1.0rc1 candidate](releases/0.1.0rc1.md).
+
+## Install from source
+
+For the development version, clone the repository.
+
+```sh
 git clone https://github.com/xangma/diffgw.git
 cd diffgw
-
-# PyTorch only
-pip install -e ".[torch]"
-
-# JAX only
-pip install -e ".[jax]"
-
-# All backends, inference tools, and documentation dependencies
-pip install -e ".[all,dev,docs]"
 ```
 
-You can generate waveforms, take derivatives and use the packaged reference expressions without installing Lean.
-
-Optional ROM datasets are acquired separately; see [External Datasets](external-data.md).
-After installation, continue with the [quickstart tutorial](tutorials/01_quickstart_and_parity.md).
-
-## Testing a local release candidate
-
-The `0.1.0rc1` wheel contains the Lean-generated data. Start in the directory
-containing the wheel and source archive. For a clean Torch install on macOS or
-Linux, run
+For the release candidate, start in the directory containing the local
+source archive and use these commands instead.
 
 ```sh
 tar -xzf diffgw-0.1.0rc1.tar.gz
-python -m venv .venv-torch
-.venv-torch/bin/python -m pip install './diffgw-0.1.0rc1-py3-none-any.whl[torch]'
-.venv-torch/bin/python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py torch --version 0.1.0rc1
+cd diffgw-0.1.0rc1
 ```
 
-To check JAX separately, use a second environment.
+From the chosen source directory, create a virtual environment. On macOS or
+Linux, run
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+```
+
+In PowerShell, run `python -m venv .venv` and `.\.venv\Scripts\Activate.ps1`.
+Choose **one** editable install. Editable installs pick up changes to the
+Python source files in this directory.
+
+| Backend | Command |
+| --- | --- |
+| PyTorch | `python -m pip install -e ".[torch]"` |
+| JAX | `python -m pip install -e ".[jax]"` |
+| Both, for comparing results | `python -m pip install -e ".[torch,jax]"` |
+| Scalar reference only | `python -m pip install -e ".[reference]"` |
+
+Continue to the [first waveform](tutorials/01_quickstart_and_parity.md) or
+[check a reference derivative](lean.md#evaluate-a-packaged-derivative).
+
+The `all` extra installs both tensor backends and analysis tools. Add
+`reference`, `dev` or `docs` separately for scalar comparisons, development
+or documentation. The Lean toolchain is always a separate installation.
+
+## Install a local wheel
+
+Start in the directory containing `diffgw-0.1.0rc1-py3-none-any.whl`.
+Choose one of the installations below. Each creates a clean environment
+so you can check a single extra in isolation. These commands
+use a macOS or Linux shell.
+
+### PyTorch
+
+```sh
+python -m venv .venv-torch
+. .venv-torch/bin/activate
+python -m pip install "./diffgw-0.1.0rc1-py3-none-any.whl[torch]"
+```
+
+### JAX
 
 ```sh
 python -m venv .venv-jax
-.venv-jax/bin/python -m pip install './diffgw-0.1.0rc1-py3-none-any.whl[jax]'
-.venv-jax/bin/python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py jax --version 0.1.0rc1
+. .venv-jax/bin/activate
+python -m pip install "./diffgw-0.1.0rc1-py3-none-any.whl[jax]"
 ```
 
-Each check exercises continuous-wave and Kerr strain and gradients using only
-the selected backend. To reproduce the optional proofs, change into the
-unpacked `diffgw-0.1.0rc1` directory first.
+Use either backend for the [quickstart](tutorials/01_quickstart_and_parity.md).
+Run `deactivate` before creating another environment.
+
+### Reference only
+
+Use this option to [evaluate a packaged derivative](lean.md#evaluate-a-packaged-derivative)
+without installing either tensor backend.
+
+```sh
+python -m venv .venv-reference
+. .venv-reference/bin/activate
+python -m pip install "./diffgw-0.1.0rc1-py3-none-any.whl[reference]"
+```
+
+## Testing a local release candidate
+
+For an optional installation check, place the matching source archive beside
+the wheel and unpack it with `tar -xzf diffgw-0.1.0rc1.tar.gz`. Stay in the
+directory **containing** the unpacked folder. Run the command matching your
+active environment.
+
+=== "PyTorch only"
+
+    ```sh
+    python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py torch --version 0.1.0rc1
+    ```
+
+=== "JAX only"
+
+    ```sh
+    python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py jax --version 0.1.0rc1
+    ```
+
+=== "Reference only"
+
+    ```sh
+    python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py reference --version 0.1.0rc1
+    ```
+
+The backend checks cover the installed version, continuous-wave and Kerr
+ringdown outputs and source-parameter gradients. The reference check
+compares the catalog with the Lean definitions and evaluates a TaylorF2
+distance derivative. Each check rejects an unexpected tensor backend.
+The `-I` flag isolates the installed package from local Python paths.
 
 ## Optional Lean verification
 
-Install `elan`, the Lean toolchain manager, once. On macOS with Homebrew, run
-`brew install elan-init`. On Ubuntu, run `sudo apt install elan`.
-[Homebrew package](https://formulae.brew.sh/formula/elan-init) · [elan installation instructions](https://github.com/leanprover/elan#installation)
-
-From the repository root or unpacked source archive, install the pinned Lean version.
-Then rebuild the waveform definitions and compare them with the packaged export.
-This check uses only Lean and Python's standard library.
+The wheel includes the exported expressions. For the Python numerical checks
+from a Git checkout, install both backends and the reference and test tools.
 
 ```sh
-elan toolchain install "$(cat formal/lean-toolchain)"
-python -S scripts/check_waveform_authority.py
+python -m pip install -e ".[torch,jax,reference,dev]"
+python -m scripts.run_math_reference_ci
 ```
 
-To verify the derivative generator and the [waveform derivative proofs](math/lean-proofs.md#derivatives-of-exported-expressions)
-with mathlib, run this from a checkout or unpacked source distribution. Lake fetches the pinned dependencies
-and compiles the axiom audit. This command uses Python's standard library.
+To rebuild the expressions or check the proofs, follow the [Lean setup and
+commands](lean.md) in a checkout or unpacked source archive. The
+[mathematical reference](math/index.md#reproduce-the-cpu-qualification)
+describes the numerical tests and their scope.
 
-```sh
-python -S -m scripts.check_derivative_proof
-```
-
-To check the waveform-specific theorems and compare their statements with the
-packaged theorem index, install the Python reference dependencies.
-
-```sh
-python -m pip install -e '.[reference]'
-python -m scripts.check_waveform_lean
-```
-
-To run the full CPU check used by CI from a Git checkout, install both backends and the test
-dependencies. This command rebuilds the expected test values, checks the proofs
-and compares the PyTorch and JAX outputs with the Lean definitions.
-
-```sh
-python -m pip install -e '.[reference,torch,jax,dev]'
-python -m scripts.run_math_reference_ci --with-lean
-```
-
-For commands to inspect a proof group or check one waveform family, see the
-[proof guide](math/lean-proofs.md#reproduce-the-checks).
+For optional model data, see [external datasets](external-data.md). For
+JAX sampling with NumPyro, see the [parameter estimation guide](guides/parameter-estimation.md).

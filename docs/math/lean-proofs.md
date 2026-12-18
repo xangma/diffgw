@@ -76,7 +76,7 @@ From the repository root, run the default CPU checks with the Python test depend
 python -m scripts.run_math_reference_ci
 ```
 
-To rebuild the expected data and check the proofs, install the pinned Lean toolchain and run the combined check. [Optional Lean setup](../installation.md#optional-lean-verification)
+To rebuild the expected data and check the proofs, install the pinned Lean toolchain and run the combined check. [Optional Lean setup](../lean.md#check-the-exported-definitions)
 
 ```sh
 elan toolchain install "$(cat formal/lean-toolchain)"

@@ -6,8 +6,9 @@ a familiar approximant name does not establish equivalence to an external model.
 For availability in other packages, use the [dated package comparison](comparison.md).
 For the mapping from every public dispatcher name to a mathematical
 specification status, see [specification coverage](waveforms/coverage.md).
-The [waveform library](waveforms/index.md) contains the first three scoped,
-versioned definitions and their component evidence.
+The [waveform library](waveforms/index.md) links the versioned definitions
+to their equations, options and component evidence. For a first example,
+[generate and differentiate IMRPhenomD](tutorials/01_quickstart_and_parity.md).
 
 ## Model catalog
 
@@ -63,11 +64,11 @@ setup, then check the restrictions of the model and options you select:
 - **Precessing and higher-mode paths:** mode selection and the precession
   prescription can change batching and derivative support. Check the
   [precession examples](guides/waveform-generation.md#generic-3d-precessing-spins-msa-spintaylor-pnr)
-  and [numerical-precession restrictions](differences_from_lal.md#numerical-precession-spintaylor-and-pnr).
+  and [numerical-precession restrictions](comparison.md#numerical-precession-spintaylor-and-pnr).
 - **Precision and devices:** PyTorch MPS does not support the FP64 examples;
   use CPU on Apple Silicon. JAX's [Kerr spectral solver](math/kerr-ringdown-source-angular-gate.md)
   uses differentiable inverse iteration. See [hardware guidance](guides/execution.md#hardware-acceleration-and-precision)
-  and [model-specific limitations](differences_from_lal.md#model-specific-differences).
+  and [model-specific limitations](comparison.md#model-specific-differences).
 
 <a id="differentiation-and-hardware"></a>
 
@@ -86,7 +87,7 @@ models and settings; that is a measurement scope, not the full supported catalog
   [PhenomXPy comparison](package_benchmarks.md#phenomxpy-time-domain-comparison-22-september-2026)
   measures T/THM on CPU with Torch eager and JAX JIT; failed strict agreement
   checks are marked as diagnostic timings.
-- **Model-specific reference agreement:** [Differences from LAL](differences_from_lal.md#model-specific-differences)
+- **Model-specific reference agreement:** [Differences from LAL](comparison.md#model-specific-differences)
   records configurations, deliberate differences and unresolved discrepancies,
   including XP's precession, final-spin and reference-phase choices. Independent
   all-eight leading amplitudes for `TaylorF2_HM` agree with a checksum-pinned
@@ -132,4 +133,4 @@ describes generation. The [parameters and conventions reference](conventions.md)
 covers units, reference phase/frequency, spin frames, sampling and mode selection. The
 [T-family guide](imrphenomt.md) specifies its time origin, duration, conventions
 and rejected options. Other model-specific conventions are recorded in the
-[manifest](model_manifest.json) and [differences from LAL](differences_from_lal.md#model-specific-differences).
+[manifest](model_manifest.json) and [differences from LAL](comparison.md#model-specific-differences).
