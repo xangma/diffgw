@@ -71,9 +71,9 @@ def _continuous_wave():
     phase = cw._roemer_phase(t, tau, f, fd, fdd, phi, pi)
     atoms = {v: str(v) for v in (t, tau, f, fd, fdd, phi, pi)}
     yield _theorem(
-        "ContinuousWaveH1Direct", ("cw.direct_h1.delay_phase.v1",), "roemerTaylorRemainder",
+        "ContinuousWaveH1Direct", ("cw.direct_h1.delay_phase.v1", "cw.direct_h1.spindown.v1"), "roemerTaylorRemainder",
         "The first-order Roemer phase has the exact remainder of the delayed cubic phase.",
-        "Supplied delay, two spin derivatives and a phase origin. The direct-class slice uses zero spin derivatives.",
+        "Supplied delay, two frequency derivatives and a GW phase origin. This identity compares the two phase laws.",
         "(t tau f fd fdd phi pi : K)",
         f"Radiation.firstOrderDelay ({term(phase, atoms)}) t tau f fd fdd phi pi",
         "have h := Radiation.jksPhase_remainder t tau f fd fdd phi pi\n"

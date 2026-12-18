@@ -88,8 +88,11 @@ def test_release_archives_exclude_unvalidated_models(tmp_path):
     smoke = """
 import sys
 sys.path.insert(0, sys.argv[1])
+from importlib.metadata import version
+from diffgw import __version__
 from diffgw.waveforms import list_waveforms
 from diffgw_reference.lean_expressions import authority
+assert version("diffgw") == __version__
 ids = {c.id for model in list_waveforms() for c in model.components}
 assert ids == authority()["components"].keys() and authority()["expressions"]
 """
@@ -114,6 +117,9 @@ assert values["h_plus"] and almosteq(jac["h_plus"]["D_sec"], -values["h_plus"]/1
     source_authority = (ROOT / "src" / authority_path).read_bytes()
     gradient_path = "diffgw_reference/taylor_gradient_equations.json"
     with zipfile.ZipFile(wheels[0]) as wheel:
+        for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+            [member] = [path for path in wheel.namelist() if path.endswith(".dist-info/licenses/" + name)]
+            assert wheel.read(member) == (ROOT / name).read_bytes()
         assert wheel.read(authority_path) == source_authority
         assert wheel.read(index_path) == source_index
         assert wheel.read(gradient_path) == (ROOT / "src" / gradient_path).read_bytes()
@@ -126,7 +132,9 @@ assert values["h_plus"] and almosteq(jac["h_plus"]["D_sec"], -values["h_plus"]/1
         assert sdist.extractfile(index_member).read() == source_index
         prefix = Path(index_member.name).parts[0]
         assert sdist.extractfile(f"{prefix}/src/{authority_path}").read() == source_authority
-        proof_sources = [
+        required_sources = [
+            ROOT / "LICENSE", ROOT / "THIRD_PARTY_NOTICES.md",
+            ROOT / "scripts/check_installed_backend.py",
             ROOT / "src" / gradient_path,
             ROOT / "formal/lakefile.toml", ROOT / "scripts/check_waveform_authority.py",
             *sorted((ROOT / "formal").glob("*.lean")), ROOT / "formal/lean-toolchain",
@@ -141,7 +149,7 @@ assert values["h_plus"] and almosteq(jac["h_plus"]["D_sec"], -values["h_plus"]/1
             *sorted((ROOT / "tests/data/lean_phenom").glob("*.json")),
             *sorted((ROOT / "tests/data/lean_phenom").glob("*.lean")),
         ]
-        for source in proof_sources:
+        for source in required_sources:
             member = (Path(prefix) / source.relative_to(ROOT)).as_posix()
             assert sdist.extractfile(member).read() == source.read_bytes()
         for member in sdist.getmembers():

@@ -265,7 +265,7 @@ not validation of the retained official ROM or surviving equation components.
 
 ### 2.15 ContinuousWave H1 direct-class slice
 
-The [versioned specification](math/continuous-wave-direct-class.md) connects the monochromatic 2f equations of [Jaranowski, Królak and Schutz](https://arxiv.org/pdf/gr-qc/9804014v1) to an independent mpmath scalar and selected Torch/JAX direct-class strain and derivative gates. [LIGO T980044-10 §2.1 and Table 4](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf) independently supplies the H1 Earth-fixed and geodetic vertex and arm directions at survey precision. [IERS Bulletin C49](https://datacenter.iers.org/data/html/bulletinc-049.html) fixes the selected GPS–UTC offset, while [IERS EOP 14 C04](https://datacenter.iers.org/data/html/eopc04_14.15.html) exposes the native UTC-for-UT1 sidereal-time approximation at one epoch. The tight comparison conditions on the native site coordinates. The survey establishes the printed precision only.
+The [versioned specification](math/continuous-wave-direct-class.md) connects the principal-axis 2f equations of [Jaranowski, Królak and Schutz](https://arxiv.org/pdf/gr-qc/9804014v1) to the Lean strain and partial derivatives for the two spin-down phase laws. Torch and JAX run independently of the high-precision reference. [LIGO T980044-10 §2.1 and Table 4](https://dcc.ligo.org/public/0002/T980044/001/T980044-10.pdf) independently supplies the H1 Earth-fixed and geodetic vertex and arm directions at survey precision. [IERS Bulletin C49](https://datacenter.iers.org/data/html/bulletinc-049.html) fixes the selected GPS–UTC offset, while [IERS EOP 14 C04](https://datacenter.iers.org/data/html/eopc04_14.15.html) exposes the native UTC-for-UT1 sidereal-time approximation at one epoch. The tight comparison conditions on the native site coordinates. The survey establishes the printed precision only.
 
 The [spin-down checks](math/continuous-wave-direct-class.md#choosing-the-phase-model) compare the JKS first-order delay and the full delayed cubic. The [historical beam check](math/continuous-wave-direct-class.md#historical-and-surveyed-hanford-arms) uses the original angles on a separate detector instance. Production H1 retains the corrected directions in [Anderson et al., Appendix B Table I](https://arxiv.org/pdf/gr-qc/0008066v1#page=19).
 
@@ -307,9 +307,9 @@ passed in Torch and JAX for the documented amplitude-off low-eccentricity slice.
 The maintained `test_fixed_off_axis_energy_onset_holdout` in
 `tests/test_kerr_ringdown_public_clean.py` checks one additional Torch public
 dispatcher case against `SimBlackHoleRingdown` and converged numerical Fourier
-integration. It has no persisted strict execution receipt; its complete gate
-requires LALSimulation and PyCBC. It does not qualify the separate direct-class
-or opt-in public-clean routes.
+integration. The strict check uses LALSuite 7.26.15 and PyCBC 2.11.0.
+It covers the compatibility dispatcher. The [spectral composition](math/kerr-ringdown-source-angular-gate.md)
+and the direct class have separate checks.
 
 `IMRPhenomXPHM-SpinTaylor` and `IMRPhenomXPNR` are outside these frozen
 catalog counts. Their optional comparison test gates are described in Sections

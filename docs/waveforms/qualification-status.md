@@ -60,8 +60,8 @@ gates below.
 | [TaylorF2 higher modes](../math/taylorf2-hm.md) | Eight leading SPA modes and their composition have independent source/reference checks | Independent external multimode comparison remains open, including the minimal nonspinning (2,2)+(3,3) slice. Public LAL TaylorF2 mode-array output is a single carrier, not that oracle; see the [27 September audit](../validation/taylorf2-hm-minimal-multimode-oracle-20260927.md). |
 | [IMRPhenomD](../math/imrphenomd-waveform.md) | Versioned carrier compositions and scoped scalar/native/binary comparisons, conditional on specified fit and QNM inputs | These checks do not independently validate every calibration input, extra fit digit or whole-domain physical accuracy. |
 | [IMRPhenomXAS](../math/imrphenomxas.md) | Versioned compositions distinguish paper expressions, carrier choices and supplied fit inputs | The [27 September waveform receipt](../validation/imrphenomxas_whole_waveform_20260927.md) passes six CPU FP64 comparisons at its 1e-10 gate on nonzero binary support. It excludes the native tail beyond the binary mask and does not resolve calibration provenance, disputed source choices or NR accuracy. |
-| [KerrRingdown220Direct](../math/kerr-ringdown-direct-class.md) | Cataloged physical-energy spectral (2,2,0) direct-class slice with sampled references and native JAX inverse-iteration value/gradient checks | Staged direct-class binary diagnostics have substantial convention/angular residuals. Passing dispatcher holdouts select another route. The separate [public-clean angular gate](../math/kerr-ringdown-public-clean-gate.md) remains blocked; details below. |
-| [ContinuousWaveH1Direct](../math/continuous-wave-direct-class.md) | Sampled H1 antenna and circular 1-AU timing construction | Fixed GPS/UTC offset and UTC-for-UT1 approximation. Separate [spin-down checks](../math/continuous-wave-direct-class.md#choosing-the-phase-model) cover both timing conventions. The catalog claim excludes nonzero spin-down, a full ephemeris, Einstein/Shapiro delay, binary orbits and external physical accuracy. |
+| [KerrRingdown220Direct](../math/kerr-ringdown-direct-class.md) | Cataloged physical-energy spectral (2,2,0) direct-class slice with sampled references and native JAX inverse-iteration value/gradient checks | Staged direct-class binary diagnostics have substantial convention/angular residuals. Passing dispatcher holdouts select another route. The [220 angular conventions](../math/kerr-ringdown-public-clean-gate.md) are compared below. |
+| [ContinuousWaveH1Direct](../math/continuous-wave-direct-class.md) | Sampled H1 strain and source derivatives for both [spin-down laws](../math/continuous-wave-direct-class.md#choosing-the-phase-model) and amplitude routes | Fixed GPS/UTC offset, UTC-for-UT1 approximation and circular orbit. Excludes a full ephemeris, Einstein/Shapiro delay, binary orbits and external physical accuracy. |
 | [MemoryWaveform22Direct](../math/memory-dominant-22-direct-class.md) | Dominant supplied physical h22 coupling to memory (2,0) and (4,0) with sampled reference/native checks | Legacy coupling diagnostic remains a strict expected failure. General mode pairs, precession and external LAL/NR accuracy are outside this scope. |
 | [ParameterizedPostEinstein](../math/ppe-phase-dispersion.md) | Sampled independent inspiral amplitude, phase and massive-graviton dispersion equations, native values and selected gradients | Applying the algebra to an IMR carrier does not supply a unique paper-derived merger/ringdown model. No external full-waveform or physical-accuracy claim. |
 | [EMRI_NewtonianEccentric](../math/emri-kludge.md) | Bounded Newtonian quadrupole, eight Peters–Mathews harmonics and Peters evolution with scalar/Torch/JAX checks | Shared RK4 discretization leaves possible common truncation error. No FEW comparison, relativistic AK/NK/Kerr physics, unrestricted harmonics, long-duration accuracy or detector-response qualification; see the [29 September receipt](../validation/emri_newtonian_quadrupole_20260929.md). |
@@ -94,14 +94,13 @@ The direct-class positive-frequency time carrier also differs in sign from
 the cited separated Teukolsky ansatz. Its declared scalar-reference agreement
 does not establish that the carrier and spheroidal factor form that solution.
 
-The [public-clean gate](../math/kerr-ringdown-public-clean-gate.md) remains
-**blocked** on two off-axis CPU FP64 cases: spin/mass (0.35,53) and (0.7,92),
-TD samples tc + (-0.001,0,0.002,0.008) seconds and FD samples
-(-130,0,35,110,270) Hz. Independent spectral TD/FD relative errors are
-1.68e-4/1.98e-4 and 9.44e-4/9.47e-4, despite Torch/JAX agreement near 1e-16.
-The inferred angular stopping/normalization convention lacks a published
-source. A separate source-spectral option passes selected checks without
-promoting the default or direct-class binary claim.
+For `kerr220_td` and `kerr220_fd` the [spectral default](../math/kerr-ringdown-source-angular-gate.md)
+passes the independent QNM and angular comparison at spins 0.35, 0.7 and
+0.5237. The maximum two-polarization relative L2 error is `7.91e-14` in
+time and `5.21e-14` in frequency. The [compatibility setting](../math/kerr-ringdown-public-clean-gate.md)
+retains the inferred series cutoff, which changes the shape and the
+normalization. The named FD dispatcher keeps that setting by default.
+The strict binary holdout covers that dispatcher.
 
 ### HM physical holdouts
 

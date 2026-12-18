@@ -32,9 +32,8 @@ This version covers **only** direct Torch/JAX `KerrRingdown.time_domain` and
 `angular_basis="spheroidal"`, and `qnm_backend="independent"`. The generated
 QNM spline and spectral angular projection are checked against an independent
 scalar equation solve at two selected spins. The `KerrRingdown` **dispatcher**,
-other modes or options, and the separate opt-in `kerr220_td/fd` public-clean
-functions are not included. The latter retain a distinct
-[angular-convention blocker](kerr-ringdown-public-clean-gate.md).
+other modes or options, and the separate `kerr220_td/fd` functions have
+their own [angular conventions and checks](kerr-ringdown-public-clean-gate.md).
 
 ## Inputs, conventions, and options
 

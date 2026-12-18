@@ -10,6 +10,7 @@ namespace WaveformAuthority
 def components : List (String × Lean.Name) :=
   PhysicalTaylorAuthority.components ++ TaylorCarrierAuthority.components ++ EccentricAuthority.components ++
   DetectorAuthority.components ++ ExistingAuthority.components ++
+  [("cw.direct_h1.spindown.v1",``RadiationKernels.h1SpinStrain)] ++
   PhenomDAuthority.components ++ PhenomXASHMAuthority.components ++ PhenomHMCarrier.components
 
 def partials (group : Lean.Json) (requests : List (String × List String)) :
@@ -37,7 +38,8 @@ def radiationPartials : List (String × List String) := [
     ("peters_p",["p"]), ("peters_e",["p","e"]), ("cw_h0",["frequency"]),
     ("cw_barycentric_phase",["frequency","f1","f2"]), ("cw_jks_phase",["frequency","f1","f2"]),
     ("memory_linear",["slopeRe","distance"]), ("memory_plus_from_h20",["inclination"]),
-    ("sample_polynomial",["quadratic"])]
+    ("sample_polynomial",["quadratic"])] ++
+  RadiationKernels.spinKernels.map (fun (name, _, axes) => (name, axes))
 def h1Partials : List (String × List String) := [("cw_h1_fixed_h0",["frequency","origin"]), ("cw_h1_triaxial",["frequency","origin"])]
 def detectorPartials : List (String × List String) := [("cw_delay_phase",["frequency"])]
 

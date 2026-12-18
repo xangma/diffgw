@@ -70,7 +70,8 @@ def test_public_220_carrier_against_scalar_reference(
     plus = complex(angular(array(spin), array(inc), array(phase)))
     mirror = complex(angular(array(spin), array(math.pi - inc), array(phase)))
     args = dict(final_mass=mass, final_spin=spin, distance=distance,
-                energy_fraction=energy, inclination=inc, phic=phase, tc=onset)
+                energy_fraction=energy, inclination=inc, phic=phase, tc=onset,
+                angular_convention="public_compat")
     with mp.workdps(60):
         mode = lean.public_220_mode(mass, distance, energy, frequency, plus, mirror)
         amplitude, decay = mode[0] / mp.sqrt(2), mode[2]

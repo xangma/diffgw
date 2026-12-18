@@ -56,9 +56,8 @@ def antenna : Scalar × Scalar :=
 
 /-- JKS Eq. (18) with the circular-orbit epoch convention. The surveyed
     Earth-fixed vertex rotates by GMST. Return the geometric delay in seconds. -/
-def roemerDelay : Scalar :=
+def roemerDelayAt (θ : Scalar) : Scalar :=
   let t := (x "gps"-x "epoch")
-  let θ := siderealClock
   let ra := x "ra"
   let dec := x "dec"
   let eps : Scalar := 4090928042223289/10^16
@@ -68,6 +67,8 @@ def roemerDelay : Scalar :=
   let v := x "vertexX"* .cos dec* .cos (ra-θ) +
     x "vertexY"* .cos dec* .sin (ra-θ)+x "vertexZ"* .sin dec
   (149597870700*projection+v)/299792458
+
+def roemerDelay : Scalar := roemerDelayAt siderealClock
 
 /-- Monochromatic limit of JKS Eq. (14) at the GW carrier frequency. -/
 def delayPhase : Scalar :=

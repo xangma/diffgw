@@ -1,5 +1,6 @@
 """torchwave: High-performance, clean-room gravitational-wave waveform generator in PyTorch."""
 
+from diffgw import __version__ as __version__
 from torchwave.waveforms import (
     get_fd_waveform,
     get_td_waveform,
@@ -91,7 +92,6 @@ from torchwave.detectors.pta import (
 )
 from torchwave import benchmark, external_data, profile, qnm
 
-__version__ = "0.1.0"
 __author__ = "Xan Morice-Atkinson"
 __license__ = "MIT"
 

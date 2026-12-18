@@ -1,10 +1,9 @@
-"""Clean Kerr (2,2) ringdown TD/FD pair in JAX.
+"""Causal Kerr (2,2,0) mode and mirror in JAX.
 
-Port of torchwave.approximants.kerr_ringdown_public_clean.
-Analytic Fourier transform of a damped complex mode and its mirror.
-The default angular shape uses the separately documented inferred
-public-compatible convention; ``source_spectral`` selects the angular
-Teukolsky eigensolution. No public implementation or calibration values are used.
+Direct calls use the angular Teukolsky eigensolution (Cook & Zalutskiy,
+arXiv:1410.7698v2, Eqs. 49–56), with a positive real value at the equator
+at zero azimuth. Use ``angular_convention="public_compat"`` for the inferred
+series cutoff retained by the named KerrRingdown dispatcher.
 """
 
 import math
@@ -14,7 +13,9 @@ import jax
 import jax.numpy as jnp
 
 from diffgw_core.constants import MSUN_SEC
-from jaxwave.approximants.kerr_qnm_interp import evaluate_kerr_qnm_220
+from jaxwave.approximants.kerr_qnm_interp import (
+    _evaluate_kerr_qnm_220_at_spin, evaluate_kerr_qnm_220,
+)
 from jaxwave.approximants.kerr_ringdown import ringdown_amplitude_from_energy_fraction
 
 _K21_NODES = (
@@ -194,6 +195,18 @@ def _grid(g, params):
     return g, params
 
 
+def _qnm_220(spin, angular_convention):
+    if angular_convention == "public_compat":
+        return evaluate_kerr_qnm_220(spin)
+    # The compatibility API clips at |a| = 0.9999. Use the full generated
+    # spin interval here, matching the PyTorch signed QNM calculation.
+    valid = jnp.abs(spin) <= 0.99999
+    if not isinstance(valid, jax.core.Tracer) and not bool(jnp.all(valid)):
+        raise ValueError("QNM spin domain is [-0.99999, 0.99999]")
+    roots = _evaluate_kerr_qnm_220_at_spin(jnp.where(valid, spin, 0.0))
+    return tuple(jnp.where(valid, value, jnp.nan) for value in roots)
+
+
 def _angular_pair(a, wr, damp, inc, pc, angular_convention):
     if angular_convention == "public_compat":
         return (spin_weighted_spheroidal_harmonic_table_compat(a, inc, pc),
@@ -201,11 +214,14 @@ def _angular_pair(a, wr, damp, inc, pc, angular_convention):
     if angular_convention != "source_spectral":
         raise ValueError("angular_convention must be 'public_compat' or 'source_spectral'")
     from jaxwave.approximants.kerr_ringdown import spin_weighted_spheroidal_harmonic as spectral
+    # One eigenvector per spin fixes a common gauge for both viewing angles.
     c = a * (wr - 1j * damp)
-    equator = spectral(2, 2, c, jnp.full_like(inc, math.pi / 2), 0., ell_max=18)
+    theta = jnp.stack((jnp.full_like(inc, math.pi / 2), inc, math.pi - inc), axis=-1)
+    phi = jnp.stack((jnp.zeros_like(pc), pc, pc), axis=-1)
+    values = spectral(2, 2, c[..., None], theta, phi, ell_max=18)
+    equator = values[..., 0]
     gauge = jnp.conj(equator) / jnp.abs(equator)
-    return (spectral(2, 2, c, inc, pc, ell_max=18) * gauge,
-            spectral(2, 2, c, math.pi - inc, pc, ell_max=18) * gauge)
+    return values[..., 1] * gauge, values[..., 2] * gauge
 
 
 def kerr220_td(
@@ -218,12 +234,12 @@ def kerr220_td(
     phic: Union[float, jnp.ndarray] = 0.0,
     tc: Union[float, jnp.ndarray] = 0.0,
     *,
-    angular_convention: str = "public_compat",
+    angular_convention: str = "source_spectral",
 ) -> Tuple[jnp.ndarray, jnp.ndarray]:
     """Return ``(hp,hc)`` for u=t-tc>=0; zero before onset in JAX."""
     M, a, D, e, inc, pc, t0 = _params(final_mass, final_spin, distance, energy_fraction, inclination, phic, tc, t)
     t, (M, a, D, e, inc, pc, t0) = _grid(t, [M, a, D, e, inc, pc, t0])
-    wr, damp = evaluate_kerr_qnm_220(a)
+    wr, damp = _qnm_220(a, angular_convention)
     sec = M * MSUN_SEC
     omega = wr / sec
     lam = damp / sec
@@ -248,12 +264,12 @@ def kerr220_fd(
     phic: Union[float, jnp.ndarray] = 0.0,
     tc: Union[float, jnp.ndarray] = 0.0,
     *,
-    angular_convention: str = "public_compat",
+    angular_convention: str = "source_spectral",
 ) -> Tuple[jnp.ndarray, jnp.ndarray]:
     """Return Fourier-minus-frequency ``(hp,hc)`` for frequency f in Hz in JAX."""
     M, a, D, e, inc, pc, t0 = _params(final_mass, final_spin, distance, energy_fraction, inclination, phic, tc, f)
     f, (M, a, D, e, inc, pc, t0) = _grid(f, [M, a, D, e, inc, pc, t0])
-    wr, damp = evaluate_kerr_qnm_220(a)
+    wr, damp = _qnm_220(a, angular_convention)
     sec = M * MSUN_SEC
     omega = wr / sec
     lam = damp / sec

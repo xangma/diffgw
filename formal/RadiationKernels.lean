@@ -38,13 +38,37 @@ private def h20 (flux : Scalar) := h20FromFlux sqrt (x "distance") π flux
 private def memoryPlus (flux : Scalar) :=
   Radiation.memoryNumerator (x "distance") flux (.cos (x "inclination")) / (1344*π*Radiation.lightSpeed)
 
-private def triaxial : Scalar :=
-  Radiation.triaxialNumerator (x "frequency") (x "inertiaDifference") π / (x "distance"*Radiation.lightSpeed^4)
+private def amplitude (difference : Scalar) : Scalar :=
+  Radiation.triaxialNumerator (x "frequency") difference π / (x "distance"*Radiation.lightSpeed^4)
+private def triaxial : Scalar := amplitude (x "inertiaDifference")
 private def detectorStrain (h phase : Scalar) : Scalar :=
   Radiation.helicityNumerator h (x "cosIota") (x "fplus") (x "fcross") (.cos phase) (.sin phase) / 4
 
-private def spinPhase (phase : Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar) :=
-  phase (x "dt") (x "delay") (x "frequency") (x "f1") (x "f2") (x "origin") π
+private abbrev PhaseLaw := Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar
+private def spinPhase (phase : PhaseLaw) (dt delay : Scalar) :=
+  phase dt delay (x "frequency") (x "f1") (x "f2") (x "origin") π
+
+/-- JKS (gr-qc/9804014v1) Eqs. 1–6, 14, 18–24 at twice the rotation frequency.
+    Use the same sidereal angle for the rotating vertex and both arm projections.
+    For source derivatives the clock is evaluated once at fixed GPS time. The
+    barycentric variant retains the higher delay powers in the cubic phase. -/
+def h1SpinStrain (law : PhaseLaw) (h : Scalar) : Scalar :=
+  let delay := DetectorAuthority.roemerDelayAt (x "gmst")
+  let phase := spinPhase law (x "gps" - x "epoch") delay
+  let (fp,fx) := DetectorAuthority.antenna
+  let c := x "cosIota"
+  h * ((1+c^2)/2 * fp * .cos phase + c * fx * .sin phase)
+
+/-- Only physical source coordinates vary. Keeping the requests beside the
+    kernels avoids exporting unused survey, clock and epoch derivatives. -/
+def spinKernels : List (String × Scalar × List String) :=
+  let laws : List (String × PhaseLaw) :=
+    [("barycentric", Radiation.barycentricPhase), ("jks", Radiation.jksPhase)]
+  let axes := ["ra","dec","frequency","f1","f2","cosIota","psi","origin"]
+  let h := amplitude (x "ellipticity" * x "inertia")
+  laws.flatMap fun (name,law) =>
+    [("cw_h1_" ++ name ++ "_fixed_h0", h1SpinStrain law (x "h0"), axes ++ ["h0"]),
+     ("cw_h1_" ++ name ++ "_triaxial", h1SpinStrain law h, axes ++ ["ellipticity","distance","inertia"])]
 
 private def samplePolynomial : Scalar := x "linear"*x "time"+x "quadratic"*(x "time")^2
 private def linearMemory : Scalar := h20 (((x "slopeRe")^2+(x "slopeIm")^2)*(x "time"-x "start"))
@@ -54,11 +78,12 @@ private def kernels : List (String × Scalar) := orbitalKernels ++ [
   ("memory_edge_interior",edge 4 1),("memory_h20",h20 (x "flux")),
   ("memory_linear",linearMemory), ("sample_polynomial",samplePolynomial),
   ("memory_plus",memoryPlus (x "flux")),("memory_plus_from_h20",memoryPlus (x "h20" / h20 1)),
-  ("cw_barycentric_phase",spinPhase Radiation.barycentricPhase),
-  ("cw_jks_phase",spinPhase Radiation.jksPhase),
+  ("cw_barycentric_phase",spinPhase Radiation.barycentricPhase (x "dt") (x "delay")),
+  ("cw_jks_phase",spinPhase Radiation.jksPhase (x "dt") (x "delay")),
   ("cw_h0",triaxial), ("cw_strain",detectorStrain (x "h0") (x "phase")),
   ("cw_h1_fixed_h0",detectorStrain (x "h0") DetectorAuthority.delayPhase),
-  ("cw_h1_triaxial",detectorStrain triaxial DetectorAuthority.delayPhase)]
+  ("cw_h1_triaxial",detectorStrain triaxial DetectorAuthority.delayPhase)] ++
+    spinKernels.map (fun (name, strain, _) => (name, strain))
 
 def expressions : Lean.Json := Lean.Json.mkObj <| kernels.map fun (k,v) => (k,v.json)
 end RadiationKernels

@@ -78,9 +78,11 @@ def test_component_renamed_on_one_side_fails():
 def test_portable_derivatives_use_only_exported_arithmetic():
     program = """
 import sys
-for module in ("sympy", "torch", "jax", "torchwave", "jaxwave"):
+for module in ("sympy", "torch", "jax", "torchwave", "jaxwave", "diffgw_core.continuous_wave",
+               "diffgw_reference.continuous_wave_phase_response", "diffgw_reference.continuous_wave_quadrupole"):
     sys.modules[module] = None
 import mpmath as mp
+from diffgw_reference.continuous_wave_direct_class import SURVEY_H1_SITE, spindown_h1_sample
 from diffgw_reference.taylor_gradients import waveform
 from diffgw_reference.kerr_angular import spherical_harmonic
 from diffgw_reference.kerr_lean import direct_class_polarizations
@@ -101,6 +103,9 @@ with mp.workdps(50):
     for model in ("jks", "barycentric"):
         assert lean_cw.spin_phase(1126259463, 1126259462, 1, .2, 50, -1e-9, 0, 0,
                                   phase_model=model, wrt="f2") > 0
+        assert spindown_h1_sample(1126259463, t0=1126259462, ra=1, dec=.2, f0=50, f1=-1e-9, f2=1e-15,
+                                 cos_iota=.4, psi=.27, phi0=.13, ellipticity=1e-5, distance=1e20,
+                                 phase_model=model, wrt="ra", **SURVEY_H1_SITE) != 0
     assert lean_memory.sampled_h20([0, 1], [0j, 1j], 100, sample_tangents=[0j, 1j])[-1] > 0
     assert lean_emri.polarizations([0, 60], e0=.2, wrt="e0")[-1][0]
     assert spherical_harmonic(2, 2, .7, .3, derivative="theta")
@@ -223,9 +228,10 @@ def test_causal_ringdown_and_energy_against_lean():
 
 def test_clock_and_earth_motion_compose_the_direct_class_phase(monkeypatch):
     from diffgw_reference import continuous_wave_direct_class as cw
+    from diffgw_reference import continuous_wave_phase_response as response
 
     # Inspect the phase passed to the actual detector projection.
-    monkeypatch.setattr(cw, "jks_2f_strain", lambda h, c, phase, plus, cross: phase)
+    monkeypatch.setattr(response, "jks_2f_strain", lambda h, c, phase, plus, cross: phase)
     with mp.workdps(45):
         gps, epoch, ra, dec, f, origin = map(mp.mpf, ("1126259532.7", "1126259462", ".9", "-.32", "41.5", ".61"))
         site = cw.SURVEY_H1_SITE

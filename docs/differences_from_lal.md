@@ -70,7 +70,11 @@ solves a natural cubic spline's derivative on accepted samples, selecting an
 interior maximum and rejecting unresolved or tied maxima. The selected root is
 locally differentiable, while interval and maximum selection remain piecewise;
 continuous attachment does not remove integration-step dependence.
-JAX's non-symmetric Kerr angular eigensolver uses a host CPU callback.
+The [Kerr 220 angular convention](math/kerr-ringdown-public-clean-gate.md)
+depends on the call. The named frequency-domain dispatcher retains
+`public_compat` for the 220 energy route. The direct `kerr220_td` and
+`kerr220_fd` functions use the spectral angular solution by default.
+Pass `angular_convention` explicitly to select the same convention on both.
 
 ### Numerical precession: SpinTaylor and PNR
 
