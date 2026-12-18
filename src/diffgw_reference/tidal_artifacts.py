@@ -4,14 +4,10 @@ Run from the repository root: python -m diffgw_reference.tidal_artifacts
 [--check]. Snapshots preserve reviewed math; they are not a second oracle.
 """
 
-import argparse
-import json
-from pathlib import Path
-
 import sympy as sp
 
 from . import taylorf2_tidal as ref
-from .artifacts import _coefficient_snapshot, _waveform_snapshot
+from .artifacts import _artifact_cli, _coefficient_snapshot, _waveform_snapshot
 
 
 CASES = (
@@ -42,12 +38,12 @@ def fixtures():
         ),
         "cases": [],
     }
-    tidal_coefficients = ref.tidal_parameters() | ref.tidal_corrections()
+    tidal_coefficients = ("lambda_tilde", "delta_lambda_tilde", *ref.TIDAL_TERMS)
     for name, frequency, mass, delta, chi1, chi2, lambda1, lambda2, inclination in CASES:
         values = dict(f=frequency, M_sec=mass, delta=delta, chi1=chi1, chi2=chi2,
                       lambda1=lambda1, lambda2=lambda2, D_sec="10000000000000000",
                       iota=inclination, tc="0.01", phic="0.2", f_ref="40")
-        coefficients = _coefficient_snapshot(ref, tidal_coefficients, values)
+        coefficients = _coefficient_snapshot(tidal_coefficients, values)
         for use_ref in (False, True):
             numbers = _waveform_snapshot("tidal", values, use_ref, {
                 "dphase_df": ("phase", "f"), "dphase_dlambda1": ("phase", "lambda1"),
@@ -72,23 +68,7 @@ def coefficient_table():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path.cwd(), help="DiffGW repository root")
-    parser.add_argument("--check", action="store_true", help="Fail if maintained artifacts differ")
-    args = parser.parse_args()
-    files = {
-        "docs/math/taylorf2-tidal-coefficients.md": coefficient_table(),
-        "tests/data/taylorf2_tidal_reference_v1.json": json.dumps(fixtures(), indent=2) + "\n",
-    }
-    for relative, content in files.items():
-        path = args.root / relative
-        if args.check:
-            if not path.is_file() or path.read_text() != content:
-                raise SystemExit(f"Reference artifact needs regeneration: {path}")
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
-        print(f"{'Checked' if args.check else 'Wrote'} {relative}")
+    _artifact_cli(__doc__, "taylorf2_tidal", coefficient_table, fixtures)
 
 
 if __name__ == "__main__":

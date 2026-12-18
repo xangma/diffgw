@@ -122,18 +122,23 @@ with mp.workdps(50):
     ("artifacts", "taylorf2"), ("aligned_spin_artifacts", "taylorf2_aligned_spin"),
     ("tidal_artifacts", "taylorf2_tidal"), ("spin_quadrupole_artifacts", "taylorf2_spin_quadrupole"),
 ])
-def test_high_precision_fixtures_use_lean_derivatives(monkeypatch, module, stem):
+def test_high_precision_fixtures_use_lean_values_and_derivatives(monkeypatch, module, stem):
     from importlib import import_module
 
     import sympy as sp
 
     def reject(*args, **kwargs):
-        raise AssertionError("Taylor derivative expectations must come from Lean")
+        raise AssertionError("Taylor numerical expectations must come from Lean")
 
     monkeypatch.setattr(sp, "diff", reject)
     monkeypatch.setattr(sp.Expr, "diff", reject)
+    artifacts = import_module(f"diffgw_reference.{module}")
+    monkeypatch.setattr(artifacts.ref, "evaluate", reject)
+    for name in ("tidal_parameters", "tidal_corrections", "quadrupole_corrections"):
+        if hasattr(artifacts.ref, name):
+            monkeypatch.setattr(artifacts.ref, name, reject)
     expected = (ROOT / f"tests/data/{stem}_reference_v1.json").read_text()
-    generated = import_module(f"diffgw_reference.{module}").fixtures()
+    generated = artifacts.fixtures()
     assert json.dumps(generated, indent=2) + "\n" == expected
 
 

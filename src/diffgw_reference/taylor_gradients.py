@@ -60,6 +60,11 @@ class _Evaluation:
     def constant(self, value):
         return _number(value), self.zero
 
+    def correction_inputs(self, delta):
+        return dict(delta=delta, chi1=self.input("chi1", 0), chi2=self.input("chi2", 0),
+                    lambda1=self.input("lambda1", 0), lambda2=self.input("lambda2", 0),
+                    cq1=self.input("C_Q1", 1), cq2=self.input("C_Q2", 1))
+
     def call(self, name, **inputs):
         kernel = _kernels()[name]
         instructions = kernel["operations"]
@@ -92,6 +97,14 @@ class _Evaluation:
             for i in range(len(self.axes))
         )
         return primal[v], tangent
+
+
+def _coefficient_values(names, parameters, *, dps):
+    """Evaluate the coefficient rows exported by TaylorTestOracle for a signed mass difference."""
+    with mp.workdps(dps):
+        ev = _Evaluation(parameters, ())
+        inputs = ev.correction_inputs(ev.input("delta"))
+        return {name: ev.call(name, **inputs)[0] for name in names}
 
 
 def _result(outputs, axes):
@@ -159,9 +172,7 @@ def waveform(parameters, *, family="circular", anchored=False, axes=(), spin=Non
             _QUADS if quads is None else quads)
         if "SO5" in selection:
             selection.add("SO5_log")
-        physical = dict(delta=delta, chi1=ev.input("chi1", 0), chi2=ev.input("chi2", 0),
-                        lambda1=ev.input("lambda1", 0), lambda2=ev.input("lambda2", 0),
-                        cq1=ev.input("C_Q1", 1), cq2=ev.input("C_Q2", 1))
+        physical = ev.correction_inputs(delta)
         groups = []
         if family in {"spin", "hm", "tidal", "quad"}:
             groups.append(("aligned_intrinsic", _SPIN))
