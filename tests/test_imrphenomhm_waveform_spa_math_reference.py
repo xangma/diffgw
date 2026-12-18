@@ -33,6 +33,29 @@ def test_spa_reference_derivatives(backend):
     _orbital_reference_derivatives(backend, "spa_sxs_v1")
 
 
+def _lean_spa_factor(group, phase):
+    """Divide out the common carrier at the first unequal-mass single-mode bin."""
+    label = lean.key(CASES[0], "london_2018", 40., group)
+
+    def raw(convention):
+        choice = lean.OPTIONS.index((phase, convention, .93))
+        _, _, mode = lean.strain(lean.records()[f"{label}.0.{choice}"])
+        return mode
+
+    return raw("spa_sxs_v1") / raw("legacy")
+
+
+def test_spa_factor_tracks_lean_raw_modes(monkeypatch):
+    # A synthetic rotation distinguishes the raw-mode ratio from a symbolic law.
+    label = lean.key(CASES[0], "london_2018", 40., 0)
+    rows = {}
+    for convention, raw in (("legacy", 1j), ("spa_sxs_v1", 1.)):
+        choice = lean.OPTIONS.index(("orbital", convention, .93))
+        rows[f"{label}.0.{choice}"] = [0., 0., 0., 0., raw.real, raw.imag]
+    monkeypatch.setattr(lean, "records", lambda: rows)
+    assert _lean_spa_factor(0, "orbital") == -1j
+
+
 @pytest.mark.parametrize("phase", ("legacy", "orbital"))
 @pytest.mark.parametrize("calibration", ("inherited", "published"))
 def test_spa_reductions_projection_and_masks(backend, phase, calibration):
@@ -47,15 +70,11 @@ def test_spa_reductions_projection_and_masks(backend, phase, calibration):
     for index in (0, 1):
         np.testing.assert_array_equal(default[index], legacy[index])
         np.testing.assert_array_equal(np.asarray(actual[index])[:2], np.zeros(2))
-    # Exact radicals are obtained from the unchanged independently derived
-    # signed-pair expression. No native output supplies the phase factor.
-    import sympy as sp
-    from diffgw_reference.imrphenomhm_signed_projection import symbolic_phase_factor
-    for mode in MODES:
+    for group, mode in enumerate(MODES):
         np.testing.assert_array_equal(default[2][mode], legacy[2][mode])
         if mode[1] == 2:
             np.testing.assert_array_equal(actual[2][mode], legacy[2][mode])
-        factor = complex(sp.N(symbolic_phase_factor(mode[1], 3 * sp.pi / 4), 50))
+        factor = _lean_spa_factor(group, phase)
         _assert_close(actual[2][mode], factor * np.asarray(legacy[2][mode]), rtol=2e-14)
         np.testing.assert_array_equal(np.asarray(actual[2][mode])[:2], np.zeros(2))
     arguments.pop("return_unprojected_modes")

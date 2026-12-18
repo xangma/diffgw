@@ -72,10 +72,13 @@ There is no unique generic full-IMR ppE target to compare against. [Yunes–Pret
 
 At the public interface level, [LALInference 7.26 documents a `--TaylorF2ppE` option restricted to TaylorF2, a separately parameterized `--ppe-parameters` interface, and distinct LIV and testing-GR options](https://lscsoft.docs.ligo.org/lalsuite/7.26/lalinference/_l_a_l_inference_init_c_b_c_8c_source.html). The [ppE Bilby waveform-generator documentation](https://ppe.readthedocs.io/en/latest/WaveformGeneratorPPE.html) lists `beta`, `delta_epsilon` and `b` sampling parameters. Those option names do not identify the same full-IMR branch, transition and distance choices as this project. No output-level external parity claim follows from this interface comparison.
 
-For the redshift derivative at fixed luminosity distance, the substitution
-$t=zu$ puts both cosmological integrals on $0 \leq u \leq 1$.
-Lean differentiates their two integrands and the dispersion phase. The test
-integrates the resulting values and derivatives using mpmath.
+At fixed luminosity distance, the [Lean definition](https://github.com/xangma/diffgw/blob/main/formal/SourceCompositions.lean)
+uses $t=zu$ and cancels the common factor $z$ in $I_{-2}/I_0$ for $z>0$.
+The resulting integrals both run from $u=0$ to $u=1$. At $z=0$ both means
+equal $1/E(0)$, so $D_0=D_L$ in common units when $E(0)>0$.
+The direct $H_0$ formula retains the integral from $0$ to $z$ and gives
+$D_0=0$ there. Lean differentiates the two mean integrands and the
+dispersion phase. The test integrates their values and derivatives with mpmath.
 [Mirshekari, Yunes & Will, Eqs. (15)–(16)](https://arxiv.org/pdf/1110.2720v2)
 
 ## Reproduce the checks

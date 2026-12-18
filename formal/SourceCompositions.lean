@@ -90,12 +90,12 @@ def amplitudeAt (mass : Scalar) : Scalar := 1+x "alpha"* .exp (x "a"* .log (chir
 def ppeAmplitude : Scalar := amplitudeAt chirpMass
 def ppePhase : Scalar := x "beta"* .exp (x "n"* .log chirpU/3)
 
-/-- Mirshekari–Yunes–Will (1110.2720v2), Eqs. 15–16,28–30. The integral
-    primitive takes an integrand and its limits in redshift. The distance
-    variant supplies measured luminosity distance in Mpc. -/
+/-- Mirshekari–Yunes–Will (1110.2720v2), Eqs. 15–16,28–30. -/
 def metresPerMpc : Scalar := 3085677581491367*10^7
 def inverseHubble (t : Scalar) : Scalar := .power (x "matter"*(1+t)^3+x "lambda") (-1) 2
 def gravitonKernel (t : Scalar) : Scalar := inverseHubble t/(1+t)^2
+/-- For t = zu, cancel the common factor z in the luminosity-distance ratio. -/
+def meanKernel (k : Scalar → Scalar) (u : Scalar) := k (x "redshift"*u)
 def directDistance (integral : Scalar) : Scalar :=
   (1+x "redshift")*299792458*metresPerMpc*integral/(1000*x "h0")
 def distanceFromLuminosity (i2 i0 : Scalar) : Scalar := x "distanceMpc"*metresPerMpc*i2/i0
@@ -110,9 +110,17 @@ def dispersionVariation : Scalar :=
   let distance := distanceFromLuminosity (x "i2"+dz*x "di2") (x "i0"+dz*x "di0")
   (dispersionAt distance).bind (fun key => if key == "redshift" then x key+dz else x key)
 def dispersion (fromLuminosity : Bool) (integral : (Scalar → Scalar) → Scalar → Scalar → Scalar) : Scalar :=
-  let i2 := integral gravitonKernel 0 (x "redshift")
-  let i0 := integral inverseHubble 0 (x "redshift")
-  dispersionAt (if fromLuminosity then distanceFromLuminosity i2 i0 else directDistance i2)
+  if fromLuminosity then
+    let mean := fun k => integral (meanKernel k) 0 1
+    dispersionAt (distanceFromLuminosity (mean gravitonKernel) (mean inverseHubble))
+  else dispersionAt (directDistance (integral gravitonKernel 0 (x "redshift")))
+
+-- Check both kernels and bounds in the registered expression. At z = 0
+-- these unit-interval means coincide and are positive for E(0) > 0.
+example (integral : (Scalar → Scalar) → Scalar → Scalar → Scalar) :
+    dispersion true integral = dispersionAt (distanceFromLuminosity
+      (integral (fun u => gravitonKernel (x "redshift"*u)) 0 1)
+      (integral (fun u => inverseHubble (x "redshift"*u)) 0 1)) := rfl
 
 /-- Negative-Fourier-phase convention used by the versioned ppE wrapper. -/
 def ppeMultiplier := ppeAmplitude * .exp (-(x "i")*(ppePhase+dispersionAt (x "d0")))
@@ -137,8 +145,8 @@ def expressions : Lean.Json := Lean.Json.mkObj <| (emriKernels ++ [
   ("ppe_phase",ppePhase),("ppe_multiplier",ppeMultiplier),("dispersion_variation",dispersionVariation),
   ("dispersion_at",dispersionAt (x "d0")),("cosmology_integrand_0",inverseHubble (x "t")),
   ("cosmology_integrand_m2",gravitonKernel (x "t")),
-  ("cosmology_mean_0",inverseHubble (x "redshift"*x "u")),
-  ("cosmology_mean_m2",gravitonKernel (x "redshift"*x "u")),
+  ("cosmology_mean_0",meanKernel inverseHubble (x "u")),
+  ("cosmology_mean_m2",meanKernel gravitonKernel (x "u")),
   ("distance_direct",directDistance (x "integral")),
   ("distance_from_luminosity",distanceFromLuminosity (x "i2") (x "i0"))
   ]).map fun (k,v) => (k,v.json)
