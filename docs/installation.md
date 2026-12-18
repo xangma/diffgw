@@ -4,13 +4,14 @@ Choose a Python version that your backend supports, starting with Python 3.10.
 The first waveform runs on CPU with either PyTorch or JAX. It needs no
 external data, Lean or `reference` extra.
 
-For development, [clone the repository](#install-from-source). To try the
-[0.1.0rc1 candidate](releases/0.1.0rc1.md), download the
-[release rehearsal files from TestPyPI](https://test.pypi.org/project/diffgw/0.1.0rc1/#files).
+For development, [clone the repository](#install-from-source). For the
+[release candidate](releases/0.1.0rc2.md), select `0.1.0rc2` in the
+[TestPyPI release history](https://test.pypi.org/project/diffgw/#history)
+and open **Download files**.
 Use the [local wheel](#install-a-local-wheel) for a packaged install or the
 [source archive](#install-from-source) for an editable install. Download both
-to [check the installed wheel](#testing-a-local-release-candidate). Leave
-pip pointed at your usual package index for dependencies.
+to [check the installed wheel](#testing-a-local-release-candidate). Keep pip
+on your usual package index for dependencies.
 
 ## Install from source
 
@@ -25,8 +26,8 @@ For the release candidate, start in the directory containing the local
 source archive and use these commands instead.
 
 ```sh
-tar -xzf diffgw-0.1.0rc1.tar.gz
-cd diffgw-0.1.0rc1
+tar -xzf diffgw-0.1.0rc2.tar.gz
+cd diffgw-0.1.0rc2
 ```
 
 From the chosen source directory, create a virtual environment. On macOS or
@@ -57,12 +58,12 @@ The `all` extra installs both tensor backends and analysis tools. Add
 or documentation. The Lean toolchain is always a separate installation.
 
 For the [SEOBNRv4 reduced-order model](external-data.md), install `rom-official`
-and `torch` even when evaluating with JAX. The data loader in 0.1.0rc1
+and `torch` even when evaluating with JAX. The data loader
 imports the PyTorch frontend.
 
 ## Install a local wheel
 
-Start in the directory containing `diffgw-0.1.0rc1-py3-none-any.whl`.
+Start in the directory containing `diffgw-0.1.0rc2-py3-none-any.whl`.
 Choose one of the installations below. Each creates a clean environment
 so you can check a single extra in isolation. These commands
 use a macOS or Linux shell.
@@ -72,7 +73,7 @@ use a macOS or Linux shell.
 ```sh
 python -m venv .venv-torch
 . .venv-torch/bin/activate
-python -m pip install "./diffgw-0.1.0rc1-py3-none-any.whl[torch]"
+python -m pip install "./diffgw-0.1.0rc2-py3-none-any.whl[torch]"
 ```
 
 ### JAX
@@ -80,7 +81,7 @@ python -m pip install "./diffgw-0.1.0rc1-py3-none-any.whl[torch]"
 ```sh
 python -m venv .venv-jax
 . .venv-jax/bin/activate
-python -m pip install "./diffgw-0.1.0rc1-py3-none-any.whl[jax]"
+python -m pip install "./diffgw-0.1.0rc2-py3-none-any.whl[jax]"
 ```
 
 Use either backend for the [quickstart](tutorials/01_quickstart_and_parity.md).
@@ -94,32 +95,32 @@ without installing either tensor backend.
 ```sh
 python -m venv .venv-reference
 . .venv-reference/bin/activate
-python -m pip install "./diffgw-0.1.0rc1-py3-none-any.whl[reference]"
+python -m pip install "./diffgw-0.1.0rc2-py3-none-any.whl[reference]"
 ```
 
 ## Testing a local release candidate
 
 For an optional installation check, place the matching source archive beside
-the wheel and unpack it with `tar -xzf diffgw-0.1.0rc1.tar.gz`. Stay in the
+the wheel and unpack it with `tar -xzf diffgw-0.1.0rc2.tar.gz`. Stay in the
 directory **containing** the unpacked folder. Run the command matching your
 active environment.
 
 === "PyTorch only"
 
     ```sh
-    python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py torch --version 0.1.0rc1
+    python -I diffgw-0.1.0rc2/scripts/check_installed_backend.py torch --version 0.1.0rc2
     ```
 
 === "JAX only"
 
     ```sh
-    python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py jax --version 0.1.0rc1
+    python -I diffgw-0.1.0rc2/scripts/check_installed_backend.py jax --version 0.1.0rc2
     ```
 
 === "Reference only"
 
     ```sh
-    python -I diffgw-0.1.0rc1/scripts/check_installed_backend.py reference --version 0.1.0rc1
+    python -I diffgw-0.1.0rc2/scripts/check_installed_backend.py reference --version 0.1.0rc2
     ```
 
 The backend checks cover the installed version, continuous-wave and Kerr
