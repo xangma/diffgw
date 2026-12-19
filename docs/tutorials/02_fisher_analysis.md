@@ -115,7 +115,7 @@ b = np.asarray(gamma_jax)
 print("Relative matrix norm difference", np.linalg.norm(a - b) / np.linalg.norm(b))
 ```
 
-From a Git checkout with both backends, run the
+With the [tutorial scripts](../installation.md#get-the-tutorial-scripts) and both backends, run the
 [companion script](../../examples/02_fisher_analysis.py) with
 `python examples/02_fisher_analysis.py`. It checks a separate maximum
 elementwise relative-error tolerance of `1e-10` for the Fisher matrix.

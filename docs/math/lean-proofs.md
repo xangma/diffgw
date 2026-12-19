@@ -466,7 +466,7 @@ Each table links component IDs to the declarations in the checked-in source.
 The *Exact relations* column counts the catalog theorems that explicitly name
 that ID for this model. A dash means there is no such entry.
 
-In `0.1.0rc1` and `0.1.0rc2`, the 88 catalog theorems name 90 distinct component IDs.
+In 0.1.0 and both release candidates, the 88 catalog theorems name 90 distinct component IDs.
 The [family index](https://github.com/xangma/diffgw/blob/main/src/diffgw_core/waveform_definitions/lean_evidence.json)
 supplies 86 theorems. The [TaylorF2 catalog entry](#lean-taylorf2-theorems)
 also includes one of the three 1PN checks and the frequency derivative of

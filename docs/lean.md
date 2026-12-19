@@ -52,8 +52,8 @@ python -S scripts/check_waveform_authority.py
 ```
 
 The checker builds the Lean library in a temporary directory and compares
-the exported definitions with the packaged copy. In `0.1.0rc1` and
-`0.1.0rc2`, expect 171 distinct component IDs across 14 waveform
+the exported definitions with the packaged copy. For 0.1.0 and both release
+candidates, expect 171 distinct component IDs across 14 waveform
 specifications. A component can appear in several specifications.
 This check verifies the ID mapping and the contents of the export.
 The `-S` flag keeps third-party Python packages out of this check.

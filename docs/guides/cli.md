@@ -2,7 +2,11 @@
 
 <a id="12-command-line-tools"></a>
 
-[Install the PyTorch extra](../installation.md) to run these five tools.
+Starting in 0.1.0, [`diffgw-data`](#torchwave-data) works with the base
+package. [Install the PyTorch extra](../installation.md#install-from-pypi)
+for the other four tools, including JAX comparisons in `diffgw-bench`.
+RC2 requires PyTorch for all five tools.
+
 Both the `diffgw-` and `torchwave-` command names call the same entry
 points. For example, `diffgw-bench --help` and `torchwave-bench --help`
 list the same options.

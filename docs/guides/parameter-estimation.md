@@ -7,7 +7,7 @@ JAX uses the optional NumPyro sampler.
 
 ## Install and choose a device
 
-In the [source installation guide](../installation.md#install-from-source),
+When [installing from PyPI](../installation.md#install-from-pypi),
 choose `torch` for PyTorch or `pe-jax` for JAX with NumPyro.
 
 For the [local wheel](../installation.md#install-a-local-wheel), use

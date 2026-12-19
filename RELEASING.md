@@ -2,10 +2,26 @@
 
 Use a clean checkout of the intended commit. Update the version in
 [`src/diffgw/__init__.py`](src/diffgw/__init__.py), review the
-[release notes](docs/releases/0.1.0rc2.md) and
-[compatibility matrix](docs/releases/0.1.0rc1.md#compatibility-matrix), then
+[release notes](docs/releases/0.1.0.md) and
+[compatibility matrix](docs/releases/0.1.0.md#compatibility-and-checks), then
 confirm that both CPU and CUDA checks finished successfully. A package
 version and its files should identify one build on each index.
+
+## 0.1.0 approval checklist
+
+- [ ] Record the reviewed revision, full GitHub CPU, binary comparison,
+  Lean and documentation checks, and the matching Forgejo CPU and CUDA run.
+- [ ] Build the wheel from the source distribution. Check the pair, all
+  three isolated installs, and the separate JAX and PyTorch ROM examples
+  with the verified external tables. Record the environment and digests.
+- [ ] Review the [validation limits](docs/releases/0.1.0.md#scope-of-the-evidence),
+  including the outstanding IMRPhenomHM comparisons. Decide whether they
+  are acceptable for this release.
+- [ ] After review and merge, verify both main branches and the deployed
+  guides. Obtain approval before the live TestPyPI rehearsal and again
+  before publishing a GitHub release or approving the PyPI deployment.
+- [ ] Compare the production downloads with that run's artifact and
+  repeat the isolated installs from PyPI.
 
 ## Check the package locally
 
@@ -42,12 +58,10 @@ before enabling either publisher.
 | Index and publisher settings | Environment | Allowed ref | Required reviewer |
 | --- | --- | --- | --- |
 | [TestPyPI project](https://test.pypi.org/manage/project/diffgw/settings/publishing/) | `testpypi` | Branch `main` | None |
-| [PyPI account, before first upload](https://pypi.org/manage/account/publishing/) | `pypi` | Tags matching `v*` | `xangma` |
+| [PyPI project](https://pypi.org/manage/project/diffgw/settings/publishing/) | `pypi` | Tags matching `v*` | `xangma` |
 
-On TestPyPI, [add the publisher to the existing project](https://docs.pypi.org/trusted-publishers/adding-a-publisher/).
-On PyPI, create a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
-for project `diffgw`. The first successful upload creates the project.
-After that, manage its publisher from the project's **Publishing** page.
+Both indexes have an existing `diffgw` project. Review each publisher
+on the corresponding project's **Publishing** page.
 The [workflow](.github/workflows/publish.yml) grants `id-token: write` only
 to the two upload jobs, which use the same artifact ID as the install checks.
 No index password or API token is needed in GitHub.
@@ -56,7 +70,7 @@ No index password or API token is needed in GitHub.
 
 Use one upload method per version. The
 [0.1.0rc1 rehearsal](https://test.pypi.org/project/diffgw/0.1.0rc1/#files)
-used a local upload. For `0.1.0rc2`, use GitHub Actions. Before dispatching,
+used a local upload. RC2 used GitHub Actions. Before dispatching a new rehearsal,
 check that `main` points to the reviewed commit and that the version is
 absent from [TestPyPI](https://test.pypi.org/project/diffgw/#history).
 
@@ -104,7 +118,7 @@ Publishing a GitHub release, including a prerelease, starts the
 1. Use a reviewed commit on `main` with the intended version,
    documentation and test results.
 2. Prepare a draft release with an exact `v` prefix and package version.
-   For `0.1.0rc2`, use `v0.1.0rc2`, mark it **pre-release** and set the
+   For `0.1.0`, use `v0.1.0`, leave **pre-release** unchecked and set the
    target to the exact commit used for the TestPyPI rehearsal.
 3. Obtain approval for production. Review the target commit, tag and
    prerelease flag before publishing the GitHub release. The workflow
