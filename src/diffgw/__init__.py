@@ -6,7 +6,7 @@ The convenience API selects PyTorch by default; use ``backend="jax"`` for JAX.
 
 from importlib import import_module
 
-__version__ = "0.1.0rc2"
+__version__ = "0.1.0"
 __all__ = ["core", "torch", "jax", "waveforms", "reference", "inference", "get_fd_waveform", "get_td_waveform", "WaveformGenerator", "list_approximants"]
 _BACKEND_CACHE = {}
 

@@ -5,32 +5,24 @@ parameters and differentiate supported waveforms for inference. The `diffgw`
 interface returns native tensors or arrays. You can install either backend on
 its own.
 
-[Documentation](https://xangma.github.io/diffgw/) · [Waveform catalog](https://xangma.github.io/diffgw/models/) · [0.1.0rc2 release notes and checks](https://xangma.github.io/diffgw/releases/0.1.0rc2/)
+[Documentation](https://xangma.github.io/diffgw/) · [Waveform catalog](https://xangma.github.io/diffgw/models/) · [PyPI](https://pypi.org/project/diffgw/) · [Release notes and checks](https://xangma.github.io/diffgw/releases/0.1.0/)
 
 ## Installation
 
 Use Python 3.10 or newer with a compatible build of your chosen backend.
-For a development checkout on macOS or Linux, run
-
-```sh
-git clone https://github.com/xangma/diffgw.git
-cd diffgw
-python -m venv .venv
-. .venv/bin/activate
-```
-
-Choose **one** install command from the repository root.
+Create a virtual environment, then choose **one** command to install from
+[PyPI](https://pypi.org/project/diffgw/). The minimum version includes the
+public release candidate. To reproduce it exactly, replace `>=` with `==`.
 
 | Backend | Command |
 | --- | --- |
-| PyTorch | `python -m pip install -e ".[torch]"` |
-| JAX | `python -m pip install -e ".[jax]"` |
-| Both | `python -m pip install -e ".[torch,jax]"` |
+| PyTorch | `python -m pip install "diffgw[torch]>=0.1.0rc2"` |
+| JAX | `python -m pip install "diffgw[jax]>=0.1.0rc2"` |
+| Both | `python -m pip install "diffgw[torch,jax]>=0.1.0rc2"` |
+| JAX with NumPyro for sampling | `python -m pip install "diffgw[pe-jax]>=0.1.0rc2"` |
 
-For the TestPyPI rehearsal, select `0.1.0rc2` in the
-[release history](https://test.pypi.org/project/diffgw/#history) and open
-**Download files**. Follow the [local wheel or source archive instructions](https://xangma.github.io/diffgw/installation/)
-and keep pip on your usual package index for dependencies.
+See the [installation guide](https://xangma.github.io/diffgw/installation/)
+for virtual environment setup, source installs and optional datasets.
 Waveform generation and automatic differentiation run without Lean or the
 optional `reference` extra.
 

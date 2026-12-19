@@ -108,7 +108,7 @@ relative_error = np.linalg.norm(a - b) / np.linalg.norm(b)
 print("Relative L2 error", relative_error)
 ```
 
-For a reproducible check from a Git checkout, run the
+For a reproducible check with the [tutorial scripts](../installation.md#get-the-tutorial-scripts), run the
 [companion script](../../examples/01_quickstart_and_parity.py).
 
 ```sh

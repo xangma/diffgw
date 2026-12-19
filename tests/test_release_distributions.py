@@ -135,6 +135,8 @@ assert values["h_plus"] and almosteq(jac["h_plus"]["D_sec"], -values["h_plus"]/1
         required_sources = [
             ROOT / "LICENSE", ROOT / "THIRD_PARTY_NOTICES.md",
             ROOT / "scripts/check_installed_backend.py",
+            ROOT / "examples/01_quickstart_and_parity.py", ROOT / "examples/02_fisher_analysis.py",
+            ROOT / "examples/03_parameter_estimation_nuts.py", ROOT / "examples/04_public_parameter_estimation.py",
             ROOT / "src" / gradient_path,
             ROOT / "formal/lakefile.toml", ROOT / "scripts/check_waveform_authority.py",
             *sorted((ROOT / "formal").glob("*.lean")), ROOT / "formal/lean-toolchain",

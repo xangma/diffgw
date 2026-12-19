@@ -65,8 +65,8 @@ setup, then check the restrictions of the model and options you select:
   [grid and derivative restrictions](imrphenomt.md#arbitrary-grids-and-derivatives).
 - **SEOBNR_ROM / SEOBNRv4_ROM:** native evaluation requires a selected
   [external data asset](external-data.md) and the `rom-official` extra for
-  HDF5 access. The JAX evaluator also imports PyTorch when
-  locating the data, even if you provide the file path.
+  HDF5 access. The JAX evaluator can locate the tables without PyTorch
+  starting in 0.1.0. RC2 requires both backends for this model.
 - **IMRPhenomHM and IMRPhenomXHM** accept the positive-$m$ mode labels shown
   above. The projection accounts for their partners. Only IMRPhenomHM
   accepts $(4,3)$ in this pair of models.

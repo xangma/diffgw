@@ -1,8 +1,8 @@
 # Estimate two masses with the public NUTS API
 
 Run the [IMRPhenomD example](../../examples/04_public_parameter_estimation.py)
-from a [Git checkout](../installation.md#install-from-source). Choose one
-backend and run the matching command from the repository root. PyTorch uses
+with the [tutorial scripts](../installation.md#get-the-tutorial-scripts). Choose one
+backend and run its command from the folder containing `examples/`. PyTorch uses
 the `torch` extra. The JAX sampler requires `pe-jax`, which includes NumPyro.
 
 === "PyTorch"
@@ -27,8 +27,7 @@ To check the installation quickly, use `--draws 2 --warmup 2` and omit
     This import failed with NumPyro 0.19.0 and JAX 0.12.0. Check the
     installed versions with `python -m pip show jax jaxlib numpyro`.
     Try the tested pair in a clean environment. JAX 0.12.1 and NumPyro
-    0.22.0 completed the short CPU installation check with the 0.1.0rc1
-    TestPyPI wheel.
+    0.22.0 completed both chains on CPU with the 0.1.0rc2 PyPI wheel.
 
 ## Understand the injection and prior
 

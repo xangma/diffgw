@@ -39,16 +39,16 @@ keywords = [
 ]
 
 [project.scripts]
-torchwave-bench = "torchwave.benchmark:main"
-torchwave-profile = "torchwave.profile:main"
-torchwave-generate-qnm = "torchwave.qnm.generate:main"
-torchwave-generate-london-qnm = "torchwave.qnm.london:main"
-torchwave-data = "torchwave.external_data:main"
-diffgw-bench = "torchwave.benchmark:main"
-diffgw-profile = "torchwave.profile:main"
-diffgw-generate-qnm = "torchwave.qnm.generate:main"
-diffgw-generate-london-qnm = "torchwave.qnm.london:main"
-diffgw-data = "torchwave.external_data:main"
+torchwave-bench = "diffgw._cli:benchmark"
+torchwave-profile = "diffgw._cli:profile"
+torchwave-generate-qnm = "diffgw._cli:generate_qnm"
+torchwave-generate-london-qnm = "diffgw._cli:generate_london_qnm"
+torchwave-data = "diffgw.external_data:main"
+diffgw-bench = "diffgw._cli:benchmark"
+diffgw-profile = "diffgw._cli:profile"
+diffgw-generate-qnm = "diffgw._cli:generate_qnm"
+diffgw-generate-london-qnm = "diffgw._cli:generate_london_qnm"
+diffgw-data = "diffgw.external_data:main"
 
 [project.entry-points."pycbc.waveform.fd"]
 torch_TaylorF2 = "torchwave.interfaces.pycbc:taylorf2_fd"

@@ -199,7 +199,7 @@ not validation of the retained official ROM or surviving equation components.
   are trained or promoted. The former `seobnrv5rom` alias is no longer accepted.
 - **Official ROM Wrapper**:
   - The canonical `SEOBNR_ROM` / `SEOBNRv4ROM` aliases use tensor reconstruction from the external official `SEOBNRv4ROM_v3.0.hdf5` data. The data are required for this path and are not bundled.
-  - Registered in `torchwave.external_data` from Zenodo record 14999310 (SHA-256 `4ff5317967d757fcad9323a74b75f4f63894ed87f4b1852d46cbe47cde488b9c`); redistribution terms remain unresolved.
+  - Registered in `diffgw.external_data` from Zenodo record 14999310 (SHA-256 `4ff5317967d757fcad9323a74b75f4f63894ed87f4b1852d46cbe47cde488b9c`); redistribution terms remain unresolved.
   - The single [frozen catalog case][frozen-catalog] had maximum polarization complex relative $L_2$ error approximately $1.20 \times 10^{-11}$.
 
 ### 2.8 NRTidal & NRTidalv2 (Tidal Deformability Models)

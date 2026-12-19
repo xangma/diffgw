@@ -6,7 +6,7 @@ A model name or available API does not establish accuracy throughout its
 parameter space.
 
 For a specific analysis, first find the [model and its restrictions](models.md).
-Next, choose the appropriate comparison. See the [0.1.0rc2 release notes](releases/0.1.0rc2.md)
+Next, choose the appropriate comparison. See the [0.1.0 release notes](releases/0.1.0.md)
 for the installation checks and the [0.1.0rc1 results](releases/0.1.0rc1.md#what-the-numbers-mean)
 for earlier CPU, GPU and proof evidence.
 
@@ -88,7 +88,8 @@ waveform campaign.
 Fisher forecasts and MCMC results require statistical checks beyond derivative
 agreement. Read the [inference report](validation/inference.md#gradients-and-statistical-interpretation)
 for covariance regularization and interpretation. The [NUTS API walkthrough](tutorials/03_parameter_estimation_nuts.md)
-is illustrative and does not supply a converged posterior or a proper box prior.
+enforces hard prior bounds. Its short chains disagree, so use the example to
+learn the API and check convergence separately.
 
 ## Reproducing the inference checks
 

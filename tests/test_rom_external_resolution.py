@@ -40,7 +40,7 @@ def test_schema_resolution_does_not_verify_by_default(monkeypatch, tmp_path):
         calls.append((dataset, path, verify))
         return path
 
-    monkeypatch.setattr("torchwave.external_data.resolve_dataset_path", resolve)
+    monkeypatch.setattr("diffgw.external_data.resolve_dataset_path", resolve)
     assert official.resolve_official_rom_path(path) == path
     assert calls == [("seobnrv4-rom-v3", path, False)]
 

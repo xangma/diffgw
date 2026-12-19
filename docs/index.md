@@ -11,8 +11,8 @@ population or connect a waveform to a likelihood.
 
 </div>
 
-[0.1.0rc2 release notes](releases/0.1.0rc2.md) ·
-[Compatibility and checks](releases/0.1.0rc2.md#compatibility-and-checks)
+[PyPI](https://pypi.org/project/diffgw/) · [0.1.0 release notes](releases/0.1.0.md) ·
+[Compatibility and checks](releases/0.1.0.md#compatibility-and-checks)
 
 <a id="installation"></a>
 <a id="quickstart"></a>

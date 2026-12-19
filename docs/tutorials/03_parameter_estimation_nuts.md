@@ -7,7 +7,7 @@ and a dense detector likelihood, start with the
 for PyTorch or JAX.
 
 [Install the PyTorch extra](../installation.md) and run the blocks below
-in order. From a Git checkout, you can also run the
+in order. With the [tutorial scripts](../installation.md#get-the-tutorial-scripts), you can also run the
 [companion script](../../examples/03_parameter_estimation_nuts.py) with
 `python examples/03_parameter_estimation_nuts.py`.
 

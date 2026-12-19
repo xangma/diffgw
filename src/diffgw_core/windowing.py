@@ -7,24 +7,16 @@ with pure Python/NumPy, PyTorch, and JAX implementations.
 from __future__ import annotations
 
 import math
-from typing import Any, Union
+from typing import TYPE_CHECKING, Any, Union
 
 try:
     import numpy as np
 except ImportError:
     np = None
 
-try:
-    import torch
-except ImportError:
-    torch = None
-
-try:
-    import jax
+if TYPE_CHECKING:
     import jax.numpy as jnp
-except ImportError:
-    jax = None
-    jnp = None
+    import torch
 
 __all__ = [
     "planck_taper",
@@ -129,8 +121,7 @@ def torch_planck_taper(
     Returns:
         Window tensor matching device, shape, and floating dtype of f.
     """
-    if torch is None:
-        raise ImportError("PyTorch is required for torch_planck_taper. Install torch.")
+    import torch
 
     if not isinstance(f, torch.Tensor):
         f = torch.as_tensor(f)
@@ -187,8 +178,7 @@ def jax_planck_taper(
     Returns:
         Window array matching floating dtype and shape of f.
     """
-    if jax is None or jnp is None:
-        raise ImportError("JAX is required for jax_planck_taper. Install jax.")
+    import jax.numpy as jnp
 
     dtype = f.dtype if jnp.issubdtype(f.dtype, jnp.floating) else jnp.float64
     if f.dtype != dtype:
@@ -293,8 +283,7 @@ def torch_nsbh_gamma1_continuation(
     Computes gamma'_1 / gamma_1 with smooth C^1 polynomial continuation across Lambda=1
     by default ('project_correction' variant), or the published Eq. (26) paper variant.
     """
-    if torch is None:
-        raise ImportError("PyTorch is required for torch_nsbh_gamma1_continuation.")
+    import torch
 
     lam_safe = torch.clamp(lambda_ns, min=0.0)
     if variant in ("project_correction", "compatibility", "smooth"):
@@ -316,8 +305,7 @@ def jax_nsbh_gamma1_continuation(
     Computes gamma'_1 / gamma_1 with smooth C^1 polynomial continuation across Lambda=1
     by default ('project_correction' variant), or the published Eq. (26) paper variant.
     """
-    if jax is None or jnp is None:
-        raise ImportError("JAX is required for jax_nsbh_gamma1_continuation.")
+    import jax.numpy as jnp
 
     lam_safe = jnp.maximum(lambda_ns, 0.0)
     if variant in ("project_correction", "compatibility", "smooth"):
@@ -400,8 +388,7 @@ def torch_nsbh_ringdown_width_window(
     variant: str = "project_correction",
 ) -> torch.Tensor:
     """Evaluate NSBH ringdown width window in PyTorch with autograd support."""
-    if torch is None:
-        raise ImportError("PyTorch is required for torch_nsbh_ringdown_width_window.")
+    import torch
 
     x3 = 0.0188092
     d3 = 0.338737
@@ -424,8 +411,7 @@ def jax_nsbh_ringdown_width_window(
     variant: str = "project_correction",
 ) -> jnp.ndarray:
     """Evaluate NSBH ringdown width window in JAX with autodiff support."""
-    if jax is None or jnp is None:
-        raise ImportError("JAX is required for jax_nsbh_ringdown_width_window.")
+    import jax.numpy as jnp
 
     x3 = 0.0188092
     d3 = 0.338737
