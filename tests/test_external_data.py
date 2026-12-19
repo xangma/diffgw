@@ -4,10 +4,11 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import sysconfig
 
 import pytest
 
-import torchwave.external_data as external_data
+from diffgw import external_data
 
 
 def _spec(data=b"numerical data"):
@@ -183,48 +184,33 @@ def test_cli_verify_path_and_unavailable_error(tmp_path, capsys):
         monkey.undo()
 
 
-def test_import_external_data():
-    from torchwave import external_data as ed
-    assert ed is external_data
-    assert hasattr(ed, "resolve_dataset_path")
-    assert hasattr(ed, "main")
+def test_legacy_module_shares_registry_and_resolver():
+    import torchwave.external_data as legacy
+
+    assert legacy.DATASETS is external_data.DATASETS
+    assert legacy.resolve_dataset_path is external_data.resolve_dataset_path
+    assert legacy.main is external_data.main
 
 
-def test_module_cli_list():
-    res = subprocess.run(
-        [sys.executable, "-m", "torchwave.external_data", "list"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert res.returncode == 0
-    assert "seobnrv4-rom-v3" in res.stdout
-    assert "xhm122022" in res.stdout
+@pytest.mark.parametrize("module", ["diffgw.external_data", "torchwave.external_data"])
+def test_module_cli(module):
+    for args, expected in [
+        (["list"], "xhm122022"),
+        (["info", "seobnrv4-rom-v3"], "zenodo.org"),
+    ]:
+        res = subprocess.run(
+            [sys.executable, "-m", module, *args],
+            capture_output=True, text=True, check=True,
+        )
+        assert expected in res.stdout
+        assert "seobnrv4-rom-v3" in res.stdout
 
 
-def test_module_cli_info():
-    res = subprocess.run(
-        [sys.executable, "-m", "torchwave.external_data", "info", "seobnrv4-rom-v3"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert res.returncode == 0
-    assert "seobnrv4-rom-v3" in res.stdout
-    assert "Zenodo" in res.stdout or "zenodo" in res.stdout
-
-
-def test_console_script_cli():
-    exe = shutil.which("torchwave-data")
+@pytest.mark.parametrize("command", ["diffgw-data", "torchwave-data"])
+def test_console_script_cli(command):
+    exe = shutil.which(command, path=sysconfig.get_path("scripts"))
     if exe is None:
-        pytest.skip("torchwave-data is not installed in PATH")
-    res = subprocess.run(
-        [exe, "--help"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert res.returncode == 0
-    assert "torchwave-data" in res.stdout
-    assert "Locate and fetch optional torchwave numerical data" in res.stdout
-
+        pytest.skip(f"{command} is not installed in the current environment")
+    res = subprocess.run([exe, "--help"], capture_output=True, text=True, check=True)
+    assert command in res.stdout
+    assert "Locate and fetch optional diffGW numerical data" in res.stdout

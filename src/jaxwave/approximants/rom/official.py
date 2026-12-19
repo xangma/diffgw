@@ -11,8 +11,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Tuple, Union
 
-OFFICIAL_ROM_FILENAME = "SEOBNRv4ROM_v3.0.hdf5"
-OFFICIAL_ROM_SHA256 = "4ff5317967d757fcad9323a74b75f4f63894ed87f4b1852d46cbe47cde488b9c"
+from diffgw import external_data
+
+_ROM = external_data.get_dataset("seobnrv4-rom-v3")
+OFFICIAL_ROM_FILENAME = _ROM.filename
+OFFICIAL_ROM_SHA256 = _ROM.sha256
 
 _DATASETS = (
     "Amp_ciall",
@@ -73,9 +76,7 @@ def resolve_official_rom_path(
     verify: bool = False,
 ) -> Path:
     """Resolve the externally owned official ROM asset."""
-    from torchwave.external_data import resolve_dataset_path
-
-    return resolve_dataset_path("seobnrv4-rom-v3", path=path, verify=verify)
+    return external_data.resolve_dataset_path(_ROM.dataset_id, path=path, verify=verify)
 
 
 def sha256_file(path: Union[str, os.PathLike], chunk_size: int = 1024 * 1024) -> str:
@@ -112,8 +113,6 @@ def inspect_official_rom(
             f"Unexpected SHA-256 for {resolved.name}: {digest}; "
             f"expected {OFFICIAL_ROM_SHA256}"
         )
-
-    import numpy as np
 
     h5py = _h5py()
     schemas = []

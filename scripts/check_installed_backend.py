@@ -36,6 +36,15 @@ def check(backend, expected_version):
     import diffgw
 
     wheel = distribution("diffgw")
+    # Loading either data command must work even in the reference-only wheel.
+    from diffgw import external_data
+
+    commands = {ep.name: ep for ep in wheel.entry_points if ep.group == "console_scripts"}
+    for command in ("diffgw-data", "torchwave-data"):
+        if commands[command].load() is not external_data.main:
+            raise RuntimeError(f"Unexpected dataset entry point for {command}")
+    if {"torch", "jax", "torchwave", "jaxwave"} & sys.modules.keys():
+        raise RuntimeError("Dataset lookup imported a tensor backend")
     frontend = import_module("diffgw_reference") if backend == "reference" else getattr(diffgw, backend)
     versions = {"distribution": wheel.version, "diffgw": diffgw.__version__}
     if backend != "reference":

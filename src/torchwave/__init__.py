@@ -90,7 +90,8 @@ from torchwave.detectors.pta import (
     hellings_downs_correlation,
     stochastic_gwb_spectrum,
 )
-from torchwave import benchmark, external_data, profile, qnm
+from torchwave import benchmark, profile, qnm
+from diffgw import external_data
 
 __author__ = "Xan Morice-Atkinson"
 __license__ = "MIT"

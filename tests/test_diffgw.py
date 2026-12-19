@@ -24,6 +24,35 @@ sys.meta_path.insert(0, BlockBackend())
                    capture_output=True, text=True)
 
 
+def test_data_and_core_imports_leave_installed_frontends_unloaded():
+    _isolated('''
+from diffgw import core
+assert core.MSUN_SEC > 0
+from diffgw import external_data
+assert external_data.main(["list"]) == 0
+assert not {"torch", "torchwave", "jax", "jaxwave"}.intersection(sys.modules)
+''', [])
+
+
+def test_jax_resolves_rom_without_torch(tmp_path):
+    pytest.importorskip("jax")
+    asset = tmp_path / "SEOBNRv4ROM_v3.0.hdf5"
+    asset.write_bytes(b"invalid fixture")
+    _isolated(f'''
+from pathlib import Path
+from jaxwave.approximants.rom.official import resolve_official_rom_path
+asset = Path({str(asset)!r})
+assert resolve_official_rom_path(asset.parent) == asset.resolve()
+try:
+    resolve_official_rom_path(asset, verify=True)
+except ValueError as exc:
+    assert "Checksum mismatch" in str(exc)
+else:
+    raise AssertionError("corrupt ROM accepted")
+assert "torchwave" not in sys.modules and "torch" not in sys.modules
+''', ["torch", "torchwave"])
+
+
 def test_core_import_needs_neither_backend():
     _isolated('''
 import diffgw
