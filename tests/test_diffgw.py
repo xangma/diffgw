@@ -34,6 +34,19 @@ assert not {"torch", "torchwave", "jax", "jaxwave"}.intersection(sys.modules)
 ''', [])
 
 
+def test_torch_commands_explain_the_missing_extra():
+    _isolated('''
+from diffgw import _cli
+for tool in (_cli.benchmark, _cli.profile, _cli.generate_qnm, _cli.generate_london_qnm):
+    try:
+        tool()
+    except SystemExit as exc:
+        assert 'pip install "diffgw[torch' in str(exc), exc
+    else:
+        raise AssertionError("expected a missing-backend diagnostic")
+''', ["torch"])
+
+
 def test_jax_resolves_rom_without_torch(tmp_path):
     pytest.importorskip("jax")
     asset = tmp_path / "SEOBNRv4ROM_v3.0.hdf5"
